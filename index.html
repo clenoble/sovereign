@@ -806,15 +806,15 @@ p { margin-bottom: 1rem; color: var(--c-text); }
     <h2 class="section-title" id="comms-title">What if all your messages lived in one place?</h2>
     <p class="section-desc">
       A contact-centric inbox: conversations organized by person, not by app,
-      archived in your encrypted local graph. The engine and UI are built but
-      deliberately dormant — email (IMAP/SMTP) is planned to switch on in a
-      later release, together with its security hardening, as one coherent comms
-      release. Signal and WhatsApp follow.
+      archived in your encrypted local graph. Email is the first live channel:
+      from v0.0.14, your mail is read on the desktop, read-only — nothing is
+      written to your mail server and nothing is sent. Sending, then Signal and
+      WhatsApp, follow.
     </p>
     <div class="features-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
       <div class="feature-card">
         <h3>Email</h3>
-        <p>IMAP fetch + SMTP send. Built; dormant — planned as the first live channel in a later release, shipped together with its hardening.</p>
+        <p>Read-only on the desktop from v0.0.14: your mail fetched over IMAP, your server never changed, nothing sent. Sending comes in a later release.</p>
       </div>
       <div class="feature-card">
         <h3>Signal</h3>
@@ -913,7 +913,7 @@ p { margin-bottom: 1rem; color: var(--c-text); }
     <h2 class="section-title" id="cta-title">An experimental prototype — come explore with us</h2>
     <p class="section-desc">
       Sovereign GE is an experimental prototype. Try it, break it, contribute.
-      Built in Rust. 16 crates, ~233K lines. Native Rust desktop shell
+      Built in Rust. 17 crates, ~300K lines. Native Rust desktop shell
       (Vello + wgpu); Svelte 5 + Tauri 2 on mobile.
       Co-developed with <a href="https://claude.ai" target="_blank" rel="noopener" style="color: var(--c-accent);">Claude</a> (Opus 4.6 → 5.5, Fable 5) by Anthropic.
     </p>
@@ -921,8 +921,8 @@ p { margin-bottom: 1rem; color: var(--c-text); }
       <a href="https://github.com/clenoble/sovereign" class="btn btn-primary" target="_blank" rel="noopener">
         View on GitHub
       </a>
-      <a href="https://github.com/clenoble/sovereign/releases/tag/v0.0.13" class="btn btn-secondary" target="_blank" rel="noopener">
-        Download v0.0.13
+      <a href="https://github.com/clenoble/sovereign/releases/tag/v0.0.14" class="btn btn-secondary" target="_blank" rel="noopener">
+        Download v0.0.14
       </a>
     </div>
     <p style="margin-top: 16px; font-size: 0.85rem; color: var(--c-text-dim);">
@@ -1039,7 +1039,7 @@ p { margin-bottom: 1rem; color: var(--c-text); }
             <li><code>list_threads</code> — Get all thread names and metadata.</li>
             <li><code>get_document</code> — Retrieve full text of a document by title.</li>
             <li><code>list_documents</code> — Filtered list (optionally by thread).</li>
-            <li><code>search_messages</code> — Search archived conversations (channels dormant; email goes live in a later release).</li>
+            <li><code>search_messages</code> — Search archived conversations (Signal and WhatsApp dormant; from v0.0.14 the assistant reads your mail through its mail tools, only when you ask about mail).</li>
             <li><code>list_contacts</code> — Get contact list (no private data).</li>
           </ul>
           <h3 style="margin-top: 24px;">Modify Level (Level 3) — Requires User Confirmation</h3>
@@ -2852,7 +2852,7 @@ pub struct DocumentSnapshot {
     One inbox for everything. Email, Signal, WhatsApp — organized by person, not by app. Search "what did Sarah say about the project?" and get results from every channel.
   </p>
   <p style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; font-size:0.85rem; color: var(--c-gold); background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25); border-radius: var(--radius); padding: 8px 14px;">
-    <span aria-hidden="true">◐</span> Engine + UI built, deliberately dormant · email planned to go live in a later release with its hardening · Signal and WhatsApp follow
+    <span aria-hidden="true">◐</span> Email read-only on the desktop from v0.0.14 · sending in a later release · Signal and WhatsApp follow
   </p>
 </div>
 
@@ -2869,9 +2869,9 @@ pub struct DocumentSnapshot {
     <p>
       All your messages in one place, organized by person, not by app.
       Search "what did Sarah say about the project?" and get results from every channel Sarah has ever contacted you on.
-      The storage layer, contact model, and inbox UI are built; no channel is live yet. Email
-      (IMAP fetch + SMTP send) is planned to switch on in a later release together with its security hardening,
-      as one coherent comms release. Signal and WhatsApp implement the same channel interface and follow.
+      The storage layer, contact model, and inbox are built. Email is the first live channel: from v0.0.14 it is
+      read on the desktop, read-only (IMAP fetch; nothing written to your server, nothing sent). Sending, then Signal
+      and WhatsApp on the same channel interface, follow.
     </p>
   </div>
 </section>
