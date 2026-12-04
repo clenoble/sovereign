@@ -39,6 +39,19 @@ pub(crate) const DEVICE_NAME_FIELD: usize = 1;
 /// wizard's own check, and the store's (P4) after a Back changed the main one.
 pub(crate) const DURESS_EQUALS_MAIN: &str = "Duress password must differ from your password.";
 
+/// The password step's error lines, set by Next when the step cannot advance
+/// (spec ch. 12, SY1): what the password lacks comes first.
+pub(crate) const PASSWORD_NEEDS: &str = "Password needs 12+ characters with upper, lower, digit and symbol.";
+pub(crate) const PASSWORDS_DONT_MATCH: &str = "Passwords don't match.";
+const DURESS_NEEDS: &str = "Duress password needs 12+ characters with upper, lower, digit and symbol.";
+
+/// The start of the strength line under the password, announced politely
+/// when its word changes (SY1).
+pub(crate) const STRENGTH_PREFIX: &str = "Password strength: ";
+
+/// The setup's checkbox, named by its drawn label; its state is its own (SY3).
+pub(crate) const SAMPLE_CHECKBOX: &str = "Load sample data";
+
 /// What a click resolved to — the App acts on it (advance, finish, hand off to
 /// join, mutate a field, …). Keeps the App ↔ wizard boundary explicit.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -337,7 +350,18 @@ impl OnboardingWizard {
             return Err(DURESS_EQUALS_MAIN.into());
         }
         if strength_score(&self.duress) < 5 {
-            return Err("Duress password needs 12+ chars with upper, lower, digit, symbol.".into());
+            return Err(DURESS_NEEDS.into());
+        }
+        Ok(())
+    }
+
+    /// Validate the password step, as Next does.
+    pub(crate) fn validate_password(&self) -> Result<(), String> {
+        if strength_score(&self.password) < 5 {
+            return Err(PASSWORD_NEEDS.into());
+        }
+        if self.password != self.password_confirm {
+            return Err(PASSWORDS_DONT_MATCH.into());
         }
         Ok(())
     }
@@ -420,7 +444,9 @@ impl OnboardingWizard {
                 return WizAction::Skip;
             }
         }
-        if nav.primary.contains(p) && self.can_advance() {
+        // Next is pressed also when it cannot advance: the press then says
+        // why, on the step's error line (SY1).
+        if nav.primary.contains(p) {
             return if self.step == STEP_CANARY {
                 WizAction::Finish
             } else {
@@ -464,12 +490,12 @@ impl OnboardingWizard {
                 }
             }
             STEP_SAMPLE => {
-                let (state, hint) = if self.seed_sample {
-                    ("Enabled", "Sample documents, threads, and contacts will be created.")
+                let hint = if self.seed_sample {
+                    "Sample documents, threads, and contacts will be created."
                 } else {
-                    ("Disabled", "You'll start with a clean, empty workspace.")
+                    "You'll start with a clean, empty workspace."
                 };
-                v.push(item(Role::CheckBox, &format!("Load sample data: {state}"), String::new(), false));
+                v.push(item(Role::CheckBox, SAMPLE_CHECKBOX, String::new(), false));
                 v.push(item(Role::Label, hint, String::new(), false));
             }
             _ => {
@@ -491,7 +517,7 @@ impl OnboardingWizard {
                     // The strength line, under the password it measures.
                     if self.step == STEP_PASSWORD && i == 0 && !self.password.is_empty() {
                         let s = strength_label(strength_score(&self.password));
-                        v.push(item(Role::Label, &format!("Password strength: {s}"), String::new(), false));
+                        v.push(item(Role::Label, &format!("{STRENGTH_PREFIX}{s}"), String::new(), false));
                     }
                     // Each masked field's own show/hide toggle, right after
                     // it (SQ10), named for what it reveals on this step (K2:
@@ -600,10 +626,10 @@ fn strength_label(s: u8) -> &'static str {
 
 fn strength_color(s: u8) -> Color {
     match s {
-        0 | 1 => Color::from_rgb8(0xEF, 0x44, 0x44),
-        2 => Color::from_rgb8(0xF5, 0x9E, 0x0B),
-        3 => Color::from_rgb8(0x92, 0x61, 0x0a),
-        _ => Color::from_rgb8(0x10, 0xB9, 0x81),
+        0 | 1 => crate::theme::meaning::STRENGTH_WEAK,
+        2 => crate::theme::meaning::STRENGTH_FAIR,
+        3 => crate::theme::meaning::STRENGTH_GOOD,
+        _ => crate::theme::meaning::STRENGTH_STRONG,
     }
 }
 
@@ -731,12 +757,15 @@ pub(crate) fn draw_onboarding(
     w: f64,
     h: f64,
 ) {
-    // Dark full-window backdrop + centered card (matches the auth screen).
-    scene.fill(Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(15, 16, 21), None, &Rect::new(0.0, 0.0, w, h));
+    // A darker full-window backdrop + the centered card (PL8): the card is a
+    // `modal`, its edge `card_edge` in the dark theme (3:1 against the
+    // backdrop), the window outline in the light one.
+    let p = pal();
+    scene.fill(Fill::NonZero, Affine::IDENTITY, p.backdrop, None, &Rect::new(0.0, 0.0, w, h));
     let card = wiz_card(w, h);
     let card_rr = RoundedRect::from_rect(card, 12.0);
-    scene.fill(Fill::NonZero, Affine::IDENTITY, pal().panel, None, &card_rr);
-    scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, pal().border, None, &card_rr);
+    scene.fill(Fill::NonZero, Affine::IDENTITY, p.modal, None, &card_rr);
+    scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, if p.dark { p.card_edge } else { p.border }, None, &card_rr);
     scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &card_rr);
 
     let text = pal().text;
@@ -769,10 +798,11 @@ pub(crate) fn draw_onboarding(
     // Error line just above the nav bar; a derivation's status line takes it.
     if let Some(s) = status {
         let l = shape(shaper, s, (card.width() - 64.0) as f32, 12.0);
-        draw_text(scene, &l, Affine::translate((card.x0 + 32.0, card.y1 - 92.0)), accent);
+        draw_text(scene, &l, Affine::translate((card.x0 + 32.0, card.y1 - 92.0)), text);
     } else if let Some(e) = &wiz.error {
         let l = shape(shaper, e, (card.width() - 64.0) as f32, 12.0);
-        draw_text(scene, &l, Affine::translate((card.x0 + 32.0, card.y1 - 92.0)), Color::from_rgb8(220, 110, 110));
+        let red = crate::theme::meaning_text(crate::theme::Meaning::Error, &p);
+        draw_text(scene, &l, Affine::translate((card.x0 + 32.0, card.y1 - 92.0)), red);
     }
 
     // Nav bar (not on Welcome — its cards are the nav).
@@ -849,7 +879,7 @@ fn draw_welcome(scene: &mut Scene, shaper: &mut TextShaper, wiz: &OnboardingWiza
     let c = content_rect(card);
     // Designation chip.
     text_at(scene, shaper, "YOUR DESIGNATION", c.x0, c.y0, 10.5, pal().text_faint);
-    text_at(scene, shaper, &wiz.designation, c.x0, c.y0 + 16.0, 17.0, pal().accent);
+    text_at(scene, shaper, &wiz.designation, c.x0, c.y0 + 16.0, 17.0, pal().text);
 
     let (first, pair) = welcome_buttons(card);
     draw_choice(scene, shaper, first, "Set up this device", "Start a fresh workspace from scratch.", true);
@@ -860,7 +890,8 @@ fn draw_choice(scene: &mut Scene, shaper: &mut TextShaper, r: Rect, title: &str,
     let rr = RoundedRect::from_rect(r, 9.0);
     let bg = if primary { pal().accent.with_alpha(0.16) } else { pal().surface };
     scene.fill(Fill::NonZero, Affine::IDENTITY, bg, None, &rr);
-    scene.stroke(&Stroke::new(1.2), Affine::IDENTITY, if primary { pal().accent } else { pal().border }, None, &rr);
+    // The recommended choice's outline takes the state marks' colour (PL7).
+    scene.stroke(&Stroke::new(1.2), Affine::IDENTITY, if primary { crate::theme::state_mark(&pal()) } else { pal().border }, None, &rr);
     text_at(scene, shaper, title, r.x0 + 16.0, r.y0 + 13.0, 14.0, pal().text);
     text_at(scene, shaper, sub, r.x0 + 16.0, r.y0 + 36.0, 11.5, pal().text_dim);
 }
@@ -873,7 +904,7 @@ fn draw_bubble_step(scene: &mut Scene, shaper: &mut TextShaper, wiz: &Onboarding
         if st == wiz.bubble {
             let hl = RoundedRect::from_rect(Rect::new(cell.x0 + 6.0, cell.y0 + 2.0, cell.x1 - 6.0, cell.y1 - 2.0), 10.0);
             scene.fill(Fill::NonZero, Affine::IDENTITY, pal().accent.with_alpha(0.16), None, &hl);
-            scene.stroke(&Stroke::new(1.4), Affine::IDENTITY, pal().accent, None, &hl);
+            scene.stroke(&Stroke::new(1.4), Affine::IDENTITY, crate::theme::state_mark(&pal()), None, &hl);
         }
         draw_bubble_style(scene, st, cc, sr, bubble_style_color(st), on);
         let l = shape(shaper, st.label(), (cell.width() - 8.0) as f32, 11.5);
@@ -886,13 +917,9 @@ fn draw_theme_step(scene: &mut Scene, shaper: &mut TextShaper, wiz: &OnboardingW
     let (dark, light) = theme_buttons(card);
     let draw_swatch = |scene: &mut Scene, shaper: &mut TextShaper, r: Rect, is_dark: bool, selected: bool, label: &str| {
         let rr = RoundedRect::from_rect(r, 9.0);
-        let (bg, hdr, line) = if is_dark {
-            (Color::from_rgb8(20, 22, 28), Color::from_rgb8(38, 42, 52), Color::from_rgb8(70, 76, 90))
-        } else {
-            (Color::from_rgb8(245, 244, 240), Color::from_rgb8(255, 255, 255), Color::from_rgb8(205, 205, 205))
-        };
+        let (bg, hdr, line) = if is_dark { crate::theme::meaning::PREVIEW_DARK } else { crate::theme::meaning::PREVIEW_LIGHT };
         scene.fill(Fill::NonZero, Affine::IDENTITY, bg, None, &rr);
-        scene.stroke(&Stroke::new(if selected { 1.8 } else { 1.0 }), Affine::IDENTITY, if selected { pal().accent } else { pal().border }, None, &rr);
+        scene.stroke(&Stroke::new(if selected { 1.8 } else { 1.0 }), Affine::IDENTITY, if selected { crate::theme::state_mark(&pal()) } else { pal().border }, None, &rr);
         // Mock header + two body lines.
         scene.fill(Fill::NonZero, Affine::IDENTITY, hdr, None, &Rect::new(r.x0 + 10.0, r.y0 + 10.0, r.x1 - 10.0, r.y0 + 26.0));
         scene.fill(Fill::NonZero, Affine::IDENTITY, line, None, &Rect::new(r.x0 + 10.0, r.y0 + 38.0, r.x1 - 30.0, r.y0 + 44.0));
@@ -939,6 +966,8 @@ fn draw_fields(scene: &mut Scene, shaper: &mut TextShaper, wiz: &OnboardingWizar
     for (i, fr) in rects.iter().enumerate() {
         if let Some(lbl) = labels.get(i) {
             text_at(scene, shaper, lbl, fr.x0, fr.y0 - 18.0, 11.5, pal().text_dim);
+            // SY4: the field is where its box is.
+            crate::a11y_bounds::field(lbl, *fr);
         }
         // Not while a button holds the keyboard (SQ10).
         let focused = wiz.focused_target() == Some(WizTarget::Field(i));
@@ -981,16 +1010,26 @@ fn draw_fields(scene: &mut Scene, shaper: &mut TextShaper, wiz: &OnboardingWizar
     if wiz.step == STEP_PASSWORD && !wiz.password.is_empty() {
         let s = strength_score(&wiz.password);
         if let Some(first) = rects.first() {
+            // The word sits at the meter's right end, on its line, where it
+            // covers no label: under the meter it met the next field's label
+            // (spec ch. 12, C-SHOW SH1).
             let y = first.y1 + 8.0;
-            let seg_w = (first.width() - 4.0 * 6.0) / 5.0;
+            let l = shape(shaper, strength_label(s), 200.0, 11.0);
+            let word_x = first.x1 - l.width() as f64;
+            let meter_w = (word_x - 12.0 - first.x0).max(5.0 * 6.0);
+            let seg_w = (meter_w - 4.0 * 6.0) / 5.0;
             for i in 0..5u8 {
                 let x = first.x0 + i as f64 * (seg_w + 6.0);
                 let on = i < s;
                 let col = if on { strength_color(s) } else { pal().surface_alt };
                 scene.fill(Fill::NonZero, Affine::IDENTITY, col, None, &RoundedRect::from_rect(Rect::new(x, y, x + seg_w, y + 5.0), 2.5));
             }
-            let l = shape(shaper, strength_label(s), 200.0, 11.0);
-            draw_text(scene, &l, Affine::translate((first.x0, y + 9.0)), strength_color(s));
+            let word_y = y + 2.5 - l.height() as f64 * 0.5;
+            // The word in the text colour (PL1, both themes); the meter's
+            // segments keep their colours of meaning (decided by Claude Fable
+            // 5.2, 2026-11-26, based on principles set by the project owner,
+            // 2026-11-14).
+            draw_text(scene, &l, Affine::translate((word_x, word_y)), pal().text);
         }
     }
 }

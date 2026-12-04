@@ -28,6 +28,7 @@ const doc = (id: string, threadId: string): CanvasDocDto => ({
 	spatial_y: 0,
 	created_at: '2026-10-01T00:00:00Z',
 	modified_at: '2026-10-01T00:00:00Z',
+	shown_at: '2026-10-01T00:00:00Z',
 	reliability_classification: null,
 	reliability_score: null,
 	source_url: null

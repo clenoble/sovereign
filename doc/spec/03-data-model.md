@@ -75,6 +75,7 @@ directory, and the original per-file JSON design — the JSON schemas of v1.x we
 | `purge_marker` | `PurgeMarker` — what stays of a purged document: its id and deletion stamp, no content | this chapter (C-DOC G13, G27) |
 | `store_record` | A keyed value of the store: the one-time migration's record, the trash's start date | this chapter (*Content encoding*, C-DOC G27) |
 | `contact`, `conversation`, `message` | Unified communications | ch. 13 |
+| `mail_addition` | `MailAddition` — one of the person's additions to her mail (a favourite, a contact's nature, a filing, a document linked to a contact). Its id is a hash of what it is about, from the identities it names, never a local record id; its value is sealed at rest; undoing it leaves a tombstone with no value. Device sync carries it | ch. 13 (C-COMMS CM15) |
 | `entity`, `pii_record`, `share_record` | Personal-data vault and disclosure ledger | ch. 09 |
 
 ### Record identity
@@ -474,6 +475,10 @@ soft-deleted the source, and no host offered its undo.
   - The end date is the merge stamp's time, so that every device draws the same lane; the day shown
     is in the device's local time.
   - On the phone, which shows one lane at a time, the ended lane shows its mark.
+  - **Through v0.0.13, the phone did not hold the end date for its cards:** it placed each card at its last
+    edit, so a document edited after the merge was drawn later than the end date there. v0.0.14 mends it: the
+    phone takes each card's shown time from the document service (C-DOC, G32). Found while reading both hosts for
+    « next document in time » (2026-11-26).
 - **MG3 — An ended thread takes no new or moved document, and is the target of nothing.**
   - No picker, menu, drop or assistant offers it for a document, and a merge into it is refused.
   - **Its live end** is the thread at the end of its chain of merges, followed within a bound (the
@@ -544,7 +549,12 @@ resolves every name before writing anything, so such a name refuses the whole im
 own actions on a thread by name follow ch. 08, *Action targets*.
 
 **Two threads of the name sought: asked once, remembered** (Céline, 2026-11-13: « Demander une fois,
-retenir »). **Built in v0.0.13** (item 9, merged 2026-11-19; specified 2026-11-18). Until v0.0.13 such a name refused
+retenir »). **Built in v0.0.13** (item 9, merged 2026-11-19; specified 2026-11-18). **Where it is asked** (read in the code on
+2026-12-01): in the store, and by the callers that find a thread by its name: the frozen desktop app's browser,
+document and skills panels ask FC1's question; the import at a terminal asks it (FC5). The native shell and the
+phone never ask it, because they make no such call: the shell saves a page into the first thread and runs no daily
+journal; the phone has no browser, runs no skill, and its share sheet picks a thread itself. So none of the
+interfaces people use today shows the question. Until v0.0.13 such a name refused
 every call for good: two devices that each created « Web » or « Journal » before their first sync
 stopped saving pages and journal entries until one thread was renamed. For the browser's « Web »
 thread, the daily journal and the import:
@@ -1145,6 +1155,21 @@ from a paired device. So received content chose which local file was read, whole
   - **The test covers each one,** the application of a received state first.
   - **It also covers two sources of hostile paths:** a document whose imported content names local
     files, and a document the assistant writes after reading hostile content.
+- **ME5 — One pass, one report, whichever path runs it** (v0.0.14; raised by an outside review of
+  v0.0.13, scheduled by the project owner, 2026-11-24). *Status:* specified, not built.
+  - **As built in v0.0.13:** the pass runs at unlock, in the background, and also before a received
+    state is applied, if it has not run yet. When a received state comes first, the pass it runs keeps
+    no report and writes no completion record; the pass at unlock then runs again, finds nothing left,
+    and records nothing copied and nothing neutralised. The files are copied, but the notice after the
+    pass is never shown, and the record says zero.
+  - **Whichever runs first,** the pass at unlock or the one a received state waits for, **its report is
+    the one the notice says and the record keeps.** The completion record is written by whichever pass
+    completes, under the same condition as today (no legacy document left to convert).
+  - **The pass runs to completion once per store.** The other path finds it done, and does not run it
+    again.
+  - **The tests:** a received state arrives before the pass at unlock starts, on a store with media to
+    copy: the notice says the number copied and the number not copied; the record holds the same
+    numbers; the pass ran once. The same with the pass at unlock first.
 
 **Decided as a direction, not built in v0.0.13:** content-addressed media. A block names its media
 by hash and size, and the media store resolves it. With that, a path never travels at all.
@@ -1211,6 +1236,8 @@ commit)` · `trash(id)` · `restore_from_trash(id)` · `list_trash()` · `empty_
 Since v0.0.12 (item 9, *Deletion*): `trash(id)` returns whether it moved the document or found
 it already in the trash; `empty_trash_of(shown)` purges the shown ids still in the trash and
 reports the skipped ones; `empty_trash()` is called by no UI.
+Built in v0.0.14 (G32; no host calls the first four yet): `in_time(thread)` → the thread's live documents in time order, each with
+its shown time · `in_unfiled()` · `earlier(id)` · `later(id)` · `time_key(summary)`.
 
 An **edit** carries the revision it was read at, an optional title, optional content — the
 whole v2 document (the editor), new text for given text blocks, or plain text (accepted only
@@ -1491,6 +1518,61 @@ purge marker carries no fingerprint: purges are local, G27).
     incoming-change analysis is recorded with the document, the device, the finding and the
     previous version, listed until dismissed; dismissing changes nothing in the document; an alert
     goes with its document when it is purged.
+
+### A lane in time order (G32)
+
+**Status:** ◐ Partial (v0.0.14). **Built:** the order, in the document service (`sovereign-docs`, `lanes.rs`), and
+taken by both hosts: the desktop shell sorts a lane by it and places each card at its shown time; the phone receives
+each lane in it, with each card's shown time, from `canvas_load`. **Built in the service, called by no host yet:**
+`in_time`, `in_unfiled`, `earlier` and `later`, which a multimodal interface may call for « next document » and
+« previous document ». It also gives both hosts one order where each sorted by itself. Decided by the project owner
+(2026-11-25). The order's details are technical. The
+phone's mend is a decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project owner
+(2026-11-14).
+
+**Why:** through v0.0.13 each host ordered a lane by itself, from the store's rows, and the two disagreed:
+- **precision:** the desktop compared edit times in whole seconds, the phone in milliseconds;
+- **ties:** among equal times the desktop put the oldest created in front of a deck, and the phone put the newest
+  created first;
+- **the ended lane:** the desktop held its cards to the end date (MG2), and the phone did not.
+
+So « the next document » had no single answer.
+
+32. **One order for a lane, and the time each document is shown at.** The service gives a thread's live documents
+    (not in the trash) in one total order: their last edit (`modified_at`) at full precision, then their creation
+    (`created_at`), then their id. No two documents tie, so « the next one » always has one answer.
+    - **The shown time is a field apart:** the last edit, held to the thread's end date when the thread has ended
+      (MG2). The order does not use it. Holding to a fixed date never reverses two documents, so the two agree
+      wherever the shown times differ. In an ended lane, documents edited after the merge share the end date as
+      their shown time, and keep the order of their edits.
+    - **`earlier(id)` and `later(id)`** give the neighbour of a document in the order of the lane it is drawn in, or
+      nothing at either end. They do not wrap around. Which of the two an interface calls « next » is that
+      interface's: on the desktop time runs to the right, and on the phone the newest card is on top.
+    - **The lane a document is drawn in** is its thread's when the thread is live. Otherwise it is the Unfiled lane
+      (ch. 12, *Y — thread lanes*), which holds the documents of every thread that cannot be resolved. `in_unfiled()`
+      gives that lane in the same order, and `earlier` and `later` walk it, so « next » there does not skip the cards
+      of another missing thread.
+    - **One comparison, named `time_key(summary)`:** the key the order sorts by. The service's three operations use it,
+      and so does any host that must order documents it already holds. Its tests hold it directly.
+    - **Both hosts take their order from it:**
+      - the desktop shell, for which card is in front of a deck: the latest in this order. Grouping the cards into
+        decks by their place on the time axis stays the shell's;
+      - the phone, for the order of a lane's cards and for each card's place, which is its shown time. So MG2 holds
+        on the phone too. **The documents the app's `canvas_load` command sends, which fill the phone's canvas,
+        carry each one's shown time (`shown_at`) and come in the service's order;** through v0.0.13 they carried
+        `modified_at` only, and the phone sorted them itself.
+    - **Its tests** (in the functions' test, `sovereign-functions-test`, where the interfaces' functions are held):
+      - three documents in one thread, two of them saved within the same second, come back in the order above, and
+        `earlier` and `later` walk them with nothing at either end;
+      - in an ended thread, a document edited after the merge has the end date as its shown time, and its place in
+        the order is that of its edit;
+      - two documents of two missing threads are neighbours in the Unfiled lane;
+      - **on the desktop:** of two documents edited within the same second a few milliseconds apart, the front card of
+        their deck is the later edit;
+      - **on the phone:** a lane's cards come in the order the service gives, whatever their `modified_at` says, and an
+        ended lane's card edited after the merge is drawn at the end date;
+      - **a narrow source scan:** no sort in the shell's canvas or the phone's canvas compares `modified_at` or
+        `created_at`. Sorting by place, to group decks, is not concerned.
 
 ### Adoption — who stops touching `content`
 

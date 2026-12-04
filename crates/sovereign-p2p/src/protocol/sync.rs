@@ -16,6 +16,8 @@ pub enum SyncTable {
     Milestone,
     Relationship,
     SuggestedLink,
+    /// The person's mail additions (spec ch. 13, C-COMMS, CM15).
+    MailAddition,
 }
 
 impl SyncTable {
@@ -31,6 +33,7 @@ impl SyncTable {
             SyncTable::Milestone => "milestone",
             SyncTable::Relationship => "related_to",
             SyncTable::SuggestedLink => "suggested_link",
+            SyncTable::MailAddition => "mail_addition",
         }
     }
 }

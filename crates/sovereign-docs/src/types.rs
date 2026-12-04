@@ -70,6 +70,29 @@ pub enum Provenance {
     /// copy). Copying changes neither where the content came from nor whether
     /// the user judged it hers. **[choice]**
     Copy { of: DocId, from: Box<Provenance> },
+    /// Made from a mail she received or sent (ch. 04, ch. 13 CM12 and CM28, v0.0.14): the
+    /// message's identity (CM7) in hexadecimal, which of its parts (its text, or an attachment by
+    /// its place), and the provider's verdict on its sender. No address and no name: those are in
+    /// the document's text.
+    Mail { message: String, part: MailPart, verdict: MailVerdict },
+}
+
+/// Which part of a message a document was made from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MailPart {
+    Text,
+    /// The attachment at this place among the message's attachments, from 0.
+    Attachment(u32),
+}
+
+/// The provider's verdict on a message's sender (ch. 13, CM24), as the document keeps it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MailVerdict {
+    Verified,
+    /// Not verified; the provider as the inbox names it, when known.
+    NotVerified { provider: Option<String> },
+    /// Her own mail.
+    Hers,
 }
 
 // ---------------------------------------------------------------- origins --
@@ -100,6 +123,9 @@ pub enum Origin {
     /// restoring a value, the take-back of a dismissal). Its version is tagged
     /// `pii-review` and shown as « Personal-data review » (same decision).
     PiiReview,
+    /// A document she makes from a mail (ch. 13, CM28): not the editor's, so what ingest
+    /// replaces waits as suspected (ch. 09, SW1).
+    Mail,
 }
 
 /// An opaque token naming the state a writer read. A save carries the

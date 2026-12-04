@@ -6,58 +6,51 @@
 //! it ([`DecisionSlot::open_request`]), and the orchestrator applies a decision
 //! only to the proposal with that id. The injection decision is not bound yet.
 //! On top of that, the shell only ever sends an answer for the prompt the user
-//! actually saw, while the orchestrator is still waiting for it:
+//! actually saw:
 //!
-//! - **Deadline.** The orchestrator gives up at the deadline the proposal
-//!   carries (120 s from issue) and fails closed (Reject / Redact) without
-//!   telling the shell. The modal closes itself a little before that
-//!   ([`MODAL_SAFETY_MARGIN`]), counting down to the carried deadline (AT6);
-//!   the injection modal, whose request carries none, to 120 s from receipt.
+//! - **No time limit.** Since v0.0.14 (spec ch. 08, C-WAIT; decided by the
+//!   project owner, 2026-11-25) neither prompt closes by itself and nothing
+//!   counts down: the orchestrator waits for the answer as long as the
+//!   question's session is open.
 //! - **Shown, and seen.** A click (or Esc) counts only for the prompt drawn on
 //!   screen, and only once it has been on screen long enough to be read — a
 //!   prompt that replaced another under the cursor cannot inherit the click
-//!   aimed at its predecessor.
+//!   aimed at its predecessor. A prompt given again after the person's absence
+//!   (C-WAIT, QW4; [`DecisionSlot::given_again`]) counts that time again.
 //!
 //! Track A drains stale decisions on the orchestrator side; the two halves are
 //! independent and each holds on its own.
 
 use std::time::{Duration, Instant};
 
-/// How long the orchestrator waits for a decision (`orchestrator.rs`
-/// `wait_for_decision` / `wait_for_injection_decision`).
-pub(crate) const ORCHESTRATOR_DECISION_TIMEOUT: Duration = Duration::from_secs(120);
-
-/// The modal closes this much earlier than the orchestrator gives up, covering
-/// the delay between the orchestrator sending the proposal and the shell
-/// draining it.
-pub(crate) const MODAL_SAFETY_MARGIN: Duration = Duration::from_secs(10);
-
 /// A prompt must have been on screen this long before an answer counts.
 pub(crate) const MIN_VISIBLE: Duration = Duration::from_millis(400);
+
+/// The line drawn above a prompt's description, and said before it, when the
+/// prompt is given again after the person's absence (spec ch. 08, C-WAIT,
+/// QW4). Its words: decision made by Claude Fable 5.2 (2026-11-26), based on
+/// principles set by the project owner (2026-11-14).
+pub(crate) const ASKED_AGAIN_LINE: &str = "Asked again after a pause.";
 
 /// What to do with a user's answer to the open prompt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AnswerGate {
-    /// Send it: it answers the prompt on screen, in time. The slot is closed.
+    /// Send it: it answers the prompt on screen, seen. The slot is closed.
     Send,
     /// No prompt is open.
     NoneOpen,
     /// The open prompt has not been drawn yet (it replaced the one the user was
-    /// looking at). Nothing is sent; the prompt stays open.
+    /// looking at, or was given again). Nothing is sent; the prompt stays open.
     NotShown,
     /// The prompt appeared too recently to have been read. Nothing is sent;
     /// the prompt stays open.
     TooSoon,
-    /// The prompt outlived the orchestrator's wait. Nothing is sent; the slot is
-    /// closed.
-    Expired,
 }
 
 #[derive(Debug)]
 struct OpenPrompt {
     #[cfg_attr(not(test), allow(dead_code))]
     id: u64,
-    deadline: Instant,
     shown_at: Option<Instant>,
     /// The proposal's request id (AT6); `None` for a prompt opened by
     /// [`DecisionSlot::open`] (the injection modal).
@@ -76,13 +69,23 @@ impl DecisionSlot {
         Self::default()
     }
 
-    /// A prompt arrived at `now`. It replaces any unanswered one (that one is
-    /// left to the orchestrator's own timeout, which fails closed). Returns its id.
+    /// A prompt arrived at `now`. It replaces any unanswered one. Returns its id.
     pub(crate) fn open(&mut self, now: Instant) -> u64 {
+        let _ = now;
         self.next_id += 1;
-        let deadline = now + ORCHESTRATOR_DECISION_TIMEOUT - MODAL_SAFETY_MARGIN;
-        self.open = Some(OpenPrompt { id: self.next_id, deadline, shown_at: None, request: None });
+        self.open = Some(OpenPrompt { id: self.next_id, shown_at: None, request: None });
         self.next_id
+    }
+
+    /// C-HOST AT6: a prompt for the proposal `request_id`, arrived at `now`,
+    /// with no deadline (C-WAIT, QW1). It replaces any unanswered prompt, as
+    /// [`Self::open`] does. Returns its id.
+    pub(crate) fn open_bound(&mut self, now: Instant, request_id: sovereign_core::security::RequestId) -> u64 {
+        let id = self.open(now);
+        if let Some(p) = &mut self.open {
+            p.request = Some(request_id);
+        }
+        id
     }
 
     /// The frame drew the open prompt at `now` (first draw counts).
@@ -92,55 +95,24 @@ impl DecisionSlot {
         }
     }
 
-    /// Close the open prompt if its deadline has passed. True if it closed one.
-    pub(crate) fn expire(&mut self, now: Instant) -> bool {
-        match &self.open {
-            Some(p) if now >= p.deadline => {
-                self.open = None;
-                true
-            }
-            _ => false,
+    /// C-WAIT, QW4: the open prompt is given again, after the person's absence.
+    /// It keeps its request; it counts as not shown until the next frame draws
+    /// it, so SQ5's minimum time starts again.
+    pub(crate) fn given_again(&mut self) {
+        if let Some(p) = &mut self.open {
+            p.shown_at = None;
         }
     }
 
     /// The user answered what is on screen, at `now`. See [`AnswerGate`].
     pub(crate) fn answer(&mut self, now: Instant) -> AnswerGate {
         let Some(p) = &self.open else { return AnswerGate::NoneOpen };
-        if now >= p.deadline {
-            self.open = None;
-            return AnswerGate::Expired;
-        }
         let Some(shown_at) = p.shown_at else { return AnswerGate::NotShown };
-        if now.duration_since(shown_at) < MIN_VISIBLE {
+        if now.saturating_duration_since(shown_at) < MIN_VISIBLE {
             return AnswerGate::TooSoon;
         }
         self.open = None;
         AnswerGate::Send
-    }
-
-    /// C-HOST AT6 (spec ch. 08: « the proposal carries its deadline, and a host
-    /// counts down to it »): a prompt for the proposal `request_id`, open until
-    /// the deadline the proposal carries (`deadline`, wall clock) less
-    /// [`MODAL_SAFETY_MARGIN`]. `now` and `wall_now` are the same moment, read
-    /// on the two clocks when the prompt arrived. It replaces any unanswered
-    /// prompt, as [`Self::open`] does. Returns its id.
-    ///
-    /// The time left is measured on the wall clock (`deadline - wall_now`),
-    /// then counted on the monotonic one from `now`, so a later change of the
-    /// wall clock does not move it. A deadline already past, less the margin,
-    /// gives a prompt that is expired at once: it is never answered.
-    pub(crate) fn open_bound(
-        &mut self,
-        now: Instant,
-        wall_now: chrono::DateTime<chrono::Utc>,
-        request_id: sovereign_core::security::RequestId,
-        deadline: chrono::DateTime<chrono::Utc>,
-    ) -> u64 {
-        self.next_id += 1;
-        let left = (deadline - wall_now).to_std().unwrap_or(Duration::ZERO);
-        let until = now + left.saturating_sub(MODAL_SAFETY_MARGIN);
-        self.open = Some(OpenPrompt { id: self.next_id, deadline: until, shown_at: None, request: Some(request_id) });
-        self.next_id
     }
 
     /// C-HOST AT6: the request id of the open prompt, the one an answer is
@@ -161,32 +133,14 @@ impl DecisionSlot {
 mod tests {
     use super::*;
 
+    // C-WAIT (spec ch. 08, v0.0.14; decided by the project owner, 2026-11-25): no prompt closes
+    // by itself. Retired by its test author, 2026-11-26: `the_modal_closes_before_the_orchestrator_stops_waiting`,
+    // `an_answer_after_the_deadline_is_never_sent` and `a_new_prompt_gets_a_fresh_deadline`, which held a
+    // close at the deadline; their replacement is `app::c_wait_tests::no_prompt_closes_by_itself_at_any_time`.
+    // What the last also held, a newer prompt replacing the older and answered once seen, stays held by
+    // `an_answer_is_never_delivered_to_a_proposal_other_than_the_one_shown`.
+
     const SEEN: Duration = Duration::from_millis(600);
-
-    #[test]
-    fn the_modal_closes_before_the_orchestrator_stops_waiting() {
-        assert!(MODAL_SAFETY_MARGIN > Duration::ZERO);
-        assert!(MODAL_SAFETY_MARGIN < ORCHESTRATOR_DECISION_TIMEOUT);
-        let t0 = Instant::now();
-        let mut s = DecisionSlot::new();
-        s.open(t0);
-        s.mark_shown(t0);
-        let last_safe = t0 + ORCHESTRATOR_DECISION_TIMEOUT - MODAL_SAFETY_MARGIN;
-        assert!(!s.expire(last_safe - Duration::from_millis(1)));
-        assert!(s.expire(last_safe));
-        assert_eq!(s.open_id(), None);
-    }
-
-    #[test]
-    fn an_answer_after_the_deadline_is_never_sent() {
-        let t0 = Instant::now();
-        let mut s = DecisionSlot::new();
-        s.open(t0);
-        s.mark_shown(t0);
-        let late = t0 + ORCHESTRATOR_DECISION_TIMEOUT;
-        assert_eq!(s.answer(late), AnswerGate::Expired);
-        assert_eq!(s.answer(late), AnswerGate::NoneOpen, "and the slot is closed");
-    }
 
     #[test]
     fn an_answer_is_sent_once_for_the_prompt_on_screen() {
@@ -214,17 +168,5 @@ mod tests {
         s.mark_shown(tb);
         assert_eq!(s.answer(tb + Duration::from_millis(50)), AnswerGate::TooSoon);
         assert_eq!(s.answer(tb + SEEN), AnswerGate::Send);
-    }
-
-    #[test]
-    fn a_new_prompt_gets_a_fresh_deadline() {
-        let t0 = Instant::now();
-        let mut s = DecisionSlot::new();
-        s.open(t0);
-        let t1 = t0 + Duration::from_secs(100);
-        s.open(t1);
-        s.mark_shown(t1);
-        assert!(!s.expire(t0 + ORCHESTRATOR_DECISION_TIMEOUT - MODAL_SAFETY_MARGIN));
-        assert_eq!(s.answer(t1 + SEEN), AnswerGate::Send);
     }
 }

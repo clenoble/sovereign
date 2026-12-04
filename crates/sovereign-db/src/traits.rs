@@ -5,7 +5,7 @@ use crate::error::DbResult;
 use crate::error::DbError;
 use crate::schema::{
     ChannelType, Commit, Contact, Conversation, Document, DocumentPatch, Entity, EntityKind,
-    Message, Milestone, PiiRecord, PurgeMarker, ReadStatus, RelatedTo, RelationType, ReviewState, RowRecovery, ShareRecord,
+    MailAddition, Message, Milestone, PiiRecord, PurgeMarker, ReadStatus, RelatedTo, RelationType, ReviewState, RowRecovery, ShareRecord,
     SourceRef, SuggestedLink, SuggestionSource, SuggestionStatus, Thread,
 };
 
@@ -982,6 +982,28 @@ pub trait GraphDB: Send + Sync {
     async fn get_store_record_sealed(&self, key: &str) -> DbResult<Option<(String, Option<String>)>> {
         let _ = key;
         Err(DbError::Query("get_store_record_sealed: not supported by this store".into()))
+    }
+
+    // -- The person's mail additions (spec ch. 13, C-COMMS, CM15) --
+    //
+    // One row per addition, `mail_addition:<hash>`, the hash the mail crate's. Device sync carries
+    // them; an undone addition is a tombstone. Stores that do not keep them list none.
+
+    /// Writes the addition `id` whole as given (its value, its time, its deleted state), replacing
+    /// any earlier row; `row.id` is not read.
+    async fn put_mail_addition(&self, id: &str, row: MailAddition) -> DbResult<()> {
+        let _ = (id, row);
+        Err(DbError::Query("put_mail_addition: not supported by this store".into()))
+    }
+
+    /// The addition `id`, its value readable.
+    async fn get_mail_addition(&self, id: &str) -> DbResult<MailAddition> {
+        Err(DbError::NotFound(id.to_string()))
+    }
+
+    /// Every addition, the undone ones included, their values readable.
+    async fn list_mail_additions_including_deleted(&self) -> DbResult<Vec<MailAddition>> {
+        Ok(Vec::new())
     }
 
     // -- The one thread-write path (THREAD-sync S1) --

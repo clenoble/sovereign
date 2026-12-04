@@ -3,6 +3,7 @@ mod account_key_migration;
 mod cli;
 mod commands;
 mod llm_bridge;
+mod page_guard;
 // CRYPTO-001 (v0.0.7): compiled in the encryption build, where install_session
 // seeds the duress persona's decoy database. It was previously gated behind a
 // non-existent `duress` feature, so it never compiled and the persona was
@@ -102,6 +103,14 @@ mod item22_identity_tests;
 // does not edit them.
 #[cfg(test)]
 mod rc2_second_position_tests;
+// C-PAGE (spec ch. 12, v0.0.14): the main window's barrier (PG1) and the page's
+// policy (PG5). Written before the code, by another author; the implementer does
+// not edit them. The barrier's tests need `page_guard`, so they do not compile
+// until it exists.
+#[cfg(test)]
+mod cpage_guard_tests;
+#[cfg(test)]
+mod cpage_policy_tests;
 // v0.0.12 item 9 (`doc/plans/V0012-item9-act-on-what-was-shown.md`, T1–T3 on
 // the phone's layer): tests written before the code, by another author; the
 // implementer does not edit them. Needs the seams named at the top of the
@@ -376,9 +385,18 @@ fn run_tauri(config: &AppConfig, rt: &tokio::runtime::Runtime) -> Result<()> {
         builder = builder.plugin(tauri_plugin_haptics::init());
     }
 
+    // C-PAGE PG1: the main window stays on the app's own page.
+    builder = builder.plugin(page_guard::plugin());
+    // C-PAGE PG2: the system's browser, reached only through `open_in_browser`.
+    // Its own script that opens links on click is left out, and the page has no
+    // permission of the plugin's: nothing but our command opens an address.
+    builder = builder.plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build());
+
     builder
         .invoke_handler(tauri::generate_handler![
             // AI: status, chat, search, action gate, models, trust
+            // C-PAGE PG2: a web address, handed to the system's browser
+            tauri_commands::outside_link::open_in_browser,
             tauri_commands::ai::greet,
             tauri_commands::ai::get_status,
             tauri_commands::ai::chat_message,

@@ -21,6 +21,12 @@
 //!
 //! Written before the code by another author (PR-0011); the implementer does
 //! not edit this file.
+//!
+//! **Retired with C-WAIT (spec ch. 08, v0.0.14; decided by the project owner,
+//! 2026-11-25), by its test author:** AT6's deadline counted from issue
+//! (`at6_deadline_runs_from_issue`). A proposal now carries no deadline; that it
+//! waits is held by `c_wait_tests::a_confirmation_left_unanswered_for_an_hour_still_waits_and_an_answer_then_is_applied`.
+//! AT6's request id stays held here.
 
 use super::assistant_harness::*;
 use super::lh_tests::{drive, edit_text};
@@ -162,31 +168,6 @@ async fn at6_decision_applies_only_to_its_own_proposal() {
     let evs = drive_bound(&mut w, "delete Work", |p| vec![bound(p, ActionDecision::Approve)]).await;
     assert_eq!(proposals(&evs).len(), 1);
     assert!(!w.is_live(&work).await, "approved by its own id: done");
-}
-
-/// AT6: the deadline runs from when the proposal was issued (120 s, ch. 08,
-/// *Action Gravity*), and the proposal carries it, so a host counts down to it
-/// rather than starting its own clock when it displays the proposal.
-#[tokio::test]
-async fn at6_deadline_runs_from_issue() {
-    let mut w = world("lh-api-at6-deadline", 4096, route_all("delete_thread", Some("Work"))).await;
-    w.thread("Work").await;
-    let before = chrono::Utc::now();
-    let mut seen_at = None;
-    let evs = drive_bound(&mut w, "delete Work", |p| {
-        seen_at.get_or_insert_with(chrono::Utc::now);
-        vec![bound(p, no())]
-    })
-    .await;
-    let ps = proposals(&evs);
-    assert_eq!(ps.len(), 1);
-    let seen_at = seen_at.expect("the proposal was seen");
-    let window = chrono::Duration::seconds(120);
-    assert!(
-        ps[0].deadline >= before + window && ps[0].deadline <= seen_at + window,
-        "deadline {} is 120 s after issue (issued between {before} and {seen_at})",
-        ps[0].deadline
-    );
 }
 
 // ------------------------------------------------------------------ AT7 --

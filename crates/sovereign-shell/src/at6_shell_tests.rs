@@ -21,53 +21,29 @@
 //!
 //! Written by the LH test author (PR-0011); the implementer does not edit this
 //! file.
+//!
+//! **Adapted for C-WAIT (spec ch. 08, v0.0.14; decided by the project owner,
+//! 2026-11-25), by its test author, 2026-11-26.** A proposal carries no deadline
+//! any more and no host counts down to it (QW1):
+//! - retired: `at6_the_modal_closes_at_the_carried_deadline_less_its_margin` and
+//!   `at6_a_proposal_received_past_its_deadline_is_never_answered`; their
+//!   replacement is `c_wait_tests::no_prompt_closes_by_itself_at_any_time` and
+//!   `c_wait_tests::no_prompt_carries_or_draws_a_countdown`;
+//! - kept, without the deadline: an answer is bound to the request of the prompt
+//!   on screen, through the seam `DecisionSlot::open_bound(&mut self, now: Instant,
+//!   request_id: RequestId) -> u64` (the prompt's request id, with no deadline and
+//!   no wall clock); and the call sites, where `set_action_prompt` keeps the
+//!   proposal's request id and no longer reads its deadline.
 
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Utc};
 use sovereign_core::security::RequestId;
 
-use crate::approval::{AnswerGate, DecisionSlot, MODAL_SAFETY_MARGIN};
+use crate::approval::{AnswerGate, DecisionSlot};
 
 const SEEN: Duration = Duration::from_millis(600);
 
-fn wall() -> DateTime<Utc> {
-    DateTime::parse_from_rfc3339("2026-11-14T20:00:00Z").unwrap().with_timezone(&Utc)
-}
-
 // ------------------------------------------------------------ the modal --
-
-/// AT6: a proposal issued 90 s before the shell received it carries a deadline
-/// 30 s away: the modal closes at that deadline less its margin (20 s after
-/// receipt), not 110 s after receipt.
-#[test]
-fn at6_the_modal_closes_at_the_carried_deadline_less_its_margin() {
-    let (t0, w0) = (Instant::now(), wall());
-    let deadline = w0 + chrono::Duration::seconds(30);
-    let mut s = DecisionSlot::new();
-    s.open_bound(t0, w0, RequestId(7), deadline);
-    s.mark_shown(t0);
-    let last = t0 + Duration::from_secs(30) - MODAL_SAFETY_MARGIN;
-    assert!(!s.expire(last - Duration::from_millis(1)), "still open just before the carried deadline less the margin");
-    assert!(s.expire(last), "closed at the carried deadline less the margin, not 110 s after receipt");
-}
-
-/// AT6: a proposal received when its carried deadline, less the margin, has
-/// already passed is never answered: the answer is expired at once.
-#[test]
-fn at6_a_proposal_received_past_its_deadline_is_never_answered() {
-    let (t0, w0) = (Instant::now(), wall());
-    let deadline = w0 + margin() - chrono::Duration::seconds(1);
-    let mut s = DecisionSlot::new();
-    s.open_bound(t0, w0, RequestId(8), deadline);
-    s.mark_shown(t0);
-    assert_eq!(s.answer(t0 + SEEN), AnswerGate::Expired, "nothing is sent for a proposal past its deadline");
-}
-
-/// [`MODAL_SAFETY_MARGIN`] on the wall clock.
-fn margin() -> chrono::Duration {
-    chrono::Duration::from_std(MODAL_SAFETY_MARGIN).unwrap()
-}
 
 /// AT6 (how far « a decision for an earlier request id is discarded by the
 /// shell's path » goes without the orchestrator's half): an answer is bound to
@@ -77,13 +53,12 @@ fn margin() -> chrono::Duration {
 /// is `orchestrator_lh_api_tests::at6_decision_applies_only_to_its_own_proposal`.)
 #[test]
 fn at6_an_answer_is_bound_to_the_request_of_the_prompt_on_screen() {
-    let (t0, w0) = (Instant::now(), wall());
-    let deadline = w0 + chrono::Duration::seconds(120);
+    let t0 = Instant::now();
     let mut s = DecisionSlot::new();
     assert_eq!(s.open_request(), None, "no prompt open, no request");
-    s.open_bound(t0, w0, RequestId(1), deadline);
+    s.open_bound(t0, RequestId(1));
     assert_eq!(s.open_request(), Some(RequestId(1)));
-    s.open_bound(t0 + SEEN, w0 + chrono::Duration::milliseconds(600), RequestId(2), deadline + chrono::Duration::seconds(1));
+    s.open_bound(t0 + SEEN, RequestId(2));
     assert_eq!(s.open_request(), Some(RequestId(2)), "the newer prompt replaces the older one, and its request with it");
     s.mark_shown(t0 + SEEN);
     assert_eq!(s.open_request(), Some(RequestId(2)), "what an answer is bound to, just before it is given");
@@ -124,9 +99,9 @@ fn body(code: &[(usize, String)], name: &str) -> String {
 }
 
 /// AT6 at the call sites (Fable 0050). In `app.rs`'s production part:
-/// - the prompt keeps the proposal's request id and deadline
-///   (`set_action_prompt` reads `proposal.request_id` and `proposal.deadline`,
-///   and opens the slot bound to them);
+/// - the prompt keeps the proposal's request id (`set_action_prompt` reads
+///   `proposal.request_id` and opens the slot bound to it); since C-WAIT it no
+///   longer reads the proposal's deadline (QW1);
 /// - the answer is sent as a `RequestDecision` (`decide_action` builds one) whose
 ///   request id is read from the slot (`open_request`, Fable 0051), and the bound
 ///   channel is wired (`set_request_decision_rx` is called);
@@ -139,10 +114,13 @@ fn at6_the_shell_sends_decisions_bound_to_their_proposal() {
     let mut wrong = vec![];
 
     let prompt = body(&prod, "set_action_prompt");
-    for needed in ["proposal.request_id", "proposal.deadline", "open_bound("] {
+    for needed in ["proposal.request_id", "open_bound("] {
         if !prompt.contains(needed) {
-            wrong.push(format!("set_action_prompt: `{needed}` is not used (the prompt must keep the proposal's request id and deadline)"));
+            wrong.push(format!("set_action_prompt: `{needed}` is not used (the prompt must keep the proposal's request id)"));
         }
+    }
+    if prompt.contains("proposal.deadline") {
+        wrong.push("set_action_prompt: the proposal's deadline is read; no host counts down to it (C-WAIT, QW1)".into());
     }
     let decide = body(&prod, "decide_action");
     if !decide.contains("RequestDecision") {

@@ -1359,6 +1359,11 @@ const NOT_DRIVEN_YET: &[&str] = &[
     // threads of a name, which the duress walk does not make; its layer is
     // held by `fc_hosts_tests` and the lookup's tests.
     "remember_thread_choice",
+    // C-PAGE (v0.0.14, added by its test author): opening an address hands it
+    // to the system's browser, which a test does not launch; it reads and
+    // writes nothing of a persona. What it refuses is held by its own tests
+    // (`outside_link`), the rest by the release candidate's check on a device.
+    "open_in_browser",
 ];
 
 #[test]

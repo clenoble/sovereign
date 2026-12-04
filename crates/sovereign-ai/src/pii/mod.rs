@@ -16,6 +16,7 @@ pub mod commit;
 pub mod entity_disambig;
 pub mod finding_id;
 pub mod ingest;
+pub mod mail;
 pub mod ner;
 pub mod pipeline;
 pub mod read_mask;
@@ -29,6 +30,29 @@ pub mod sweep;
 #[cfg(test)]
 #[path = "c_sweep_tests.rs"]
 mod c_sweep_tests;
+
+// SW10 (lot F, v0.0.14): written before the code by its test author.
+#[cfg(test)]
+#[path = "c_sweep_sw10_tests.rs"]
+mod c_sweep_sw10_tests;
+
+// C-COMMS CM10 (lot L2, v0.0.14): the mail ingest and the inbox's form of a
+// stored body, written before the code by its test author.
+#[cfg(test)]
+#[path = "c_comms_mail_tests.rs"]
+mod c_comms_mail_tests;
+// C-COMMS CM19b (spec ch. 13, step L4d): the subject and the attachments' names tokenised as
+// the body is, a finding keyed by its field as well as its span; written before the code by its
+// test author.
+#[cfg(test)]
+#[path = "c_comms_cm19b_tests.rs"]
+mod c_comms_cm19b_tests;
+
+// C-SWEEP, the message half (step LS(b), v0.0.14): written before the code by
+// its test author.
+#[cfg(test)]
+#[path = "c_sweep_messages_tests.rs"]
+mod c_sweep_messages_tests;
 
 pub use sovereign_db::schema::PiiKind;
 pub use sovereign_skills::skills::pii_detector::Locale;

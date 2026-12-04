@@ -101,7 +101,7 @@ ignore = [
     "RUSTSEC-2026-0398",
     "RUSTSEC-2026-0403",
 
-    # ── Accepted 2026-11-04 (Céline), found by the rc2 Linux gate (WSL 0034).
+    # ── Accepted 2026-11-04 (Céline), found by the rc2 Linux gate.
     # wasmtime 44.0.2 — unchecked memory in a borrowed-resource transfer. Same path,
     # same HARD PRECONDITION, raised: bump to wasmtime >= 48.0.8 / >= 49.0.5 / >= 50.0.1
     # before wasm-plugins is wired in. `cargo tree -i wasmtime -e all --target all`
@@ -118,10 +118,10 @@ ignore = [
     # ── Accepted 2026-11-13 (Céline), the triage of the 19 advisories found by
     # `cargo audit` on 2026-11-13 (traced on the laptop at main ba1dc18; texts read in
     # the local advisory-db). Two are NOT here: RUSTSEC-2026-0525 (libp2p-quic) and
-    # -0538 (quinn-udp) are fixed in their own lot before rc1 (« Lot avant rc1 »), so
-    # the gate stays red on them until it lands.
+    # -0538 (quinn-udp) are fixed in their own lot before rc1, so the gate stays red on
+    # them until it lands.
 
-    # SurrealDB 2.6.5 / surrealkv 0.9.3 — « Accepter + lot 4.x après licence ». The
+    # SurrealDB 2.6.5 / surrealkv 0.9.3 — accepted until the move to SurrealDB 4.x. The
     # cure for all three is SurrealDB 4.x (0454: « removed in 4.0.0 »; 0452: « surrealdb
     # 4.0.0 ships surrealkv 1.2.0 »), planned as its own lot once its licence is read.
     # 0453, use-after-free in the KV backends: reached only if a future is leaked
@@ -179,9 +179,8 @@ ignore = [
     # as rkyv's RUSTSEC-2026-0235.
     "RUSTSEC-2026-0459",
 
-    # ── Accepted 2026-11-20 (Céline, on the Fable maille's page of the rc1 gates:
-    # « II - à signaler dans les notes de release / à mettre au backlog »), found by
-    # both rc1 gates (Linux on 4688fdd9, Windows on 55ab7bf8).
+    # ── Accepted 2026-11-20 (Céline: named in the release notes, and kept in the
+    # backlog), found by both rc1 gates (Linux on 4688fdd9, Windows on 55ab7bf8).
 
     # wasmtime 44.0.2 — unbounded host memory on empty AsyncWriteStream writes; an
     # abort in builds without `threads`; a panic in Caller::get_module_export; unbounded
@@ -208,36 +207,9 @@ ignore = [
     # The `dnssec` module is compiled only with `dnssec-ring` or `dnssec-aws-lc-rs`
     # (hickory-proto 0.25.2 src/lib.rs l. 55-56), and neither the shell nor the APK
     # enables one (`cargo tree --locked -e features -i hickory-proto`: futures-io, mdns,
-    # socket2, std, tokio; PANDA2 claude-coord 0509, the laptop 0441). The same grounds
+    # socket2, std, tokio; traced twice, on two machines). The same grounds
     # as the DNSSEC group above, the same CONDITION.
     "RUSTSEC-2026-0549",
     "RUSTSEC-2026-0550",
     "RUSTSEC-2026-0551",
-    # lettre 0.11.22 — STARTTLS reply injection, SMTP command injection by a bare CR/LF, two
-    # panics, a quoted local part sent elsewhere, an unbounded reply buffer. Accepted 2026-11-20
-    # (Céline: « lettre : on peut annoncer qu'il sera monté avec l'email pour la prochaine
-    # version et dire qu'il est désactivé pour le moment ? »; the Fable maille's yes). Email is
-    # off in v0.0.13: `sovereign-shell/src/comms.rs` l. 35, `EMAIL_ENABLED: bool = false`, a
-    # constant. lettre is called only through `comms::sync_email` and `comms::send_email`, whose
-    # only callers, `comms_form_sync` and `compose_send` (app.rs), return at their first line
-    # when it is false (PANDA2, 2026-11-20). Not in the APK (`cargo tree --locked -p
-    # sovereign-app --no-default-features --features mobile --target aarch64-linux-android -i
-    # lettre`). HARD PRECONDITION: bump lettre (>= 0.11.24) with email, in v0.0.14, before
-    # EMAIL_ENABLED turns true; remove these then.
-    "RUSTSEC-2026-0560",
-    "RUSTSEC-2026-0561",
-    "RUSTSEC-2026-0562",
-    "RUSTSEC-2026-0563",
-    "RUSTSEC-2026-0564",
-    "RUSTSEC-2026-0565",
-    # url 2.5.8 — stack overflow in `Url::origin()` on nested `blob:` URLs (published 2026-11-20,
-    # after v0.0.13's gates). Accepted for v0.0.13 by Céline, 2026-11-22 (« je choisis a et oui »,
-    # through the Fable maille). Reached only through `Url::origin()` or `url::quirks::origin`
-    # (`url` 2.5.8, `src/origin.rs` l. 17-25, `lib.rs` l. 883-885). No crate of the lock calls
-    # either, ours included: the 31 packages of the lock that depend on `url`, read at their locked
-    # versions (WSL, 2026-11-22; the laptop's second reading), and `git grep '\.origin()' -- crates/`
-    # (two hits, on our own types). The web views (WebView2, WebKitGTK, Android's WebView) parse a
-    # page's URLs themselves. HARD PRECONDITION: bump url (>= 2.5.9) first in v0.0.14; remove this
-    # then.
-    "RUSTSEC-2026-0592",
 ]

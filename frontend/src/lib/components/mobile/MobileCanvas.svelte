@@ -3,13 +3,14 @@
 	 *
 	 *  One lane fills the viewport. Horizontal swipe pages between lanes with
 	 *  snap on release. Cards inside a lane are absolutely positioned by their
-	 *  modified_at timestamp scaled by mobileCanvas.pxPerMs (with anti-collision
+	 *  shown time (shown_at: the last edit, held to an ended thread's end date,
+	 *  C-MERGE MG2) scaled by mobileCanvas.pxPerMs (with anti-collision
 	 *  push-down so same-time cards stack instead of overlapping). Two-finger
 	 *  vertical pinch adjusts pxPerMs (= time interval), anchored at the
 	 *  midpoint so the time under your fingers stays put.
 	 *
 	 *  Phase 2.3 scope (this file):
-	 *    ✓ Cards positioned by time (Y = (now - modified_at) * pxPerMs)
+	 *    ✓ Cards positioned by time (Y = (now - shown_at) * pxPerMs)
 	 *    ✓ Anti-collision: cards never overlap (cascade push-down)
 	 *    ✓ Two-finger vertical pinch → adjust pxPerMs with midpoint anchor
 	 *    ✓ Lane swipe + native scroll + long-press menu + cross-lane badges
@@ -99,19 +100,16 @@
 	 *  a deleted thread is never hidden). */
 	let lanes = $derived(mobileLanes());
 
-	/** Group docs by lane id, sorted newest-first within each lane. */
+	/** Group docs by lane id, newest first within each lane. The order is the
+	 *  document service's (C-DOC G32, spec ch. 03; decided by the project
+	 *  owner, 2026-11-25): canvas_load sends the documents earliest first, so
+	 *  each lane is that order reversed. The phone does not sort by time itself. */
 	let docsByThread = $derived.by(() => {
 		const map = new Map<string, typeof canvas.documents>();
 		for (const l of lanes) map.set(l.id, []);
 		for (const d of canvas.documents) {
 			const list = map.get(laneIdOf(d));
-			if (list) list.push(d);
-		}
-		for (const list of map.values()) {
-			list.sort(
-				(a, b) =>
-					new Date(b.modified_at).getTime() - new Date(a.modified_at).getTime()
-			);
+			if (list) list.unshift(d);
 		}
 		return map;
 	});
@@ -157,7 +155,7 @@
 			let lastBottom = TRACK_TOP_PADDING;
 			const cards: PlacedCard[] = docs.map((doc) => {
 				const target =
-					(now - new Date(doc.modified_at).getTime()) * px + TRACK_TOP_PADDING;
+					(now - new Date(doc.shown_at).getTime()) * px + TRACK_TOP_PADDING;
 				const y = Math.max(target, lastBottom);
 				lastBottom = y + CARD_HEIGHT_PX + CARD_GAP_PX;
 				return { doc, y, xLane: crossLaneCount.get(doc.id) ?? 0 };
@@ -187,7 +185,7 @@
 		// Find the oldest doc across all threads to size the time range.
 		let oldestMs = now;
 		for (const d of canvas.documents) {
-			const t = new Date(d.modified_at).getTime();
+			const t = new Date(d.shown_at).getTime();
 			if (t < oldestMs) oldestMs = t;
 		}
 		const span = now - oldestMs;
@@ -200,7 +198,7 @@
 			const counts = new Array(buckets).fill(0) as number[];
 			let max = 0;
 			for (const d of docs) {
-				const t = new Date(d.modified_at).getTime();
+				const t = new Date(d.shown_at).getTime();
 				const i = Math.floor((now - t) / DENSITY_BUCKET_MS);
 				if (i >= 0 && i < buckets) {
 					counts[i]++;
@@ -659,7 +657,7 @@
 		font-weight: 700;
 		text-transform: uppercase;
 		letter-spacing: 0.08em;
-		color: var(--accent, #f59e0b);
+		color: var(--text-primary, #e6e8eb);
 		background: linear-gradient(
 			to bottom,
 			var(--bg-primary, #1a1a20) 0%,
@@ -744,7 +742,7 @@
 		padding: 2px 6px;
 		border-radius: 8px;
 		background: var(--bg-hover, #2a2a32);
-		color: var(--accent, #f59e0b);
+		color: var(--text-primary, #e6e8eb);
 		border: 1px solid var(--accent, #f59e0b);
 		line-height: 1;
 		letter-spacing: 0.02em;

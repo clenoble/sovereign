@@ -223,8 +223,9 @@ fn next_request() -> RequestId {
 
 const DESCRIPTION: &str = "Export \u{201c}Shared Spec\u{201d} as a PDF to your Downloads folder.";
 
-/// An action proposed through the app's channel, waiting `wait` for her answer; its request id.
-fn propose_waiting(app: &mut App, level: ActionLevel, wait: Duration) -> RequestId {
+/// An action proposed through the app's channel, as the orchestrator proposes it from v0.0.14: with no
+/// deadline (C-WAIT, QW1; adapted by the C-WAIT test author, 2026-11-26). Its request id.
+fn propose(app: &mut App, level: ActionLevel) -> RequestId {
     let request_id = next_request();
     let proposal = ProposedAction {
         action: "export".into(),
@@ -235,16 +236,12 @@ fn propose_waiting(app: &mut App, level: ActionLevel, wait: Duration) -> Request
         description: DESCRIPTION.into(),
         target: ActionTarget::default(),
         request_id,
-        deadline: chrono::Utc::now() + chrono::Duration::from_std(wait).unwrap(),
+        deadline: ProposedAction::NO_DEADLINE,
     };
     app.orch_tx.send(OrchestratorEvent::ActionProposed { proposal }).unwrap();
     frames(app, 2);
     assert!(app.pending_action.is_some(), "the confirmation is shown");
     request_id
-}
-
-fn propose(app: &mut App, level: ActionLevel) -> RequestId {
-    propose_waiting(app, level, crate::approval::ORCHESTRATOR_DECISION_TIMEOUT)
 }
 
 const SOURCE: &str = "web page: news.example.com";
@@ -554,7 +551,7 @@ fn sq2_the_confirmation_under_the_injection_prompt_leaves_the_tree_and_cannot_be
 
 #[test]
 /// SQ11a (Céline, 2026-11-19: « toute fenêtre avec auto-résolution après délai doit être au-dessus »): the
-/// confirmation, which has a deadline, covers the unsaved-edits prompt. Until SQ11, lot A held the reverse.
+/// confirmation (the assistant's question; it had a deadline until C-WAIT) covers the unsaved-edits prompt. Until SQ11, lot A held the reverse.
 fn sq2_the_confirmation_covers_the_unsaved_edits_prompt() {
     let mut ws = workspace("sq2-unsaved");
     propose(&mut ws.app, ActionLevel::Modify);
@@ -790,24 +787,6 @@ fn sq5_a_key_before_the_minimum_time_is_dropped_too() {
     enter(&mut ws.app);
     assert!(a.action().is_none(), "too soon: nothing is sent, by Enter as by a click");
     assert!(ws.app.pending_action.is_some(), "and the confirmation stays");
-}
-
-#[test]
-fn sq5_past_its_deadline_the_confirmation_closes_and_no_hand_sends_anything() {
-    let mut ws = workspace("sq5-late");
-    let mut a = answers(&ws.app);
-    let wait = crate::approval::MODAL_SAFETY_MARGIN + crate::approval::MIN_VISIBLE + Duration::from_millis(400);
-    propose_waiting(&mut ws.app, ActionLevel::Transmit, wait);
-    let approve = tree(&mut ws.app).button(APPROVE).expect("« Approve »");
-    let end = Instant::now() + Duration::from_secs(5);
-    while ws.app.pending_action.is_some() && Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(100));
-        frames(&mut ws.app, 1);
-    }
-    assert!(ws.app.pending_action.is_none(), "past its deadline the confirmation closes");
-    press(&mut ws.app, approve);
-    enter(&mut ws.app);
-    assert!(a.action().is_none(), "and nothing is sent, by a screen reader or a key");
 }
 
 #[test]
@@ -1136,9 +1115,12 @@ enum Reach {
     /// priorité haute. »). Named here so none is forgotten when the design comes; it does not fail
     /// the release candidate.
     Design,
-    /// Never shown in this release, for the reason given: email is switched off
-    /// (`comms::EMAIL_ENABLED`). The day it is switched on, the mark fails until the drawing has its
-    /// branch in the tree (the Fable maille, by delegation of Céline (2026-11-14), on 2026-11-19).
+    /// Never shown in this release, for the reason given: sending mail is compiled off (the
+    /// `mail-compose` feature, CM23). The day it is compiled in, the mark fails until the drawing has
+    /// its branch in the tree (the Fable maille, by delegation of Céline (2026-11-14), on 2026-11-19).
+    /// Until v0.0.14 the reason was the whole of mail switched off (`comms::EMAIL_ENABLED`); mail's
+    /// reading is switched on in v0.0.14 (decided by the project owner, 2026-12-03) and sending stays
+    /// off, so the mark now follows the feature that compiles the compose form.
     EmailOff,
 }
 
@@ -1191,7 +1173,8 @@ const DRAWN: &[(&str, Reach)] = &[
     ("draw_pairing_modal", Test("sq10_pairing_offer_is_a_dialog_with_its_buttons")),
     ("draw_guardian_enroll_modal", Test("sq10_guardian_enrolment_is_a_dialog_with_done")),
     // Lot C.
-    ("draw_comms_form", EmailOff),
+    // C-COMMS CM26 (step L4c): the account form, in the tree whenever it is shown.
+    ("draw_comms_form", Test("cm26_e_opens_a_dialog_named_email_accounts_that_says_its_keys")),
     ("draw_compose_form", EmailOff),
     ("draw_bubble_picker", Test("picker_is_in_the_tree_while_shown_and_only_then")),
     ("draw_context_menu", Test("menu_opened_by_the_mouse_is_in_the_tree_while_shown")),
@@ -1214,7 +1197,7 @@ const DRAWN: &[(&str, Reach)] = &[
     ("draw_history", Design),
     ("draw_models", Design),
     ("draw_pii", Design),
-    ("draw_alerts", Design),
+    ("draw_alerts", Test("alerts_window_is_in_the_tree_as_drawn_top_to_bottom")),
     ("draw_orphans_section", Part("draw_alerts")),
     ("draw_unreadable_section", Part("draw_alerts")),
     ("draw_previous_values", Design),
@@ -1326,8 +1309,8 @@ fn sq9_everything_the_shell_draws_is_named_with_its_branch_in_the_tree() {
             Test(t) if !tests.contains(&format!("fn {t}(")) => wrong.push(format!("{name}: no test « {t} »")),
             Part(of) if of.starts_with("draw_") && !named.contains(of) => wrong.push(format!("{name}: part of « {of} », which is not named")),
             Lot(l) if !["B", "C"].contains(l) => wrong.push(format!("{name}: no lot « {l} » in SQ10")),
-            EmailOff if crate::comms::EMAIL_ENABLED => {
-                wrong.push(format!("{name}: email is switched on, and this drawing is marked as never shown"))
+            EmailOff if cfg!(feature = "mail-compose") => {
+                wrong.push(format!("{name}: sending mail is compiled in, and this drawing is marked as never shown"))
             }
             _ => {}
         }

@@ -11,7 +11,7 @@ use surrealdb::Surreal;
 use crate::error::{DbError, DbResult};
 use crate::schema::{
     ChannelType, Commit, Contact, Conversation, Document, DocumentPatch, DocumentSnapshot,
-    Entity, EntityKind, Message, Milestone, PiiRecord, ReadStatus, RelatedTo, RelationType,
+    Entity, EntityKind, MailAddition, Message, Milestone, PiiRecord, ReadStatus, RelatedTo, RelationType,
     PurgeMarker, ReviewState, RowRecovery, ShareRecord, SourceRef, SuggestedLink,
     SuggestionSource, SuggestionStatus, Thread,
 };
@@ -1718,13 +1718,22 @@ impl GraphDB for SurrealGraphDB {
 
     async fn soft_delete_pii_record(&self, id: &str) -> DbResult<()> {
         let (table, key) = parse_and_validate(id, "pii_record")?;
+        // Ch. 09, redact; ch. 05 (v2.0.214): marked deleted and emptied in the same write, so that
+        // nothing carries the value to another device.
         let updated: Option<PiiRecord> = self.db
             .update((table, key))
-            .merge(serde_json::json!({ "deleted_at": Utc::now().to_rfc3339() }))
+            .merge(serde_json::json!({ "deleted_at": Utc::now().to_rfc3339(), "value_encrypted": "", "value_nonce": "" }))
             .await?;
         if updated.is_none() {
             return Err(DbError::NotFound(id.to_string()));
         }
+        // And no previous value of it keeps the value either, on this device as on the others
+        // (decided by delegation 2026-11-28): each line stays, which device and when, emptied.
+        self.db
+            .query("UPDATE row_recovery SET prior_ciphertext = '', prior_nonce = '' WHERE row_id = $id AND `table` = 'pii_record'")
+            .bind(("id", id.to_string()))
+            .await?
+            .check()?;
         Ok(())
     }
 
@@ -2296,6 +2305,26 @@ impl GraphDB for SurrealGraphDB {
             .await?;
         let recs: Vec<PiiRecord> = result.take(0)?;
         Ok(recs)
+    }
+
+    async fn put_mail_addition(&self, id: &str, row: MailAddition) -> DbResult<()> {
+        let (table, key) = parse_and_validate(id, "mail_addition")?;
+        let mut payload = row;
+        payload.id = None;
+        let _: Option<MailAddition> = self.db.upsert((table, key)).content(payload).await?;
+        Ok(())
+    }
+
+    async fn get_mail_addition(&self, id: &str) -> DbResult<MailAddition> {
+        let (table, key) = parse_and_validate(id, "mail_addition")?;
+        let row: Option<MailAddition> = self.db.select((table, key)).await?;
+        row.ok_or_else(|| DbError::NotFound(id.to_string()))
+    }
+
+    async fn list_mail_additions_including_deleted(&self) -> DbResult<Vec<MailAddition>> {
+        let mut result = self.db.query("SELECT * FROM mail_addition").await?;
+        let rows: Vec<MailAddition> = result.take(0)?;
+        Ok(rows)
     }
 
     async fn list_contacts_including_deleted(&self) -> DbResult<Vec<Contact>> {

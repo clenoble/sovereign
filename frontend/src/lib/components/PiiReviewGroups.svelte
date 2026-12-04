@@ -71,6 +71,10 @@
 		<button disabled={busy || none} onclick={() => run(takeBackDismissalSelected)}>Take back dismissal</button>
 		<button disabled={busy || none} onclick={() => run(takeBackConfirmationSelected)}>Take back confirmation</button>
 	</div>
+	{#if piiReview.leftWords}
+		<!-- SW10: what the last gesture left, said as a failure is. -->
+		<p class="error" role="alert">{piiReview.leftWords}</p>
+	{/if}
 	{#if error}
 		<p class="error" role="alert">{error}</p>
 	{/if}

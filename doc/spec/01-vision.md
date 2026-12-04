@@ -209,7 +209,7 @@ become v0.0.14 (ch. 15, *Roadmap*). P17a and P23 are for later.
 | # | Decision |
 |---|---|
 | P1 | **A message is an immutable event; a document is a work object.** A skill reads anything and writes only documents. An explicit gesture promotes a message or an attachment into a document. **What is immutable is the message as received** (Céline, 2026-11-13: « L'original reçu »): its raw original, kept encrypted and never changed. The stored body is its tokenised form, written once at ingest, or after her confirmation for what the sweep finds, as for documents (ch. 09). |
-| P2 | **How often one interacts (D3) counts deliberate acts only:** messages sent, documents linked, favourites. It is measured over a sliding 30-day window, whose start is shown. Opening a message does not count, since that would be an engagement loop. The Sent folder is fetched from the first version. |
+| P2 | **How often one interacts (D3) counts deliberate acts only:** messages sent, documents linked; favourites come first, as a place rather than an act counted (the project owner, 2026-11-28). It is measured over a sliding 30-day window, whose start is shown. Opening a message does not count, since that would be an engagement loop. The Sent folder is fetched from the first version. |
 | P3 | **A contact has a nature:** person, organisation or automatic (newsletters, notifications). |
 | P15 | **No link in a mail is visited automatically.** A mail's link is often unique to its recipient, or triggers an action. More widely, the judges (Crabe, Spotter) receive their capabilities from the core, and their rights depend on the kind of content. |
 

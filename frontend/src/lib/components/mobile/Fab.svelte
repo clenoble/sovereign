@@ -10,6 +10,9 @@
 	import { createDocument, createThread } from '$lib/api/commands';
 	import { canvas, currentLaneThreadId, isEnded, load as canvasLoad } from '$lib/stores/canvas.svelte';
 	import { longPress } from '$lib/actions/longPress';
+	import { undo } from '$lib/stores/deleteUndo.svelte';
+	import { tick } from 'svelte';
+	import NameDialog from './NameDialog.svelte';
 
 	let menuOpen = $state(false);
 	// C-MERGE MG3: no « + » on an ended thread's lane (the Fable maille, by
@@ -43,7 +46,25 @@
 		}
 	}
 
-	async function handleNewDoc() {
+	/** What the « + » is asking for, in the page's own dialog (C-TALK TK2). */
+	let asking: { kind: 'document'; threadId: string } | { kind: 'lane' } | null = $state(null);
+	let plusButton: HTMLButtonElement | undefined = $state();
+
+	/** A line of the page's own notice, never the system's alert (C-TALK TK2). */
+	function notice(text: string) {
+		undo.notice = null;
+		undo.error = null;
+		undo.info = { text, shownAt: Date.now() };
+	}
+
+	/** Closes the dialog, and gives the focus back to the « + ». */
+	async function endAsking() {
+		asking = null;
+		await tick();
+		plusButton?.focus();
+	}
+
+	function handleNewDoc() {
 		close();
 		// C-HOST AT8: the lane the person is on, by its thread id — never the
 		// thread that a reload has put at that lane's old position. Checked
@@ -51,53 +72,57 @@
 		// (DEL-0001).
 		const threadId = currentLaneThreadId();
 		if (!threadId || onEndedLane) {
-			alert(
+			notice(
 				canvas.threads.length === 0
 					? 'Create a lane first.'
 					: "This lane can't take a new document. Pick another lane first."
 			);
 			return;
 		}
-		const title = window.prompt('New document title');
-		if (!title || !title.trim()) return;
-		try {
-			await createDocument(title.trim(), threadId);
-			await canvasLoad();
-		} catch (e) {
-			console.error('createDocument failed', e);
-			alert(`Couldn't create document: ${e}`);
-		}
+		asking = { kind: 'document', threadId };
 	}
 
-	async function handleNewLane() {
+	function handleNewLane() {
 		close();
-		const name = window.prompt('New lane name');
-		if (!name || !name.trim()) return;
+		asking = { kind: 'lane' };
+	}
+
+	/** Creates what the dialog asked for; a returned text is why it failed. */
+	async function create(name: string): Promise<string | null> {
+		const a = asking;
+		if (!a) return null;
 		try {
-			await createThread(name.trim(), '');
+			if (a.kind === 'document') await createDocument(name, a.threadId);
+			else await createThread(name, '');
+		} catch (e) {
+			console.error(a.kind === 'document' ? 'createDocument failed' : 'createThread failed', e);
+			return `Couldn't create ${a.kind}: ${e instanceof Error ? e.message : e}`;
+		}
+		await endAsking();
+		try {
 			await canvasLoad();
 		} catch (e) {
-			console.error('createThread failed', e);
-			alert(`Couldn't create lane: ${e}`);
+			console.error('canvas reload failed', e);
 		}
+		return null;
 	}
 
 	function handleNewMessage() {
 		close();
 		// Phase 4: opens contact picker → message composer
-		alert('Message composer arrives in Phase 4.');
+		notice('Message composer arrives in Phase 4.');
 	}
 
 	function handleCapture() {
 		close();
 		// Phase 4: full-screen camera view → save as image doc + on-device OCR
-		alert('Camera capture arrives in Phase 4.');
+		notice('Camera capture arrives in Phase 4.');
 	}
 
 	function handleSecret() {
 		close();
 		// Phase 5: biometric-gated secret entry
-		alert('Biometric secrets arrive in Phase 5.');
+		notice('Biometric secrets arrive in Phase 5.');
 	}
 </script>
 
@@ -130,6 +155,7 @@
 
 	<button
 		class="fab"
+		bind:this={plusButton}
 		onclick={handleFabTap}
 		use:longPress={{ onLongPress: openMenu, duration: 500 }}
 		aria-label={menuOpen ? 'Close create menu' : 'Open create menu'}
@@ -137,6 +163,15 @@
 		<span class="plus" class:rotated={menuOpen}>+</span>
 	</button>
 </div>
+{/if}
+
+{#if asking}
+	<NameDialog
+		title={asking.kind === 'document' ? 'New document' : 'New lane'}
+		label={asking.kind === 'document' ? 'Title' : 'Name'}
+		oncreate={create}
+		oncancel={endAsking}
+	/>
 {/if}
 
 <style>

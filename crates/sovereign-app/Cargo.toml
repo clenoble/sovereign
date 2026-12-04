@@ -1,6 +1,6 @@
 [package]
 name = "sovereign-app"
-version = "0.0.13"
+version = "0.0.14"
 edition = "2021"
 description = "Sovereign GE binary — CLI and GUI entry point"
 
@@ -68,6 +68,11 @@ readability = { workspace = true, optional = true }
 
 # Haptics (iOS UIImpactFeedbackGenerator / Android VibratorService)
 tauri-plugin-haptics = { version = "2.3.2", optional = true }
+
+# Hands a web address to the system's browser (spec ch. 12, C-PAGE, PG2), called
+# only from our own `open_in_browser` command. Pinned below 2.6, which needs
+# Tauri 2.12; decided by the project owner (2026-11-24).
+tauri-plugin-opener = "=2.5.5"
 
 [build-dependencies]
 tauri-build = { workspace = true }

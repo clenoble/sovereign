@@ -155,7 +155,8 @@ fn check_addrs(host: &str, addrs: &[SocketAddr]) -> Result<(), String> {
 }
 
 /// True if `ip` is an internal / non-routable address we must never fetch.
-fn is_blocked_ip(ip: &IpAddr) -> bool {
+/// Shared with the mail gate (spec ch. 02, LG5), so both keep one rule.
+pub fn is_blocked_ip(ip: &IpAddr) -> bool {
     // Canonicalize first: an IPv4-mapped IPv6 literal like `::ffff:127.0.0.1`
     // must be classified by its underlying IPv4 rules, not sail through the
     // IPv6 arm as "public" (WEB-001).

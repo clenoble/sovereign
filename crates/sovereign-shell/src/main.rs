@@ -15,6 +15,7 @@
 //! Controls: drag = pan, scroll = zoom (toward cursor). FPS / visible-cards /
 //! visible-links / zoom in the window title.
 
+mod a11y_bounds;
 mod app;
 mod approval;
 // v0.0.12 item 18: the locked screens' key derivations, run on a worker
@@ -29,6 +30,8 @@ mod card_menu;
 // and the search query, on the editor's single-line field.
 mod chat_field;
 mod clip;
+mod account_form;
+mod mail_inbox;
 mod comms;
 mod crypto;
 // S5-8: the one-click delete's notice and Undo.
@@ -74,6 +77,9 @@ mod orphans_ui;
 // edit them.
 #[cfg(test)]
 mod orphans_tests;
+// Spec ch. 03, G32 (v0.0.14): the desktop's half of a lane in time order; written before the code.
+#[cfg(test)]
+mod g32_tests;
 // Test helper: the name Narrator receives for a node (v0.0.12 rc2,
 // `doc/plans/V0012-rc2-labels-spoken.md`), shared by the tests that read it.
 #[cfg(test)]
@@ -104,9 +110,9 @@ mod thread_rename_tests;
 // test author, the implementer does not edit them.
 #[cfg(test)]
 mod at8_identity_tests;
-// C-HOST AT6 in the shell (spec ch. 08; Fable 0050): the modal counts down to
-// the deadline the proposal carries, and the answer is bound to its request id;
-// written by the LH test author, the implementer does not edit them.
+// C-HOST AT6 in the shell (spec ch. 08): the answer is bound to its request
+// id, and since C-WAIT nothing counts down; written by the LH test author, the
+// implementer does not edit them.
 #[cfg(test)]
 mod at6_shell_tests;
 // rc2: the auth gate's and the wizard's text fields are readable in both themes
@@ -124,6 +130,12 @@ mod focused_field_border_tests;
 // the implementer does not edit them.
 #[cfg(test)]
 mod text_on_fill_tests;
+// Spec ch. 12, the palette (C-PAL): its values, contrasts and the source's use of them.
+#[cfg(test)]
+mod cpal_tests;
+// Spec ch. 12, C-PAL PL11: text in a colour of meaning, a value per theme at 4.5:1; written before the code.
+#[cfg(test)]
+mod cpal_pl11_tests;
 // v0.0.13 rc2: a chosen row's mark is seen in both themes (spec ch. 12,
 // *Theme*, TC6): the tests, written before the code; the implementer does not
 // edit them.
@@ -153,6 +165,15 @@ mod chat_field_tests;
 // written before the code; the implementer does not edit them.
 #[cfg(test)]
 mod item7_v2b_scan_tests;
+// Step L4d (spec ch. 13, C-COMMS CM27): the mail engine's recording IMAP server and the gate's test
+// authorities, read by path from `sovereign-comms`'s tests, for the inbox's tests
+// (`app::c_comms_l4d_tests`). At the crate's root, where the server's file finds `crate::gate_support`.
+#[cfg(test)]
+#[path = "../../sovereign-comms/tests/mail_gate/support.rs"]
+mod gate_support;
+#[cfg(test)]
+#[path = "../../sovereign-comms/tests/mail_engine/imap_server.rs"]
+mod imap_server;
 
 use winit::event_loop::{ControlFlow, EventLoop};
 

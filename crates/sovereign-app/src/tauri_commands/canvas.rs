@@ -48,6 +48,11 @@ pub async fn canvas_load(
     tracing::info!("canvas_load: called from frontend");
     let docs = state.db.list_documents(None).await.str_err()?;
     tracing::info!("canvas_load: got {} documents from DB", docs.len());
+    // C-DOC G32 (spec ch. 03; decided by the project owner, 2026-11-25): the
+    // documents in the document service's one order, earliest first, each
+    // with the time it is shown at, held to an ended thread's end date (MG2).
+    // The phone draws each lane in this order and places each card at it.
+    let docs = sovereign_docs::rows_in_time(docs, state.db.list_threads().await.str_err()?);
     let threads = thread_dtos(state.db.as_ref()).await?;
     let rels = state.db.list_all_relationships().await.str_err()?;
     let contacts = state.db.list_contacts().await.str_err()?;
@@ -65,7 +70,7 @@ pub async fn canvas_load(
     let result = Ok(CanvasData {
         documents: docs
             .into_iter()
-            .map(|d| {
+            .map(|(d, shown_at)| {
                 let id = d.id.as_ref().map(sovereign_db::schema::thing_to_raw).unwrap_or_default();
                 CanvasDocDto {
                     id,
@@ -76,6 +81,7 @@ pub async fn canvas_load(
                     spatial_y: d.spatial_y,
                     created_at: d.created_at.to_rfc3339(),
                     modified_at: d.modified_at.to_rfc3339(),
+                    shown_at: shown_at.to_rfc3339(),
                     reliability_classification: d.reliability_classification,
                     reliability_score: d.reliability_score,
                     source_url: d.source_url,

@@ -33,5 +33,5 @@ pub use pairing_offer::{is_routable_listen_addr, PairingOffer};
 // guardian app) can name libp2p types (Keypair, PeerId) without pinning
 // their own — one libp2p version for the whole workspace.
 pub use libp2p;
-pub use sync_service::SyncService;
+pub use sync_service::{PiiReviewArrived, RowsRefused, SyncService};
 pub use version_store::VersionStore;

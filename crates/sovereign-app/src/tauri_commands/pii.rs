@@ -967,6 +967,18 @@ pub struct ReviewRowDto {
 #[derive(Debug, Clone, Serialize)]
 pub struct ReviewOutcomeDto {
     pub rewritten: Vec<String>,
+    /// SW10 (v0.0.14): the documents that could not be rewritten now; the
+    /// frontend says how many, naming the button pressed. *Field by the test
+    /// author of lot F.*
+    pub left: Vec<String>,
+}
+
+impl ReviewOutcomeDto {
+    /// SW10: the outcome as the frontend receives it. *Signature by the test
+    /// author of lot F; the body is the implementer's.*
+    pub(crate) fn of(outcome: &sovereign_ai::pii::review::ReviewOutcome) -> Self {
+        ReviewOutcomeDto { rewritten: outcome.rewritten.clone(), left: outcome.left.clone() }
+    }
 }
 
 /// The queue's signal (SW6): how many suspected values wait, and the status
@@ -1091,7 +1103,7 @@ pub(crate) async fn pii_review_in(state: &AppState, gesture: &str, record_ids: V
         _ => review.take_back_confirmation(&record_ids).await,
     }
     .map_err(|e| e.to_string())?;
-    Ok(ReviewOutcomeDto { rewritten: out.rewritten })
+    Ok(ReviewOutcomeDto::of(&out))
 }
 
 /// The queue's signal now.

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { renderMarkdown } from '$lib/utils/markdown';
+	import { outsideLinks } from '$lib/actions/outsideLinks';
 	import { type OpenPanel, save, refresh, updateBody, updateTitle, close, bringToFront, updatePosition, setMode, loadCommits, selectCommit, restoreVersion, toggleSkillsOverflow } from '$lib/stores/documents.svelte';
 	import SaveNotice from './SaveNotice.svelte';
 	import { listSkillsForDoc, executeSkill, rememberThreadChoice } from '$lib/api/commands';
@@ -310,7 +311,7 @@
 				></textarea>
 			{:else if panel.mode === 'preview'}
 				<!-- Markdown Preview -->
-				<div class="body-preview">
+				<div class="body-preview" use:outsideLinks>
 					{@html previewHtml}
 				</div>
 			{:else if panel.mode === 'history'}

@@ -595,7 +595,7 @@ fn a1_the_login_form_is_described_as_drawn() {
     let mut app = login_screen(false);
     let t = read_tree(&mut app);
     assert!(t.has_non_field_named("Unlock Sovereign"), "the login form's title (A1)\n{}", t.dump());
-    assert_eq!(t.field_names(), vec!["Password".to_string()], "the login form's one field, by its label (A1, A2)\n{}", t.dump());
+    assert_eq!(t.field_names(), vec![secret_named("Password")], "the login form's one field, by its label and its key (A1, A2, C-SAY SY8)\n{}", t.dump());
     for title in &STEP_TITLES[1..] {
         assert!(!t.has_name(title), "the login form's tree carries the wizard's {title:?} (A1)\n{}", t.dump());
     }
@@ -610,9 +610,25 @@ fn a1_the_join_form_is_described_as_drawn() {
     let mut app = join_screen(false);
     let t = read_tree(&mut app);
     assert!(t.has_non_field_named("Join from another device"), "the join form's title (A1)\n{}", t.dump());
-    let expected: Vec<String> = AuthForm::join().labels.iter().map(|s| s.to_string()).collect();
-    assert_eq!(t.field_names(), expected, "the join form's fields, by their drawn labels (A1, A2)\n{}", t.dump());
+    let expected: Vec<String> = (0..AuthForm::join().labels.len()).map(|i| join_field_named(i)).collect();
+    assert_eq!(t.field_names(), expected, "the join form's fields, by their drawn labels and the secret ones' key (A1, A2, C-SAY SY8)\n{}", t.dump());
     assert!(!t.has_name("Unlock Sovereign"), "the join form's tree is not the login form's (A1)\n{}", t.dump());
+}
+
+/// C-SAY SY8 (v0.0.14): a secret field of the login and join forms is named by its drawn label, then the key that
+/// shows it.
+fn secret_named(label: &str) -> String {
+    format!("{label}, Alt+F8 to show")
+}
+
+/// The join form's field `i`, as named: its label, and the key when it is a secret field (SY8).
+fn join_field_named(i: usize) -> String {
+    let form = AuthForm::join();
+    if form.is_masked(i) {
+        secret_named(form.labels[i])
+    } else {
+        form.labels[i].to_string()
+    }
 }
 
 // ---- A2: no two fields share a name
@@ -770,13 +786,13 @@ fn a5_the_focused_field_is_the_focused_node() {
     let mut app = login_screen(false);
     let t = read_tree(&mut app);
     let f = t.focused();
-    assert!(f.is_some_and(|f| is_field(f.role) && f.name() == "Password"), "login: focused {:?} (A5)", f.map(|f| f.name().to_string()));
+    assert!(f.is_some_and(|f| is_field(f.role) && f.name() == secret_named("Password")), "login: focused {:?} (A5)", f.map(|f| f.name().to_string()));
     for focus in 0..4 {
         let mut app = join_screen(false);
         app.auth_form.focus = focus;
         let t = read_tree(&mut app);
         let f = t.focused();
-        let want = AuthForm::join().labels[focus];
+        let want = join_field_named(focus);
         assert!(
             f.is_some_and(|f| is_field(f.role) && f.name() == want),
             "join, field {focus} focused: the focused node is {:?}, not {want:?} (A5)",

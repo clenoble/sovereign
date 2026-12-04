@@ -176,7 +176,7 @@
 	}
 
 	.active-mark {
-		color: var(--accent, #f59e0b);
+		color: var(--text-primary, #e6e8eb);
 		font-size: 0.7rem;
 	}
 

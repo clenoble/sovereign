@@ -14,8 +14,8 @@
 //!   its meaning (SQ4).
 //! - **Every hand goes through the same gate** (SQ5): a key, a screen reader's
 //!   Click and a mouse click all end in `decide_action`, `decide_injection` or
-//!   `resolve_unsaved`, which check the minimum time shown, the deadline and
-//!   the request the answer is bound to.
+//!   `resolve_unsaved`, which check the minimum time shown and the request
+//!   the answer is bound to (no deadline since C-WAIT, spec ch. 08).
 //! - **A notice** is an alert dialog named by its title, holding the focus;
 //!   Escape or a screen reader's Click closes it; « Restart sync » is a button
 //!   inside it, reached by Tab and pressed by Enter or Space, the focus
@@ -86,6 +86,8 @@ pub(crate) enum OnTop {
     Guardian,
     Recovery,
     BubblePicker,
+    /// C-COMMS CM23: compose is compiled off.
+    #[cfg(feature = "mail-compose")]
     Compose,
     EmailSetup,
     Injection,
@@ -234,7 +236,7 @@ impl App {
     /// What is on top (see [`OnTop`]), in the one order of spec ch. 12,
     /// SQ11a: the eye (`build_scene` draws them in the reverse order), a
     /// click (`handle_click`), a key (`key_pressed`) and the tree
-    /// (`build_a11y_tree`) all follow it. First the window with a deadline
+    /// (`build_a11y_tree`) all follow it. First the assistant's question
     /// (the action confirmation or the injection prompt, never both: the
     /// orchestrator asks one question at a time, ch. 08, AT13; were both
     /// shown, the injection prompt stays above, as SQ2 has it); then the
@@ -263,8 +265,15 @@ impl App {
             OnTop::Guardian
         } else if self.pairing_modal.is_some() {
             OnTop::Pairing
-        } else if self.compose_form.is_some() {
-            OnTop::Compose
+        } else if let Some(compose) = {
+            // C-COMMS CM23: compose is compiled off; under its feature it is asked here.
+            #[cfg(feature = "mail-compose")]
+            let compose = self.compose_form.is_some().then_some(OnTop::Compose);
+            #[cfg(not(feature = "mail-compose"))]
+            let compose: Option<OnTop> = None;
+            compose
+        } {
+            compose
         } else if self.comms_form.is_some() {
             OnTop::EmailSetup
         } else if self.orphan_modal.is_some() {
@@ -434,6 +443,8 @@ impl App {
     fn toast_clickable(&self) -> bool {
         self.on_top() == OnTop::Workspace
             && self.delete_notice.as_ref().is_some_and(|n| n.shown(std::time::Instant::now()))
+            // The inbox's dialogs cover the toast (C-COMMS CM28).
+            && !self.mail_dialog_open()
     }
 
     /// A text field holds the keyboard: the top window's composer or search
@@ -462,7 +473,12 @@ impl App {
         match self.on_top() {
             OnTop::Confirmation => {
                 let p = self.pending_action.as_ref()?;
-                let lines = [format!("{}: {}", level_word(p.level), p.said), CONFIRMATION_KEYS.to_string()];
+                // C-WAIT, QW4: given again, it says why before its description.
+                let again = p.asked_again.then(|| crate::approval::ASKED_AGAIN_LINE.to_string());
+                let lines: Vec<String> = again
+                    .into_iter()
+                    .chain([format!("{}: {}", level_word(p.level), p.said), CONFIRMATION_KEYS.to_string()])
+                    .collect();
                 let (d, nodes, f) = dialog_nodes(
                     KIND_CONFIRMATION,
                     p.focus.seq,

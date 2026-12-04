@@ -337,7 +337,7 @@
 		<!-- Header -->
 		<div class="panel-header">
 			<span class="panel-title">Settings</span>
-			<button class="close-btn" onclick={close}>&#x2715;</button>
+			<button class="close-btn" onclick={close} aria-label="Close">&#x2715;</button>
 		</div>
 
 		<!-- Tabs -->

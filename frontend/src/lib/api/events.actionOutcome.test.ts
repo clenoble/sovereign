@@ -35,9 +35,9 @@ function executed(action: string, success: boolean, summary: string) {
 
 describe('action-executed: the outcome line (item 11, B4)', () => {
 	it('a change shows the backend line as it is', () => {
-		executed('rename_thread', true, '✓ Renamed thread "Work" to "Projects"');
+		executed('rename_thread', true, 'Done: Renamed thread "Work" to "Projects"');
 		expect(chat.messages).toHaveLength(1);
-		expect(chat.messages[0]).toMatchObject({ role: 'system', text: '✓ Renamed thread "Work" to "Projects"' });
+		expect(chat.messages[0]).toMatchObject({ role: 'system', text: 'Done: Renamed thread "Work" to "Projects"' });
 	});
 
 	it('no change never reads as done', () => {
@@ -54,9 +54,9 @@ describe('action-executed: the outcome line (item 11, B4)', () => {
 	});
 
 	it('a failure says why once, with no second message and no "Failed:" prefix', () => {
-		executed('delete_thread', false, '✗ Not carried out: the thread was deleted meanwhile');
+		executed('delete_thread', false, 'Not carried out: the thread was deleted meanwhile');
 		expect(chat.messages).toHaveLength(1);
-		expect(chat.messages[0].text).toBe('✗ Not carried out: the thread was deleted meanwhile');
+		expect(chat.messages[0].text).toBe('Not carried out: the thread was deleted meanwhile');
 		expect(chat.messages[0].text).not.toMatch(/^Failed:/);
 	});
 

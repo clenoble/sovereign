@@ -29,6 +29,8 @@ function makeDoc(overrides: Partial<CanvasDocDto> = {}): CanvasDocDto {
 		spatial_y: 0,
 		created_at: '2026-01-01T00:00:00Z',
 		modified_at: '2026-01-01T00:00:00Z',
+		// G32: a live thread's document is shown at its last edit.
+		shown_at: overrides.modified_at ?? '2026-01-01T00:00:00Z',
 		reliability_classification: null,
 		reliability_score: null,
 		source_url: null,

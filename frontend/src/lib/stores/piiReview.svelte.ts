@@ -29,7 +29,12 @@ export const piiReview = $state({
 	groups: [] as ReviewGroupDto[],
 	/** The record ids selected by their checkboxes. */
 	selected: [] as string[],
-	loaded: false
+	loaded: false,
+	/** SW10 (v0.0.14): what the last gesture left, naming the button pressed
+	 *  (« {n} documents could not be changed. Press « {button} » again to try
+	 *  them again. »), shown as an alert; null when it left nothing. Field by
+	 *  the test author of lot F; setting it is the implementer's. */
+	leftWords: null as string | null
 });
 
 export const piiSignal = $state({
@@ -60,36 +65,56 @@ export function toggleSelected(recordId: string): void {
 	}
 }
 
+/** SW10: the sentence for what a gesture left, naming the button pressed; null
+ *  when it left nothing. The same words as the shell's
+ *  (`sovereign_ai::pii::review::left_words`). */
+export function leftWordsOf(left: number, button: string): string | null {
+	if (left <= 0) return null;
+	return left === 1
+		? `1 document could not be changed. Press « ${button} » again to try it again.`
+		: `${left} documents could not be changed. Press « ${button} » again to try them again.`;
+}
+
 /** One gesture on the selection, in the order the rows were selected; then
- *  the selection is cleared and the window and the signal are read again.
- *  Nothing is sent when nothing is selected. */
-async function onSelected(gesture: ReviewGesture): Promise<void> {
+ *  the window and the signal are read again. Nothing is sent when nothing is
+ *  selected.
+ *
+ *  SW10: the documents the gesture left are said, naming `button`, and the rows
+ *  found in them stay selected, so that pressing the same button again is the
+ *  whole gesture; the other rows are unselected. A gesture that left nothing
+ *  empties the selection and clears what the previous one said. */
+async function onSelected(gesture: ReviewGesture, button: string): Promise<void> {
 	const ids = [...piiReview.selected];
 	if (ids.length === 0) return;
-	await reviewPiiRecords(gesture, ids);
-	piiReview.selected = [];
+	const outcome = await reviewPiiRecords(gesture, ids);
+	const left = new Set(outcome?.left ?? []);
+	const documentsOf = new Map(
+		piiReview.groups.flatMap((g) => g.rows.map((r) => [r.record_id, r.documents] as const))
+	);
+	piiReview.selected = ids.filter((id) => (documentsOf.get(id) ?? []).some((d) => left.has(d)));
+	piiReview.leftWords = leftWordsOf(left.size, button);
 	await Promise.all([loadReviewGroups(), loadPiiSignal()]);
 }
 
-/** Confirms the records selected (`pii_review`, "confirm"), clears the
- *  selection and reloads the window and the signal. */
+/** Confirms the records selected (`pii_review`, "confirm"), and reloads the
+ *  window and the signal. */
 export async function confirmSelected(): Promise<void> {
-	await onSelected('confirm');
+	await onSelected('confirm', 'Confirm selected');
 }
 
 /** Dismisses the records selected (`pii_review`, "dismiss"), as above. */
 export async function dismissSelected(): Promise<void> {
-	await onSelected('dismiss');
+	await onSelected('dismiss', 'Dismiss selected');
 }
 
 /** Takes back the dismissal of the records selected. */
 export async function takeBackDismissalSelected(): Promise<void> {
-	await onSelected('take_back_dismissal');
+	await onSelected('take_back_dismissal', 'Take back dismissal');
 }
 
 /** Takes back the confirmation of the records selected. */
 export async function takeBackConfirmationSelected(): Promise<void> {
-	await onSelected('take_back_confirmation');
+	await onSelected('take_back_confirmation', 'Take back confirmation');
 }
 
 /** Loads the queue's signal (`pii_signal`). */

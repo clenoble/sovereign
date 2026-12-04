@@ -119,6 +119,10 @@ pub struct SyncManifest {
     /// back to `created_at` — status changes must propagate). P2.
     #[serde(default)]
     pub suggested_links: Vec<RowManifestEntry>,
+    /// Per-mail-addition entries (LWW on `modified_at`, a tombstone's `deleted_at`), spec ch. 13,
+    /// C-COMMS, CM15. A peer on an older build sends none.
+    #[serde(default)]
+    pub mail_additions: Vec<RowManifestEntry>,
     /// C-WIRE (spec ch. 05, draft 2026-10-15): the wire version this device
     /// speaks; `None` = a peer on an older build (no document exchange with it,
     /// C-WIRE guarantee 12). Contract field: nothing sets it yet.
@@ -219,6 +223,7 @@ impl SyncManifest {
             milestones: Vec::new(),
             relationships: Vec::new(),
             suggested_links: Vec::new(),
+            mail_additions: Vec::new(),
             wire_version: None,
             document_wire: Vec::new(),
             purge_markers: Vec::new(),

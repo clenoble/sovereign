@@ -3,7 +3,7 @@
 //!   Céline (2026-11-14), on 2026-11-19.
 //! - **The order:** Céline's, the same day: « toute fenêtre avec auto-résolution après délai doit être au-dessus.
 //!   Si jamais deux de ces fenêtres sont déclenchées en même temps, la 2eme attend la fin de la première pour
-//!   apparaître ». That is, first the window with a deadline (the action confirmation or the injection prompt,
+//!   apparaître ». That is, first the window with a deadline, since C-WAIT the assistant's question (the action confirmation or the injection prompt,
 //!   never both: ch. 08, AT13, whose tests are in `sovereign-ai`), then the unsaved-edits prompt, the same-name
 //!   question and a notice, then the windows the person opens.
 //! - **What stays readable under a window:** Céline's, the same day.
@@ -186,8 +186,9 @@ fn next_request() -> RequestId {
     RequestId(N.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
 }
 
-/// An action proposed through the app's channel, waiting `wait` for her answer; its request id.
-fn propose_waiting(app: &mut App, wait: Duration) -> RequestId {
+/// An action proposed through the app's channel, as the orchestrator proposes it from v0.0.14: with no
+/// deadline (C-WAIT, QW1; adapted by the C-WAIT test author, 2026-11-26). Its request id.
+fn propose_open(app: &mut App) -> RequestId {
     let request_id = next_request();
     let proposal = ProposedAction {
         action: "export".into(),
@@ -198,7 +199,7 @@ fn propose_waiting(app: &mut App, wait: Duration) -> RequestId {
         description: DESCRIPTION.into(),
         target: ActionTarget::default(),
         request_id,
-        deadline: chrono::Utc::now() + chrono::Duration::from_std(wait).unwrap(),
+        deadline: ProposedAction::NO_DEADLINE,
     };
     app.orch_tx.send(OrchestratorEvent::ActionProposed { proposal }).unwrap();
     frames(app, 2);
@@ -207,7 +208,7 @@ fn propose_waiting(app: &mut App, wait: Duration) -> RequestId {
 }
 
 fn propose(s: &mut Shell) {
-    propose_waiting(&mut s.u.app, crate::approval::ORCHESTRATOR_DECISION_TIMEOUT);
+    propose_open(&mut s.u.app);
 }
 
 fn ask_injection(s: &mut Shell) {
@@ -458,7 +459,7 @@ fn hold_escape(top: fn() -> Win, unders: Vec<Win>, tag: &str) {
 "));
 }
 
-fn under_the_deadline() -> Vec<Win> {
+fn under_the_assistants_question() -> Vec<Win> {
     let mut v = vec![unsaved(), same_name(), notice()];
     v.extend(opened_by_the_person());
     v
@@ -478,22 +479,22 @@ fn under_the_same_name_question() -> Vec<Win> {
 
 #[test]
 fn sq11a_the_confirmation_is_on_top_of_every_other_window_in_the_tree() {
-    hold_tree(confirmation, under_the_deadline(), "sq11a-gate-tree");
+    hold_tree(confirmation, under_the_assistants_question(), "sq11a-gate-tree");
 }
 
 #[test]
 fn sq11a_escape_reaches_the_confirmation_over_every_other_window() {
-    hold_escape(confirmation, under_the_deadline(), "sq11a-gate-esc");
+    hold_escape(confirmation, under_the_assistants_question(), "sq11a-gate-esc");
 }
 
 #[test]
 fn sq11a_the_injection_prompt_is_on_top_of_every_other_window_in_the_tree() {
-    hold_tree(injection, under_the_deadline(), "sq11a-injection-tree");
+    hold_tree(injection, under_the_assistants_question(), "sq11a-injection-tree");
 }
 
 #[test]
 fn sq11a_escape_reaches_the_injection_prompt_over_every_other_window() {
-    hold_escape(injection, under_the_deadline(), "sq11a-injection-esc");
+    hold_escape(injection, under_the_assistants_question(), "sq11a-injection-esc");
 }
 
 #[test]
@@ -528,13 +529,13 @@ fn sq11a_escape_reaches_a_notice_over_the_persons_windows() {
 
 /// A click on the top window's own button reaches it, not the window under it.
 #[test]
-fn sq11a_a_click_reaches_the_window_with_a_deadline_and_not_the_one_under_it() {
+fn sq11a_a_click_reaches_the_assistants_question_and_not_the_window_under_it() {
     let mut wrong = Vec::new();
     for (i, under) in opened_by_the_person().into_iter().enumerate() {
         let mut s = shell(&format!("sq11a-click-gate-{i}"));
         let mut rx = decisions(&s.u.app);
         (under.raise)(&mut s);
-        let id = propose_waiting(&mut s.u.app, crate::approval::ORCHESTRATOR_DECISION_TIMEOUT);
+        let id = propose_open(&mut s.u.app);
         frames_for(&mut s.u.app, past_the_minimum_time());
         let (_panel, _approve, reject) = s.u.app.action_prompt_geom(W, H).expect("the confirmation's geometry");
         let c = reject.center();
@@ -839,7 +840,7 @@ fn sq11e_a_confirmation_arriving_over_the_pairing_offer_counts_as_shown_from_its
     let mut s = shell("sq11e-gate-over-pairing");
     let mut rx = decisions(&s.u.app);
     open_pairing(&mut s);
-    let id = propose_waiting(&mut s.u.app, crate::approval::ORCHESTRATOR_DECISION_TIMEOUT);
+    let id = propose_open(&mut s.u.app);
 
     let t = tree(&mut s.u.app);
     let gate = t.dialog_saying(DESCRIPTION).unwrap_or_else(|| panic!("the confirmation is on top:\n{}", t.dump()));

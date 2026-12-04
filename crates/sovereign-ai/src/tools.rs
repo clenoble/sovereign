@@ -620,7 +620,7 @@ pub fn strip_think_blocks(output: &str) -> String {
 #[cfg(test)]
 pub async fn execute_tool(call: &ToolCall, db: &dyn GraphDB) -> ToolResult {
     let mask = crate::pii::read_mask::ReadMask::load(db, None).await;
-    execute_tool_masked(call, db, &mask, None).await
+    execute_tool_masked(call, db, &mask, None, None).await
 }
 
 /// C-SWEEP SW3 (spec ch. 09): a read-only tool call, every document it reads
@@ -635,6 +635,7 @@ pub async fn execute_tool_masked(
     db: &dyn GraphDB,
     mask: &crate::pii::read_mask::ReadMask,
     account_key: Option<&AccountKey>,
+    mail: Option<&dyn sovereign_comms::mail_for_model::MailSource>,
 ) -> ToolResult {
     let mut name_not_found = false;
     let output = match call.name.as_str() {
@@ -642,8 +643,8 @@ pub async fn execute_tool_masked(
         "list_threads" => execute_list_threads(db).await,
         "get_document" => execute_get_document(call, db, mask, account_key, &mut name_not_found).await,
         "list_documents" => execute_list_documents(call, db, mask, &mut name_not_found).await,
-        "search_messages" => execute_search_messages(call, db).await,
-        "list_contacts" => execute_list_contacts(db).await,
+        "search_messages" => execute_search_messages(call, db, mail).await.for_model,
+        "list_contacts" => execute_list_contacts(db, mail).await.for_model,
         _ => format!("Unknown tool: {}", call.name),
     };
 
@@ -820,78 +821,145 @@ async fn execute_list_documents(
     }
 }
 
-async fn execute_search_messages(call: &ToolCall, db: &dyn GraphDB) -> String {
-    let query = call
-        .arguments
-        .get("query")
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
+/// How much of one message's text the model is given, as a document's preview is cut.
+const MAIL_TEXT_CHARS: usize = 300;
+/// The whole result's bound: well under the chat loop's history budget (about 3 500 characters),
+/// so that her request and the result both reach the model's next prompt.
+const MAIL_RESULT_CHARS: usize = 2000;
 
-    match db.search_messages(query).await {
-        Ok(msgs) => {
-            // PII-002: resolve `[pii:<id>]` tokens to type-only labels before
-            // any message body reaches the model (no decryption).
-            let records = db
-                .list_pii_records(None, None, None)
-                .await
-                .unwrap_or_default();
-            let lines: Vec<String> = msgs
-                .iter()
-                .take(5)
-                .map(|m| {
-                    // PII-001: an un-scanned message body (pii_scanned_at==None)
-                    // has no tokens — regex-redact it; otherwise resolve tokens
-                    // to labels. Redact the FULL body before truncating so a
-                    // PII value straddling the 100-char cut can't leak.
-                    let resolved = if m.pii_scanned_at.is_none() {
-                        crate::pii::resolve::redact_raw_regex(&m.body, crate::pii::Locale::Swiss)
-                    } else {
-                        // PII-001: backstop token resolution with a regex pass.
-                        crate::pii::resolve::resolve_to_preview_redacted(
-                            &m.body,
-                            &records,
-                            crate::pii::Locale::Swiss,
-                        )
-                    };
-                    // COMMS-002: char-safe truncation — `&m.body[..100]` could
-                    // panic by slicing mid-codepoint. Take 100 chars instead.
-                    let body_preview: String = resolved.chars().take(100).collect();
-                    format!("- [{}] {}", m.sent_at.format("%Y-%m-%d"), body_preview)
-                })
-                .collect();
+/// What one of the two mail tools read, in its two forms: as the model is given it, fenced, and as
+/// her chat shows it (C-COMMS CM25), from the same read.
+pub(crate) struct MailListing {
+    /// The tool's result for the model: each item fenced as external content (CM11).
+    pub(crate) for_model: String,
+    /// Sovereign's outcome line in her chat: a first line that says what is listed and how many,
+    /// then one line per item; without the fence's lines, with what the fence does to the text, and
+    /// a sender's control characters shown as marks (CM25, CM19b).
+    pub(crate) for_her: String,
+}
 
-            if lines.is_empty() {
-                format!("No messages matching '{query}'.")
-            } else {
-                format!(
-                    "Found {} messages:\n{}",
-                    msgs.len().min(5),
-                    lines.join("\n")
-                )
-            }
-        }
-        Err(e) => format!("Message search failed: {e}"),
+impl MailListing {
+    /// A result with nothing listed: the same sentence for both.
+    fn nothing(line: String) -> MailListing {
+        MailListing { for_model: line.clone(), for_her: line }
     }
 }
 
-async fn execute_list_contacts(db: &dyn GraphDB) -> String {
-    let contacts = db.list_contacts().await.unwrap_or_default();
-
-    let lines: Vec<String> = contacts
-        .iter()
-        .take(10)
-        .map(|c| {
-            let channels: Vec<String> = c.addresses.iter().map(|a| format!("{}", a.channel)).collect();
-            let ownership = if c.is_owned { "you" } else { "contact" };
-            format!("- {} ({}, {})", c.name, ownership, channels.join(", "))
-        })
-        .collect();
-
-    if lines.is_empty() {
-        "No contacts found.".into()
-    } else {
-        lines.join("\n")
+/// A sender's text as one line of her chat: control and direction-override characters shown as
+/// marks, never obeyed (CM19b), and its line breaks and runs of spaces as single spaces.
+fn one_line_for_her(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        let direction = matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}');
+        if c.is_whitespace() {
+            out.push(' ');
+        } else if c.is_control() || direction {
+            out.push_str(&format!("[U+{:04X}]", c as u32));
+        } else {
+            out.push(c);
+        }
     }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// C-COMMS CM11: the persona's mail, as the tool `search_messages` gives it to the model. Each
+/// message's tokenised body with its tokens by their labels, a body not yet scanned masked at read,
+/// each fenced as external content; a sender not verified said so, by its provider where the
+/// account names one (CM24). Only what the inbox shows on that device is found. The same messages,
+/// for her chat, without the fence's lines (CM25).
+pub(crate) async fn execute_search_messages(
+    call: &ToolCall,
+    db: &dyn GraphDB,
+    mail: Option<&dyn sovereign_comms::mail_for_model::MailSource>,
+) -> MailListing {
+    use sovereign_comms::mail_for_model::{MailBody, MailProvenance};
+    let query = call.arguments.get("query").and_then(|v| v.as_str()).unwrap_or("");
+    let Some(mail) = mail else {
+        return MailListing::nothing("No mail is available.".into());
+    };
+    let found = mail.search_mail(query);
+    if found.is_empty() {
+        return MailListing::nothing(if query.is_empty() {
+            "No messages found.".into()
+        } else {
+            format!("No messages matching '{query}'.")
+        });
+    }
+    let records = db.list_pii_records(None, None, None).await.unwrap_or_default();
+    let mut parts: Vec<String> = Vec::new();
+    let mut hers: Vec<String> = Vec::new();
+    let mut used = 0usize;
+    for m in found.iter().take(5) {
+        // The whole body is masked before it is cut, so a value across the cut cannot leak.
+        let text = match &m.body {
+            MailBody::Tokenised(t) => crate::pii::mail::body_for_display(t, &records),
+            MailBody::NotScanned(t) => crate::pii::resolve::redact_raw_regex(t, crate::pii::Locale::Swiss),
+            // Sovereign's own line, in the place of a message with no text (CM8).
+            MailBody::InPlace(line) => line.clone(),
+        };
+        let text: String = text.chars().take(MAIL_TEXT_CHARS).collect();
+        let said = match &m.provenance {
+            MailProvenance::Hers => " (sent by you)".to_string(),
+            MailProvenance::Verified => String::new(),
+            MailProvenance::NotVerified { provider: Some(p) } => format!(" (sender not verified by {p})"),
+            MailProvenance::NotVerified { provider: None } => " (sender not verified)".to_string(),
+        };
+        let (fenced, _) = crate::injection::fence_external("mail message", &text);
+        let part = format!("\n- a message{said}:\n{fenced}");
+        if used + part.chars().count() > MAIL_RESULT_CHARS && !parts.is_empty() {
+            break;
+        }
+        used += part.chars().count();
+        parts.push(part);
+        let (redacted, _) = crate::injection::redact_external(&text);
+        hers.push(format!("{}{said}", one_line_for_her(&redacted)));
+    }
+    let mut for_model = format!("Found {} messages, {} shown:", found.len(), parts.len());
+    for p in parts {
+        for_model.push_str(&p);
+    }
+    let n = hers.len();
+    let mut for_her = match (n, found.len()) {
+        (1, 1) => "1 message listed".to_string(),
+        (n, all) if n == all => format!("{n} messages listed"),
+        (n, all) => format!("{n} of {all} messages listed"),
+    };
+    for h in hers {
+        for_her.push('\n');
+        for_her.push_str(&h);
+    }
+    MailListing { for_model, for_her }
+}
+
+/// C-COMMS CM11: the persona's mail contacts, as the tool `list_contacts` gives them, by their
+/// address, fenced as external content (a sender chose them). The same contacts, for her chat,
+/// one per line (CM25).
+pub(crate) async fn execute_list_contacts(
+    _db: &dyn GraphDB,
+    mail: Option<&dyn sovereign_comms::mail_for_model::MailSource>,
+) -> MailListing {
+    let Some(mail) = mail else {
+        return MailListing::nothing("No mail is available.".into());
+    };
+    let contacts = mail.mail_contacts();
+    if contacts.is_empty() {
+        return MailListing::nothing("No contacts found.".into());
+    }
+    let shown: Vec<&str> = contacts.iter().take(50).map(|c| c.address.as_str()).collect();
+    let lines: Vec<String> = shown.iter().map(|a| format!("- {a}")).collect();
+    let (fenced, _) = crate::injection::fence_external("mail contacts", &lines.join("\n"));
+    let for_model = format!("{} contacts:\n{fenced}", shown.len());
+    let mut for_her = match (shown.len(), contacts.len()) {
+        (1, 1) => "1 contact listed".to_string(),
+        (n, all) if n == all => format!("{n} contacts listed"),
+        (n, all) => format!("{n} of {all} contacts listed"),
+    };
+    for a in shown {
+        let (redacted, _) = crate::injection::redact_external(a);
+        for_her.push('\n');
+        for_her.push_str(&one_line_for_her(&redacted));
+    }
+    MailListing { for_model, for_her }
 }
 
 #[cfg(test)]
@@ -1171,8 +1239,12 @@ mod tests {
         assert!(result.output.contains("Work Doc"));
     }
 
+    /// C-COMMS CM11 (lot L2, v0.0.14): `list_contacts` reads the mail surface only. A contact
+    /// that sits in the graph store, with no mail source given, is not shown to the model:
+    /// neither its name nor its address. (Until v0.0.14 this test asserted the opposite, that
+    /// the tool listed the graph store's contacts; CM11 removes that path.)
     #[tokio::test]
-    async fn execute_list_contacts_returns_formatted() {
+    async fn execute_list_contacts_shows_no_graph_store_contact_without_a_mail_source() {
         let db = mock_db();
         let mut contact = sovereign_db::schema::Contact::new("Alice".into(), false);
         contact.addresses.push(sovereign_db::schema::ChannelAddress {
@@ -1185,9 +1257,12 @@ mod tests {
 
         let call = tool_call("list_contacts", serde_json::json!({}));
         let result = execute_tool(&call, &db).await;
-        assert!(result.success);
-        assert!(result.output.contains("Alice"));
-        assert!(result.output.contains("email"));
+        assert!(!result.output.contains("Alice"), "a graph-store contact reached the model: {}", result.output);
+        assert!(
+            !result.output.contains("alice@example.com"),
+            "a graph-store contact's address reached the model: {}",
+            result.output
+        );
     }
 
     /// C-DOC adoption step 3: the assistant creates through the document

@@ -18,10 +18,11 @@
 		recentMessages
 	} from '$lib/stores/chat.svelte';
 	import { app, confirmPendingAction, rejectPendingAction } from '$lib/stores/app.svelte';
-	import { suggestions, toggleSuggestions } from '$lib/stores/suggestions.svelte';
+	import { suggestions } from '$lib/stores/suggestions.svelte';
 	import { chatMessage } from '$lib/api/commands';
 	import { invoke } from '@tauri-apps/api/core';
 	import { renderMarkdown } from '$lib/utils/markdown';
+	import { outsideLinks } from '$lib/actions/outsideLinks';
 	import QuarantinedLogWindow from '../QuarantinedLogWindow.svelte';
 	import { trackChatAnnouncements } from '$lib/utils/chatAnnouncer.svelte';
 	import { hapticForLevel, hapticSuccess, hapticLight } from '$lib/api/haptics';
@@ -242,9 +243,8 @@
 				</span>
 
 				{#if suggestions.pending.length > 0}
-					<button class="sugg-badge" onclick={toggleSuggestions} aria-label="View suggestions">
-						{suggestions.pending.length}
-					</button>
+					<!-- The phone has no suggestions panel, so the badge only says how many there are. -->
+					<span class="sugg-badge">{suggestions.pending.length}</span><span class="sugg-word">suggestions</span>
 				{/if}
 
 				{#if app.pendingAction}
@@ -285,7 +285,7 @@
 							{/if}
 						</div>
 						{#if msg.role === 'assistant'}
-							<div class="text msg-markdown">{@html renderMarkdown(msg.text)}</div>
+							<div class="text msg-markdown" use:outsideLinks>{@html renderMarkdown(msg.text)}</div>
 						{:else}
 							<span class="text">{msg.text}</span>
 						{/if}
@@ -399,12 +399,20 @@
 		color: #000;
 		font-size: 0.65rem;
 		font-weight: 700;
-		border: none;
-		cursor: pointer;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		padding: 0 5px;
+	}
+
+	/* Said by a screen reader with the number, not drawn: the badge has room for the number only. */
+	.sugg-word {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
 	}
 
 	.peek-approve,
@@ -487,7 +495,7 @@
 	.msg-markdown :global(pre)  { background: rgba(0,0,0,0.3); padding: 8px 10px; border-radius: 6px; overflow-x: auto; margin: 6px 0; }
 	.msg-markdown :global(pre code) { background: none; padding: 0; }
 	.msg-markdown :global(ul), .msg-markdown :global(ol) { padding-left: 18px; margin: 4px 0; }
-	.msg-markdown :global(a)   { color: var(--accent); }
+	.msg-markdown :global(a)   { color: var(--link); }
 
 	.thinking {
 		animation: blink 1.5s ease-in-out infinite;

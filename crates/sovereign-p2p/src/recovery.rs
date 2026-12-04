@@ -383,7 +383,8 @@ fn snapshot_row_count(s: &BackupSnapshot) -> u64 {
         + s.conversations.len()
         + s.milestones.len()
         + s.relationships.len()
-        + s.suggested_links.len()) as u64
+        + s.suggested_links.len()
+        + s.mail_additions.len()) as u64
 }
 
 fn warn_skip(what: &str, who: &str, e: P2pError) {

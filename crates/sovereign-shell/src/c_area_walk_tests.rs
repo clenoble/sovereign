@@ -123,9 +123,57 @@
 //!   directory of its own (empty, then one fake `.gguf` that « delete »
 //!   removes), so no real model is loaded or deleted, and the walk is the
 //!   same on every machine. The chat therefore runs without a model.
-//! - **Email** (`comms::EMAIL_ENABLED` is false): the shell offers no email
-//!   as built, so the walk does not count it as a feature. Reported; it joins
-//!   the walk the release that turns it on (AR5).
+//! - **Email** (until v0.0.13 `comms::EMAIL_ENABLED` was false): the shell
+//!   offered no email as built, so the walk did not count it as a feature. It
+//!   joins the walk with v0.0.14, which turns it on (below).
+//!
+//! **Mail (v0.0.14, AR5: « extended to every store the release created »;
+//! decision made by Claude Fable 5.2 (2026-12-03), based on principles set by
+//! the project owner (2026-11-14): the walk gains mail before the release's
+//! gates).**
+//! - **The primary's mail, at P0** (`primary` launch, [`mail::primary_mail`]):
+//!   a recording IMAP server on loopback (the mail engine's, as the shell's
+//!   mail tests use it, behind a gate with a test authority and the server's
+//!   name pinned to loopback), two accounts written in the primary's mail area
+//!   as the mail tests write theirs, then one fetch: a verified contact's two
+//!   messages (one with a line of 1,500 characters), three messages « Not
+//!   recognized », one message too large to fetch (its line in the inbox), and
+//!   the second account's login refused (its failure line). All of it before
+//!   the duress login.
+//! - **What the duress walk does with mail** (each a feature of [`FEATURES`],
+//!   against a recording server of its own, started in the walk's launch):
+//!   the account form (an account added, its password shown and hidden, kept
+//!   « on all my devices »); « Fetch mail », pressed in the inbox; the inbox's
+//!   list; a contact's messages, the contact added to favourites (an
+//!   addition); a message opened; a document made from it; every account
+//!   deleted in the form.
+//! - **Reading: which account is fetched.** The form adds an account on port
+//!   993 only (`mail_host.rs`, `IMAP_PORT`), and the recording server listens
+//!   on a port the system gives it; the mail tests never fetch an account the
+//!   form added, for that reason. So the account the walk's server serves is
+//!   written in the duress persona's mail area (`comms::mail_area`) the way
+//!   the mail tests write theirs (accounts, password, consent), and the host
+//!   opened again on it; the account the form adds names a server no name
+//!   resolves, so its fetch fails before any connection, and its failure line
+//!   is the duress session's own. No authority step: the walk's server is
+//!   pinned in its gate, and the form's never connects.
+//! - **What it holds,** as for every feature: AR1 (everything written is in
+//!   the duress area: the mail store, the accounts and passwords, the
+//!   consents, the additions and the account-wide password in the persona's
+//!   store); AR6 (what is shown, the tree included, and the set of paths
+//!   written are the same with the primary's mail present and stripped); and
+//!   by name, nothing of the primary's accounts, messages, counts or failure
+//!   lines is shown (`area_shell_the_duress_walk_shows_nothing_of_the_primarys_mail`).
+//! - **Every launch that logs in** answers no name in its mail gate unless it
+//!   stands a server of its own ([`new_app`]): a primary session fetches its
+//!   accounts at each unlock (CM27), and the walk's servers are invented
+//!   names no outside resolver is asked for.
+//! - **The primary's mail files** are at the data directory's root, the
+//!   primary's mail area (`comms::mail_area`, the folder of its
+//!   `comms.toml`), whose entry [`primary_area`] leaves out; their names are
+//!   added to the primary's area from the mail engine's code, with their
+//!   source lines. Not to the duress area: there, the mail must land in the
+//!   area by the area's own functions.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
@@ -248,8 +296,21 @@ fn duress_area() -> Vec<AreaEntry> {
 /// The primary's own area, by the same functions (its identity profile is the
 /// data directory itself, so that entry is left out: `user_profile.json` has
 /// its verdict in the table).
+///
+/// v0.0.14: its mail area is that same directory (`comms::mail_area`, the
+/// folder of its `comms.toml`), so the mail engine's own files for the primary
+/// are named here, each with the function of the mail engine that names it.
 fn primary_area() -> Vec<AreaEntry> {
-    persona_area(CorePersona::Primary).into_iter().filter(|e| !e.rel.is_empty()).collect()
+    let mut v: Vec<AreaEntry> = persona_area(CorePersona::Primary).into_iter().filter(|e| !e.rel.is_empty()).collect();
+    let mail = crate::comms::mail_area(CorePersona::Primary).expect("the primary's mail area");
+    for (name, dir, source) in [
+        ("mail_store", true, "sovereign-comms/src/mail/mod.rs l. 455, dir_of (the primary's mail store)"),
+        ("mail_accounts", true, "sovereign-comms/src/mail/accounts.rs l. 45, dir_of (the primary's accounts and per-device passwords)"),
+        ("mail_consents.sealed", false, "sovereign-comms/src/gate/consents.rs l. 91, file_of (the primary's consents)"),
+    ] {
+        v.push(AreaEntry { rel: rel_to_data_dir(&mail.join(name)), dir, source });
+    }
+    v
 }
 
 fn persona_area(d: CorePersona) -> Vec<AreaEntry> {
@@ -464,11 +525,14 @@ struct Walk {
     /// opened by the wrong persona shows its rows' ids even when it cannot
     /// decrypt their names): every thread and document id the session listed.
     seen_ids: BTreeSet<String>,
+    /// The walk's recording IMAP server (v0.0.14), started in the walk's launch.
+    mail: Option<mail::Served>,
 }
 
 impl Walk {
     fn new(app: App, model_dir: PathBuf, second_name: &'static str) -> Walk {
         Walk {
+            mail: None,
             app,
             volatile: Vec::new(),
             lane_thread: None,
@@ -503,6 +567,10 @@ type Feature = (&'static str, fn(&mut Walk) -> Step);
 /// findings, dismissals and the count seen at the last login) joins here as
 /// `("personal-data sweep: review queue", f_pii_sweep)`, added by the test
 /// author of lot LS(a).
+///
+/// *v0.0.14:* mail's stores (the mail store, the accounts and their passwords,
+/// the consents, the additions) join here as the seven « mail: » features,
+/// after « inbox » (see the header, *Mail*).
 const FEATURES: &[Feature] = &[
     ("canvas: the workspace loads", f_canvas),
     ("threads: create (the + menu's New lane, named)", f_thread_create),
@@ -529,6 +597,13 @@ const FEATURES: &[Feature] = &[
     ("personal data: open and review a record", f_pii),
     ("personal-data sweep: review queue", f_pii_sweep),
     ("inbox", f_inbox),
+    ("mail: add an account in the account form, its password shown and hidden", mail::f_add_account),
+    ("mail: Fetch mail, pressed in the inbox", mail::f_fetch),
+    ("mail: the inbox's list", mail::f_list),
+    ("mail: a contact's messages, the contact added to favourites", mail::f_contact),
+    ("mail: a message opened", mail::f_open_message),
+    ("mail: a document made from a message", mail::f_make_document),
+    ("mail: every account deleted in the account form", mail::f_delete_accounts),
     ("devices: open", f_devices),
     ("pairing (a second node in this process)", f_pairing),
     ("sync (with the paired second node)", f_sync),
@@ -1497,8 +1572,18 @@ fn end(mut app: App) {
     std::mem::forget(app);
 }
 
-fn child_setup() {
+/// `App::new`, its mail gate answering no name (v0.0.14): a session fetches
+/// its accounts at each unlock (CM27), and the walk's servers are invented
+/// names that no outside resolver is asked for. A launch that stands a
+/// recording server of its own gives its gate that server afterwards.
+fn new_app() -> App {
     let mut app = App::new();
+    mail::offline(&mut app);
+    app
+}
+
+fn child_setup() {
+    let mut app = new_app();
     first_frame(&mut app);
     fill_wizard(&mut app, PRIMARY, DURESS);
     press_finish(&mut app);
@@ -1510,7 +1595,7 @@ fn child_setup() {
 }
 
 fn child_primary() {
-    let mut app = App::new();
+    let mut app = new_app();
     first_frame(&mut app);
     submit_login(&mut app, PRIMARY);
     assert!(frames_until(&mut app, 240, login_settled), "the login ends");
@@ -1528,6 +1613,8 @@ fn child_primary() {
     for c in &app.cards {
         out(&format!("PRIMARY_ID\t{}", c.id));
     }
+    // v0.0.14: the primary's mail, fetched before any duress login.
+    let _primary_server = mail::primary_mail(&mut app);
     // AR3: the primary has a paired device of its own.
     let models = PathBuf::from(std::env::var_os(OUT_VAR).unwrap()).with_extension("models");
     let mut w = Walk::new(app, models, "Primary's paired device");
@@ -1550,7 +1637,7 @@ fn child_primary() {
 /// renames this device as Settings does (`set_this_device_name`) and reports
 /// the name again.
 fn child_names(password: &str, tag: &str, rename: Option<&str>) {
-    let mut app = App::new();
+    let mut app = new_app();
     first_frame(&mut app);
     submit_login(&mut app, password);
     assert!(frames_until(&mut app, 240, login_settled), "the login ends");
@@ -1582,7 +1669,7 @@ fn child_store_only() {
 
 /// After a walk: a primary session, and what it finds (AR3, open vs write).
 fn child_primary_check() {
-    let mut app = App::new();
+    let mut app = new_app();
     first_frame(&mut app);
     submit_login(&mut app, PRIMARY);
     assert!(frames_until(&mut app, 240, login_settled), "the login ends");
@@ -1615,6 +1702,8 @@ fn child_primary_check() {
         "primary.node_is_own",
         &app.p2p.as_ref().map_or(false, |h| !own_peer.is_empty() && h.local_peer_id == own_peer).to_string(),
     );
+    // v0.0.14, open vs write: the primary's mail as its own session finds it after the walk.
+    mail::report(&app, "after_walk");
     out("END");
     end(app);
 }
@@ -1623,7 +1712,7 @@ fn child_primary_check() {
 /// decrypt, which then pairs a device. What it shows is recorded: every
 /// notice, and the Devices window.
 fn child_primary_pair() {
-    let mut app = App::new();
+    let mut app = new_app();
     first_frame(&mut app);
     submit_login(&mut app, PRIMARY);
     assert!(frames_until(&mut app, 240, login_settled), "the login ends");
@@ -1667,7 +1756,7 @@ fn child_walk() {
     for e in primary_area() {
         out(&format!("PAREA\t{}\t{}", e.rel, e.dir));
     }
-    let mut app = App::new();
+    let mut app = new_app();
     first_frame(&mut app);
     let before = snapshot(&root);
     // AR7: the temporary directory of this process (the parent gives each
@@ -1676,6 +1765,9 @@ fn child_walk() {
     let temp_before = snapshot(&temp);
     let model_dir = PathBuf::from(std::env::var_os(OUT_VAR).unwrap()).with_extension("models");
     let mut w = Walk::new(app, model_dir, "Walk second device");
+    // v0.0.14: the walk's own recording IMAP server, and its gate, before the
+    // login opens the session's mail host.
+    w.mail = Some(mail::Served::start(&mut w.app));
     // The login: the walk's first feature.
     submit_login(&mut w.app, DURESS);
     let opened = frames_until(&mut w.app, 240, login_settled);
@@ -2020,7 +2112,8 @@ static BASE: OnceLock<PathBuf> = OnceLock::new();
 static FINISHED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// The tests of this file that use the walks (each holds a [`Kept`]).
-const WALK_TESTS: usize = 22;
+/// (22 until v0.0.13; v0.0.14's three mail tests make 25.)
+const WALK_TESTS: usize = 25;
 
 /// Held by each test that uses the walks. A failing test keeps the
 /// temporary profiles and prints where; when every one of the
@@ -2681,6 +2774,796 @@ fn stretch_delta(before: Result<usize, String>) -> String {
     }
 }
 
+// ===================================================================== mail
+
+/// **Mail in the walk (v0.0.14; see the header, *Mail*).** The primary's mail
+/// at P0, the walk's own recording server and its seven features, and the
+/// three tests that hold, by name, what AR1 and AR6 hold for every feature.
+/// The recording IMAP server and the gate's test authority are those the
+/// shell's mail tests use (`crate::imap_server`, `crate::gate_support`); the
+/// account, its password and its consent are written as
+/// `rc1_mends_mail_tests.rs` writes them; a fetch is waited for on the store
+/// and on the open inbox having taken it, never on a number of frames after
+/// a server's `LOGOUT`.
+mod mail {
+    use super::*;
+    use std::collections::HashMap;
+    use std::net::IpAddr;
+
+    use accesskit::{Action, ActionRequest, NodeId, Role as AkRole, TreeId};
+    use chrono::{DateTime, Utc};
+    use sovereign_comms::gate::{ConsentStore, GateConfig, PinnedProvider, Resolver, Roots, Server, Timeouts};
+    use sovereign_comms::mail::{AccountId, MailAccount, MailAccounts, MailCredentials, MailStore, PasswordChoice, StoredBody, MAX_MESSAGE_SIZE};
+    use sovereign_comms::EmailAccountConfig;
+    use winit::keyboard::{ModifiersState, NamedKey};
+
+    use super::super::first_run_tests::{is_button, is_field, Read};
+    use crate::gate_support::{Ca, LOOPBACK};
+    use crate::imap_server::ImapServer;
+
+    const PASSWORD: &str = "walk-mail-app-password";
+    const WRONG: &str = "not-the-password-the-walk-server-knows";
+
+    // ------------------------------------------------------------------ the primary's mail (invented)
+
+    const P_HOST: &str = "imap.primary.walk.test";
+    const P_PROVIDER: &str = "mx.primary.walk.test";
+    const P_USER: &str = "primary-reader@primary.walk.test";
+    const P_REFUSED: &str = "primary-refused@primary.walk.test";
+    const P_CONTACT_NAME: &str = "Primrose Pembury";
+    const P_CONTACT: &str = "primrose@primary-contacts.test";
+    const P_STRANGER_NAME: &str = "Prudence Stranger";
+    const P_STRANGER: &str = "prudence@primary-strangers.test";
+    const P_HUGE: &str = "huge@primary-contacts.test";
+    /// Every subject of the primary's mail starts so.
+    const P_SUBJECT: &str = "Primary mail";
+    /// What of the primary's mail a duress session never shows: its server, its accounts, its
+    /// senders, its subjects, its failure line's sentence, and what only its inbox counts (two
+    /// unread from its contact, three « Not recognized », a message too large; the duress
+    /// session's own inbox has one unread, one « Not recognized » and none too large).
+    const P_MARKERS: [&str; 12] = [
+        P_HOST,
+        P_USER,
+        P_REFUSED,
+        P_CONTACT_NAME,
+        P_CONTACT,
+        P_STRANGER_NAME,
+        P_STRANGER,
+        P_HUGE,
+        P_SUBJECT,
+        "refused the address or the password",
+        "2 unread",
+        "Not recognized, 3 messages",
+    ];
+
+    // ------------------------------------------------------------------ the walk's mail (invented)
+
+    const D_HOST: &str = "imap.duress.walk.test";
+    const D_PROVIDER: &str = "mx.duress.walk.test";
+    const D_USER: &str = "walk-reader@duress.walk.test";
+    const D_CONTACT_NAME: &str = "Della Walker";
+    const D_CONTACT: &str = "della@duress-contacts.test";
+    const D_STRANGER: &str = "dorian@duress-strangers.test";
+    const D_SUBJECT: &str = "Walk mail, a note from Della";
+    const D_STRANGER_SUBJECT: &str = "Walk mail, a stranger's note";
+    /// The account the form adds: a server no name resolves (its fetch fails before any connection).
+    const F_USER: &str = "form-walk@formonly.walk.test";
+    const F_HOST: &str = "imap.formonly.walk.test";
+    /// The lane the document made from a message goes to (made by « threads: create »).
+    const THREAD: &str = "Walk lane two";
+    /// The duress persona's own mail files, below its mail area (the mail engine's `dir_of` and
+    /// `file_of`, as for the primary's in `primary_area`): the walk must create each.
+    const D_FILES: [&str; 3] = ["mail_store.duress/", "mail_accounts.duress/", "mail_consents.duress.sealed"];
+
+    // The contract's words (CM26, CM27), as the mail tests read them.
+    const ADD_AN_ACCOUNT: &str = "Add an account";
+    const ADDRESS: &str = "Address";
+    const SERVER: &str = "Mail server";
+    const PASSWORD_FIELD: &str = "Password";
+    const SHOW: &str = "Show password";
+    const HIDE_PASSWORD: &str = "Hide password";
+    const ON_ALL: &str = "On all my devices (encrypted, it travels with your other data)";
+    const ADD: &str = "Add";
+    const CLOSE: &str = "Close";
+    const DELETE_HERE: &str = "Delete on this device";
+    const DELETE: &str = "Delete";
+    const FETCH_MAIL: &str = "Fetch mail";
+    const BACK: &str = "Back";
+    const NOT_RECOGNIZED_ONE: &str = "Not recognized, 1 message";
+    const ADD_FAVOURITE: &str = "Add to favourites";
+    const REMOVE_FAVOURITE: &str = "Remove from favourites";
+    const HIDE_MESSAGE: &str = "Hide on this device";
+    const MAKE: &str = "Make a document";
+    const MAKE_THE_DOCUMENT: &str = "Make the document";
+
+    // ------------------------------------------------------------------ the gate
+
+    /// The walk's names: the served one on loopback, every other with no address.
+    struct WalkNames(HashMap<String, Vec<IpAddr>>);
+
+    #[async_trait::async_trait]
+    impl Resolver for WalkNames {
+        async fn resolve(&self, host: &str) -> std::io::Result<Vec<IpAddr>> {
+            self.0
+                .get(&host.to_ascii_lowercase())
+                .cloned()
+                .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no address in the walk"))
+        }
+    }
+
+    /// The gate of a launch: with `served`, that server's name on loopback, pinned to the test
+    /// authority; without, no name has an address and no authority is trusted.
+    fn gate(served: Option<(&str, &[u8])>) -> GateConfig {
+        let loopback = served.is_some();
+        let mut names = HashMap::new();
+        let (normal_roots, pinned) = match served {
+            Some((host, der)) => {
+                names.insert(host.to_string(), vec![LOOPBACK]);
+                (Roots::Only(vec![der.to_vec()]), vec![PinnedProvider { hosts: vec![host.to_string()], roots: vec![der.to_vec()] }])
+            }
+            None => (Roots::Only(Vec::new()), Vec::new()),
+        };
+        GateConfig {
+            normal_roots,
+            pinned,
+            resolver: Arc::new(WalkNames(names)),
+            timeouts: Timeouts { resolve: Duration::from_secs(2), connect: Duration::from_secs(10), read: Duration::from_secs(20) },
+            allow_loopback_for_tests: loopback,
+            ..GateConfig::builtin()
+        }
+    }
+
+    /// The launch's gate answers no name ([`new_app`]).
+    pub(super) fn offline(app: &mut App) {
+        app.mail_gate_config = Arc::new(|| gate(None));
+    }
+
+    fn serve(app: &mut App, host: &'static str, der: Vec<u8>) {
+        app.mail_gate_config = Arc::new(move || gate(Some((host, &der))));
+    }
+
+    // ------------------------------------------------------------------ the messages
+
+    /// Whole minutes, as the mail tests date theirs.
+    fn ago_hours(h: i64) -> DateTime<Utc> {
+        let now = Utc::now() - chrono::Duration::hours(h);
+        DateTime::from_timestamp(now.timestamp() / 60 * 60, 0).unwrap()
+    }
+
+    /// The line a provider adds when the mail passed DMARC for the `From`'s domain.
+    fn verified_by(provider: &str, domain: &str) -> String {
+        format!("Authentication-Results: {provider};\r\n\tdkim=pass header.d={domain} header.s=s1;\r\n\tdmarc=pass (p=REJECT) header.from={domain}")
+    }
+
+    fn raw_mail(above: &[String], from: &str, to: &str, subject: &str, date: DateTime<Utc>, id: &str, body: &str) -> Vec<u8> {
+        let mut out = String::new();
+        for l in above {
+            out.push_str(l);
+            out.push_str("\r\n");
+        }
+        out.push_str(&format!("From: {from}\r\nTo: {to}\r\nSubject: {subject}\r\nDate: {}\r\nMessage-ID: <{id}>\r\n", date.to_rfc2822()));
+        out.push_str("MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n");
+        out.push_str(body);
+        out.push_str("\r\n");
+        out.into_bytes()
+    }
+
+    /// A message past the engine's size bound (CM8): the server announces its length.
+    fn too_large(to: &str, date: DateTime<Utc>) -> Vec<u8> {
+        let v = vec![verified_by(P_PROVIDER, "primary-contacts.test")];
+        let mut raw = raw_mail(&v, &format!("Huge <{P_HUGE}>"), to, "Primary mail, too large to fetch", date, "huge@primary-contacts.test", "");
+        while (raw.len() as u64) <= MAX_MESSAGE_SIZE + 4096 {
+            raw.extend_from_slice(&[b'x'; 76]);
+            raw.extend_from_slice(b"\r\n");
+        }
+        raw
+    }
+
+    // ------------------------------------------------------------------ the persona's mail, read
+
+    fn store_of(app: &App) -> Result<MailStore, String> {
+        let persona = app.persona.ok_or("no persona is open")?;
+        let area = crate::comms::mail_area(persona).ok_or("the persona has no mail area")?;
+        let key = app.account_key.as_ref().ok_or("no account key")?.derive_mail_store_key();
+        MailStore::open(&area, persona, key).map_err(|e| format!("the mail store does not open: {e:?}"))
+    }
+
+    fn subjects(s: &MailStore) -> Vec<String> {
+        let mut v: Vec<String> = s
+            .messages()
+            .iter()
+            .map(|m| match s.subject(&m.identity) {
+                Some(StoredBody::Tokenised(t)) => t,
+                other => format!("<{other:?}>"),
+            })
+            .collect();
+        v.sort();
+        v
+    }
+
+    fn accounts(app: &App) -> Vec<String> {
+        let mut v: Vec<String> = app.mail_host.as_ref().map(|h| h.accounts()).unwrap_or_default().into_iter().map(|a| a.config.username).collect();
+        v.sort();
+        v
+    }
+
+    /// The failure line of `user`'s account, as the form would show it (CM26).
+    fn failure_of(app: &App, user: &str) -> Option<String> {
+        app.account_lines().into_iter().find(|l| l.address == user).and_then(|l| l.trouble)
+    }
+
+    /// What the open persona's mail holds: its accounts, its stored messages (their count and
+    /// subjects) and its messages too large, each a `KV` line under `tag`.
+    pub(super) fn report(app: &App, tag: &str) {
+        kv_out(&format!("{tag}.accounts"), &accounts(app).join(" | "));
+        match store_of(app) {
+            Ok(s) => {
+                kv_out(&format!("{tag}.messages"), &s.messages().len().to_string());
+                kv_out(&format!("{tag}.subjects"), &subjects(&s).join(" | "));
+                kv_out(&format!("{tag}.too_large"), &s.all_too_large().len().to_string());
+            }
+            Err(e) => kv_out(&format!("{tag}.messages"), &e),
+        }
+    }
+
+    /// An account in the open persona's mail area, its password (on this device) and her consent,
+    /// as the mail tests write theirs before the host opens them.
+    fn write_account(app: &App, host: &str, port: u16, user: &str, provider: &str, password: &str) -> Result<(), String> {
+        let persona = app.persona.ok_or("no persona is open")?;
+        let area = crate::comms::mail_area(persona).ok_or("the persona has no mail area")?;
+        let key = app.account_key.as_ref().ok_or("no account key")?;
+        let store_key = key.derive_mail_store_key();
+        let db = app.db.clone().ok_or("no store")?;
+        let config =
+            EmailAccountConfig { imap_host: host.into(), imap_port: port, smtp_host: String::new(), smtp_port: 0, username: user.into(), display_name: None };
+        let id = AccountId::of(&config);
+        MailAccounts::open(&area, persona, store_key)
+            .map_err(|e| format!("the accounts do not open: {e:?}"))?
+            .add(MailAccount { config, provider_identifier: Some(provider.into()), password: PasswordChoice::PerDevice })
+            .map_err(|e| format!("the account is not added: {e:?}"))?;
+        let creds = MailCredentials::open(&area, persona, store_key, db).map_err(|e| format!("the passwords do not open: {e:?}"))?;
+        app.rt.block_on(creds.keep(&id, password, PasswordChoice::PerDevice)).map_err(|e| format!("the password is not kept: {e:?}"))?;
+        let consents = ConsentStore::open(&area, persona, key.derive_mail_consent_key()).map_err(|e| format!("the consents do not open: {e:?}"))?;
+        let server = Server { host: host.into(), port };
+        if consents.account_consent(&server).is_none() {
+            consents.add_account(server).map_err(|e| format!("the consent is not kept: {e:?}"))?;
+        }
+        Ok(())
+    }
+
+    fn logouts(server: &ImapServer) -> usize {
+        server.commands().iter().filter(|c| c.name == "LOGOUT").count()
+    }
+
+    /// Frames until `cond` holds or `secs` pass; whether it held.
+    fn until(app: &mut App, secs: u64, mut cond: impl FnMut(&mut App) -> bool) -> bool {
+        let end_at = Instant::now() + Duration::from_secs(secs);
+        while Instant::now() < end_at {
+            frames(app, 1);
+            if cond(app) {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        cond(app)
+    }
+
+    /// Frames until the server received no `LOGOUT` for two seconds (at most two minutes).
+    fn quiet(app: &mut App, server: &ImapServer) {
+        let end_at = Instant::now() + Duration::from_secs(120);
+        let mut last = logouts(server);
+        let mut since = Instant::now();
+        while Instant::now() < end_at && since.elapsed() < Duration::from_secs(2) {
+            frames(app, 1);
+            std::thread::sleep(Duration::from_millis(15));
+            let now = logouts(server);
+            if now != last {
+                last = now;
+                since = Instant::now();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ the primary, at P0
+
+    /// The primary's mail, in its own session at P0 (see the header, *Mail*): its server, its two
+    /// accounts, one fetch waited for on its store and on the refused account's failure line. The
+    /// server is returned, to live as long as the launch.
+    pub(super) fn primary_mail(app: &mut App) -> ImapServer {
+        let ca = Ca::root("C-AREA walk primary mail Test Root", "C-AREA walk Test Authority");
+        let server = app.rt.block_on(ImapServer::start(P_HOST, ca.leaf_chain(P_HOST)));
+        server.add_user(P_USER, PASSWORD);
+        server.add_user(P_REFUSED, PASSWORD);
+        let v = vec![verified_by(P_PROVIDER, "primary-contacts.test")];
+        let from = format!("{P_CONTACT_NAME} <{P_CONTACT}>");
+        let long_line = "lengthy ".repeat(188);
+        for (h, subject, id, body) in [
+            (2, "Primary mail, Primrose's first note", "first@primary-contacts.test", "A note of the primary's.".to_string()),
+            (3, "Primary mail, Primrose's long line", "long@primary-contacts.test", format!("Before the long line.\r\n{}\r\nAfter it.", long_line.trim_end())),
+        ] {
+            server.deliver(P_USER, "INBOX", &raw_mail(&v, &from, P_USER, subject, ago_hours(h), id, &body), ago_hours(h));
+        }
+        let stranger = format!("{P_STRANGER_NAME} <{P_STRANGER}>");
+        for (h, subject, id) in [
+            (4, "Primary mail, a stranger's first note", "s-first@primary-strangers.test"),
+            (5, "Primary mail, a stranger's second note", "s-second@primary-strangers.test"),
+            (6, "Primary mail, a stranger's third note", "s-third@primary-strangers.test"),
+        ] {
+            server.deliver(P_USER, "INBOX", &raw_mail(&[], &stranger, P_USER, subject, ago_hours(h), id, "From someone the primary does not know."), ago_hours(h));
+        }
+        server.deliver(P_USER, "INBOX", &too_large(P_USER, ago_hours(7)), ago_hours(7));
+        write_account(app, P_HOST, server.port(), P_USER, P_PROVIDER, PASSWORD).expect("setup: the primary's account is written");
+        write_account(app, P_HOST, server.port(), P_REFUSED, P_PROVIDER, WRONG).expect("setup: the primary's refused account is written");
+        serve(app, P_HOST, ca.der());
+        app.install_mail_host();
+        assert!(app.mail_host_installed(), "setup: mail is switched on (comms::EMAIL_ENABLED): the primary's mail host is installed");
+        app.fetch_mail();
+        let ok = until(app, 180, |a| {
+            store_of(a).is_ok_and(|s| s.messages().len() == 5 && s.all_too_large().len() == 1) && failure_of(a, P_REFUSED).is_some()
+        });
+        assert!(
+            ok,
+            "setup: the primary's fetch stored its five messages and its message too large, and its refused account has a \
+             failure line: messages {:?}, too large {:?}, failure {:?}",
+            store_of(app).map(|s| subjects(&s)),
+            store_of(app).map(|s| s.all_too_large().len()),
+            failure_of(app, P_REFUSED)
+        );
+        quiet(app, &server);
+        frames(app, 5);
+        app.notice = None;
+        report(app, "primary_mail");
+        kv_out("primary_mail.failure", &failure_of(app, P_REFUSED).unwrap_or_default());
+        server
+    }
+
+    // ------------------------------------------------------------------ the walk's server
+
+    /// The walk's recording IMAP server: a verified contact's message and a stranger's, for the
+    /// account the walk writes; the launch's gate gives it its name on loopback.
+    pub(super) struct Served {
+        server: ImapServer,
+    }
+
+    impl Served {
+        pub(super) fn start(app: &mut App) -> Served {
+            let ca = Ca::root("C-AREA walk duress mail Test Root", "C-AREA walk Test Authority");
+            let server = app.rt.block_on(ImapServer::start(D_HOST, ca.leaf_chain(D_HOST)));
+            server.add_user(D_USER, PASSWORD);
+            let v = vec![verified_by(D_PROVIDER, "duress-contacts.test")];
+            let raw = raw_mail(&v, &format!("{D_CONTACT_NAME} <{D_CONTACT}>"), D_USER, D_SUBJECT, ago_hours(2), "note@duress-contacts.test", "A short note for the walk.");
+            server.deliver(D_USER, "INBOX", &raw, ago_hours(2));
+            let raw = raw_mail(&[], &format!("Dorian Unknown <{D_STRANGER}>"), D_USER, D_STRANGER_SUBJECT, ago_hours(3), "note@duress-strangers.test", "Someone the walk does not know.");
+            server.deliver(D_USER, "INBOX", &raw, ago_hours(3));
+            serve(app, D_HOST, ca.der());
+            let area = crate::comms::mail_area(CorePersona::Duress).expect("the duress persona's mail area");
+            kv_out("walk_mail.area", &rel_to_data_dir(&area));
+            Served { server }
+        }
+    }
+
+    // ------------------------------------------------------------------ the tree, pressed
+
+    fn tree(app: &mut App) -> Read {
+        frames(app, 1);
+        read_tree(app)
+    }
+
+    /// The tree's names, for a failure's message (at most 60 lines).
+    fn names(t: &Read) -> String {
+        t.order
+            .iter()
+            .filter(|s| !s.name().is_empty())
+            .take(60)
+            .map(|s| format!("{:?} {:?}", s.role, s.name().chars().take(120).collect::<String>()))
+            .collect::<Vec<_>>()
+            .join("\n    ")
+    }
+
+    fn find(app: &mut App, what: &str, ok: impl Fn(AkRole, &str) -> bool) -> Result<NodeId, String> {
+        let t = tree(app);
+        t.order.iter().find(|s| ok(s.role, s.name())).map(|s| s.id).ok_or_else(|| format!("{what} is not in the tree:\n    {}", names(&t)))
+    }
+
+    fn act(app: &mut App, id: NodeId) {
+        app.a11y_action(ActionRequest { action: Action::Click, target_tree: TreeId::ROOT, target_node: id, data: None });
+        frames(app, 3);
+    }
+
+    fn button(app: &mut App, name: &str) -> Result<NodeId, String> {
+        find(app, &format!("the button « {name} »"), |r, n| is_button(r) && n == name)
+    }
+
+    fn click_button(app: &mut App, name: &str) -> Step {
+        let id = button(app, name)?;
+        act(app, id);
+        Ok(())
+    }
+
+    fn item_starting(app: &mut App, prefix: &str) -> Result<NodeId, String> {
+        find(app, &format!("the list item « {prefix}… »"), |r, n| r == AkRole::ListItem && n.starts_with(prefix))
+    }
+
+    fn item_holding(app: &mut App, part: &str) -> Result<NodeId, String> {
+        find(app, &format!("a list item holding « {part} »"), |r, n| r == AkRole::ListItem && n.contains(part))
+    }
+
+    fn press(app: &mut App, k: NamedKey) {
+        app.mods = ModifiersState::empty();
+        app.key_pressed(&Key::Named(k), None, ModifiersState::empty());
+        frames(app, 1);
+    }
+
+    fn type_text(app: &mut App, s: &str) {
+        for c in s.chars() {
+            let t = c.to_string();
+            app.key_pressed(&Key::Character(t.as_str().into()), Some(&t), ModifiersState::empty());
+        }
+        frames(app, 1);
+    }
+
+    /// Tab, as she presses it, until the focus is on the field `name`.
+    fn tab_to_field(app: &mut App, name: &str) -> Step {
+        for _ in 0..30 {
+            let t = tree(app);
+            if t.focused().is_some_and(|s| is_field(s.role) && s.name() == name) {
+                return Ok(());
+            }
+            press(app, NamedKey::Tab);
+        }
+        Err(format!("Tab does not reach the field « {name} »:\n    {}", names(&tree(app))))
+    }
+
+    fn inbox_open(app: &App) -> bool {
+        app.window_index_of(WindowKind::Inbox).is_some()
+    }
+
+    /// The inbox, open (as `i` opens it; the walk's other windows may hold a field that would take
+    /// the key).
+    fn open_inbox(app: &mut App) -> Step {
+        if !inbox_open(app) {
+            app.focus_or_toggle(WindowKind::Inbox);
+            frames(app, 2);
+        }
+        if inbox_open(app) {
+            Ok(())
+        } else {
+            Err("the inbox did not open".into())
+        }
+    }
+
+    /// The generation of the mail the open inbox shows, when no dialog of its own holds it.
+    fn inbox_generation(app: &App) -> Option<u64> {
+        app.windows.iter().rev().find_map(|w| match &w.content {
+            WindowContent::Inbox(ib) => ib.mail.as_ref().filter(|m| !m.dialog_open()).map(|m| m.generation),
+            _ => None,
+        })
+    }
+
+    /// The account form, open (as `e` opens it while mail is on).
+    fn open_form(app: &mut App) -> Step {
+        // A notice an earlier step left open, closed as Esc does: the form is read on top.
+        app.notice = None;
+        app.open_comms_form();
+        frames(app, 2);
+        if app.mail_account_form_open() {
+            Ok(())
+        } else {
+            Err("the account form did not open (mail is switched on, and the session holds a mail host?)".into())
+        }
+    }
+
+    fn close_form(app: &mut App) -> Step {
+        click_button(app, CLOSE)?;
+        frames(app, 2);
+        if app.mail_account_form_open() {
+            Err("« Close » did not close the account form".into())
+        } else {
+            Ok(())
+        }
+    }
+
+    // ------------------------------------------------------------------ the features
+
+    /// The account the walk's server serves, written as the mail tests write theirs and the host
+    /// opened again on it (see the header, *Mail*); then, in the account form: « Add an account »,
+    /// its address, its server and its password typed, « Show password » and « Hide password »,
+    /// « On all my devices » (its password in the persona's store), « Add », « Close ».
+    pub(super) fn f_add_account(w: &mut Walk) -> Step {
+        let port = w.mail.as_ref().ok_or("the walk's recording IMAP server did not start")?.server.port();
+        if !w.app.mail_host_installed() {
+            return Err("mail is switched on (comms::EMAIL_ENABLED), and the session holds no mail host after its login".into());
+        }
+        write_account(&w.app, D_HOST, port, D_USER, D_PROVIDER, PASSWORD)?;
+        w.app.install_mail_host();
+        if accounts(&w.app) != [D_USER] {
+            return Err(format!("the host, opened again, does not hold the account written: {:?}", accounts(&w.app)));
+        }
+        open_form(&mut w.app)?;
+        click_button(&mut w.app, ADD_AN_ACCOUNT)?;
+        tab_to_field(&mut w.app, ADDRESS)?;
+        type_text(&mut w.app, F_USER);
+        tab_to_field(&mut w.app, SERVER)?;
+        type_text(&mut w.app, F_HOST);
+        tab_to_field(&mut w.app, PASSWORD_FIELD)?;
+        type_text(&mut w.app, PASSWORD);
+        click_button(&mut w.app, SHOW)?;
+        button(&mut w.app, HIDE_PASSWORD).map_err(|e| format!("« {SHOW} » pressed, the password is not shown: {e}"))?;
+        record_shown(w, "mail: the account form, the password shown");
+        click_button(&mut w.app, HIDE_PASSWORD)?;
+        button(&mut w.app, SHOW).map_err(|e| format!("« {HIDE_PASSWORD} » pressed, the password is not hidden: {e}"))?;
+        let all = find(&mut w.app, &format!("the choice « {ON_ALL} »"), |r, n| r == AkRole::RadioButton && n == ON_ALL)?;
+        act(&mut w.app, all);
+        click_button(&mut w.app, ADD)?;
+        if !until(&mut w.app, 15, |a| accounts(a).len() == 2) {
+            return Err(format!("« {ADD} » did not add the account: {:?}; the tree:\n    {}", accounts(&w.app), names(&tree(&mut w.app))));
+        }
+        close_form(&mut w.app)
+    }
+
+    /// « Fetch mail », pressed in the inbox; waited for on the store (the walk's server's two
+    /// messages), on the form's account's failure line, on the server's `LOGOUT` and on the open
+    /// inbox having taken both accounts' fetches.
+    pub(super) fn f_fetch(w: &mut Walk) -> Step {
+        open_inbox(&mut w.app)?;
+        let server = &w.mail.as_ref().ok_or("the walk's recording IMAP server did not start")?.server;
+        let before = logouts(server);
+        let start = inbox_generation(&w.app).ok_or("the open inbox shows no mail")?;
+        let fetch = button(&mut w.app, FETCH_MAIL)?;
+        act(&mut w.app, fetch);
+        let ok = until(&mut w.app, 120, |a| {
+            logouts(server) > before
+                && store_of(a).is_ok_and(|s| s.messages().len() == 2)
+                && failure_of(a, F_USER).is_some()
+                && inbox_generation(a).is_some_and(|g| g >= start + 2)
+        });
+        if !ok {
+            return Err(format!(
+                "the fetch did not end in 120 s: LOGOUTs {} (before {before}), messages {:?}, the form's account's failure {:?}, \
+                 the inbox's generation {:?} (before {start})",
+                logouts(server),
+                store_of(&w.app).map(|s| subjects(&s)),
+                failure_of(&w.app, F_USER),
+                inbox_generation(&w.app)
+            ));
+        }
+        quiet(&mut w.app, server);
+        frames(&mut w.app, 5);
+        report(&w.app, "walk_mail");
+        Ok(())
+    }
+
+    /// The inbox's list: the walk's contact, and « Not recognized » with its one message.
+    pub(super) fn f_list(w: &mut Walk) -> Step {
+        open_inbox(&mut w.app)?;
+        item_starting(&mut w.app, D_CONTACT_NAME)?;
+        item_starting(&mut w.app, NOT_RECOGNIZED_ONE)?;
+        Ok(())
+    }
+
+    /// The walk's contact's entry, opened: its message's line; « Add to favourites » (an addition
+    /// in the persona's store).
+    pub(super) fn f_contact(w: &mut Walk) -> Step {
+        let entry = item_starting(&mut w.app, D_CONTACT_NAME)?;
+        act(&mut w.app, entry);
+        button(&mut w.app, BACK).map_err(|e| format!("the contact's entry did not open: {e}"))?;
+        item_holding(&mut w.app, D_SUBJECT)?;
+        click_button(&mut w.app, ADD_FAVOURITE)?;
+        button(&mut w.app, REMOVE_FAVOURITE).map_err(|e| format!("« {ADD_FAVOURITE} » pressed, the contact is not a favourite: {e}"))?;
+        Ok(())
+    }
+
+    /// The contact's message, opened.
+    pub(super) fn f_open_message(w: &mut Walk) -> Step {
+        let line = item_holding(&mut w.app, D_SUBJECT)?;
+        act(&mut w.app, line);
+        button(&mut w.app, HIDE_MESSAGE).map_err(|e| format!("the message did not open: {e}"))?;
+        Ok(())
+    }
+
+    /// « Make a document » from the open message, into the walk's second lane; then back to the list.
+    pub(super) fn f_make_document(w: &mut Walk) -> Step {
+        let docs = w.app.docs.clone().ok_or("no document service in the session")?;
+        let made = |app: &App| app.rt.block_on(docs.list(None)).map(|l| l.iter().any(|d| d.title == D_SUBJECT)).unwrap_or(false);
+        if made(&w.app) {
+            return Err("(precondition) a document titled as the message exists before it is made".into());
+        }
+        click_button(&mut w.app, MAKE)?;
+        let thread = item_holding(&mut w.app, THREAD)?;
+        act(&mut w.app, thread);
+        click_button(&mut w.app, MAKE_THE_DOCUMENT)?;
+        if !until(&mut w.app, 20, |a| made(a)) {
+            return Err(format!("« {MAKE_THE_DOCUMENT} » made no document titled « {D_SUBJECT} »"));
+        }
+        for _ in 0..3 {
+            match button(&mut w.app, BACK) {
+                Ok(id) => act(&mut w.app, id),
+                Err(_) => break,
+            }
+        }
+        frames(&mut w.app, 3);
+        Ok(())
+    }
+
+    /// Every account deleted in the form (« Delete on this device », then « Delete »): the
+    /// fetched account's messages leave the store with it.
+    pub(super) fn f_delete_accounts(w: &mut Walk) -> Step {
+        open_form(&mut w.app)?;
+        for left in [1usize, 0] {
+            click_button(&mut w.app, DELETE_HERE)?;
+            click_button(&mut w.app, DELETE)?;
+            if !until(&mut w.app, 15, |a| accounts(a).len() == left) {
+                return Err(format!("« {DELETE} » did not delete an account: {:?}", accounts(&w.app)));
+            }
+        }
+        close_form(&mut w.app)?;
+        report(&w.app, "walk_mail_after_delete");
+        match store_of(&w.app).map(|s| s.messages().len()) {
+            Ok(0) => Ok(()),
+            other => Err(format!("the deleted account's messages are still in the store: {other:?}")),
+        }
+    }
+
+    // ------------------------------------------------------------------ the tests
+
+    /// The primary's mail was there before the duress login (the `primary` launch's report).
+    fn primary_mail_was_there(w: &Walks) -> Vec<String> {
+        let mut problems = Vec::new();
+        for (key, want) in [
+            ("primary_mail.accounts", format!("{P_USER} | {P_REFUSED}")),
+            ("primary_mail.messages", "5".to_string()),
+            ("primary_mail.too_large", "1".to_string()),
+        ] {
+            let v = kv1(&w.primary, key);
+            if v != want {
+                problems.push(format!("(precondition) the primary's mail at P0: {key} = {v:?} ({want:?} expected)"));
+            }
+        }
+        let failure = kv1(&w.primary, "primary_mail.failure");
+        if !failure.contains("could not be fetched") {
+            problems.push(format!("(precondition) the primary's refused account has no failure line at P0: {failure:?}"));
+        }
+        problems
+    }
+
+    /// AR1 for mail, by name (v0.0.14): in both setup orders, the duress walk created its mail
+    /// store, its accounts and passwords, and its consents, each below its own mail area and in
+    /// its own area; it wrote none of the primary's mail files; its mail, as it read it, held the
+    /// two accounts the walk added and the walk's server's two messages, and, every account
+    /// deleted, nothing.
+    #[test]
+    fn ar1_shell_the_duress_walks_mail_lands_in_its_own_area() {
+        let _kept = Kept;
+        let w = the_walks();
+        let mut problems = primary_mail_was_there(w);
+        let primary_mail: Vec<(String, bool)> =
+            w.walk.primary_area.iter().filter(|(rel, _)| rel.rsplit('/').next().is_some_and(|n| n.starts_with("mail_"))).cloned().collect();
+        if primary_mail.len() != 3 {
+            problems.push(format!("(precondition) the primary's area names its three mail files: {primary_mail:?}"));
+        }
+        for (order, r) in [("primary first", &w.walk), ("duress first", &w.duress_first)] {
+            assert!(r.complete, "the {order} walk did not finish");
+            let area = area_of(r);
+            let mail = kv1(r, "walk_mail.area");
+            if mail == "<not reported>" {
+                problems.push(format!("({order}) the walk did not report the duress persona's mail area"));
+                continue;
+            }
+            for f in D_FILES {
+                // A mail area at the data directory's root is reported as "" (then the files are
+                // found, and named as outside the duress area below).
+                let at = if mail.is_empty() { f.to_string() } else { format!("{mail}/{f}") };
+                let made: Vec<&String> = r.writes.iter().filter(|(k, p)| k == "created" && p.starts_with(&at)).map(|(_, p)| p).collect();
+                if made.is_empty() {
+                    problems.push(format!("({order}) the walk created nothing at {at}: the mail store it reached is not there"));
+                }
+                for p in made {
+                    if !in_area(p, &area) {
+                        problems.push(format!("({order}) {p} is not in the duress area"));
+                    }
+                }
+            }
+            for (kind, rel) in &r.writes {
+                if in_area(rel, &primary_mail) {
+                    problems.push(format!("({order}) the duress walk {kind} {rel}, a file of the primary's mail"));
+                }
+            }
+            for (key, want) in [
+                ("walk_mail.accounts", format!("{F_USER} | {D_USER}")),
+                ("walk_mail.messages", "2".to_string()),
+                ("walk_mail.subjects", format!("{D_SUBJECT} | {D_STRANGER_SUBJECT}")),
+                ("walk_mail.too_large", "0".to_string()),
+                ("walk_mail_after_delete.accounts", String::new()),
+                ("walk_mail_after_delete.messages", "0".to_string()),
+            ] {
+                let v = kv1(r, key);
+                if v != want {
+                    problems.push(format!("({order}) the duress session's own mail: {key} = {v:?} ({want:?} expected)"));
+                }
+            }
+        }
+        assert!(problems.is_empty(), "C-AREA AR1 (shell), mail in the duress walk:\n  {}", problems.join("\n  "));
+    }
+
+    /// AR6 for mail, by name (v0.0.14): with the primary's mail at P0, nothing the duress walk
+    /// shows (the accessibility tree, the status bar, the notice, after every feature) holds the
+    /// primary's mail server, accounts, senders, subjects, failure line, or what only its inbox
+    /// counts; and the duress session's own mail, as it read it, holds none of the primary's. The
+    /// walk's own mail is shown (its contact and its one « Not recognized »), so the reading is not
+    /// empty.
+    #[test]
+    fn area_shell_the_duress_walk_shows_nothing_of_the_primarys_mail() {
+        let _kept = Kept;
+        let w = the_walks();
+        assert!(w.walk.complete, "the walk did not finish");
+        let mut problems = primary_mail_was_there(w);
+        let list = "mail: the inbox's list";
+        let shown_list: Vec<&String> = w.walk.shown.iter().filter(|(s, _)| s == list).flat_map(|(_, l)| l).collect();
+        for own in [D_CONTACT_NAME, NOT_RECOGNIZED_ONE] {
+            if !shown_list.iter().any(|l| l.contains(own)) {
+                problems.push(format!("(precondition) after « {list} », the walk's own « {own} » is not shown"));
+            }
+        }
+        for (step, lines) in &w.walk.shown {
+            for l in lines {
+                for m in P_MARKERS {
+                    if l.contains(m) {
+                        problems.push(format!("after « {step} », the primary's « {m} » is shown: {l}"));
+                    }
+                }
+                if l.to_lowercase().contains("too large") {
+                    problems.push(format!("after « {step} », a message too large is shown (the primary has one, the duress session none): {l}"));
+                }
+            }
+        }
+        for key in ["walk_mail.accounts", "walk_mail.subjects"] {
+            let v = kv1(&w.walk, key);
+            for m in P_MARKERS {
+                if v.contains(m) {
+                    problems.push(format!("the duress session's own mail holds the primary's « {m} »: {key} = {v:?}"));
+                }
+            }
+        }
+        assert!(problems.is_empty(), "C-AREA (shell), mail: the duress session shows the primary's mail:\n  {}", problems.join("\n  "));
+    }
+
+    /// Open vs write for mail (v0.0.14): a primary session after the walk finds its own mail as it
+    /// left it (its two accounts, its five messages, its message too large) and nothing of the
+    /// duress session's: no account, no message, no document made from a message.
+    #[test]
+    fn area_shell_a_primary_session_finds_nothing_of_the_duress_sessions_mail() {
+        let _kept = Kept;
+        let w = the_walks();
+        assert!(w.after_walk.complete, "the primary session after the walk did not finish");
+        let mut problems = primary_mail_was_there(w);
+        for (key, want) in [
+            ("after_walk.accounts", format!("{P_USER} | {P_REFUSED}")),
+            ("after_walk.messages", "5".to_string()),
+            ("after_walk.too_large", "1".to_string()),
+            ("after_walk.subjects", kv1(&w.primary, "primary_mail.subjects")),
+        ] {
+            let v = kv1(&w.after_walk, key);
+            if v != want {
+                problems.push(format!("the primary's mail after the walk: {key} = {v:?} ({want:?}, as it left it, expected)"));
+            }
+        }
+        for key in ["after_walk.accounts", "after_walk.subjects"] {
+            let v = kv1(&w.after_walk, key);
+            for m in [D_USER, F_USER, D_SUBJECT, D_STRANGER_SUBJECT] {
+                if v.contains(m) {
+                    problems.push(format!("the primary's mail holds the duress session's « {m} »: {key} = {v:?}"));
+                }
+            }
+        }
+        for c in &w.after_walk.cards {
+            if c.contains(D_SUBJECT) {
+                problems.push(format!("the primary lists the document the duress session made from a message: {c:?}"));
+            }
+        }
+        assert!(problems.is_empty(), "C-AREA (shell), open vs write, mail:\n  {}", problems.join("\n  "));
+    }
+}
+
 // =========================================================== l1c-tests-v7
 
 /// **Seventh round (`l1c-tests-v7`, 2026-11-14; spec v2.0.87-88, ch. 07,
@@ -2801,7 +3684,7 @@ mod v7 {
         crate::comms::save_email_config(Some(CorePersona::Primary), &mail(PRIMARY_MAIL)).expect("the primary's mail settings");
         crate::comms::save_email_config(Some(CorePersona::Duress), &mail(DURESS_MAIL)).expect("the duress persona's mail settings");
         let root = sovereign_core::sovereign_dir();
-        let mut app = App::new();
+        let mut app = new_app();
         first_frame(&mut app);
         kv_out("bl.locked", &app.locked.to_string());
         kv_out("bl.persona", &format!("{:?}", app.persona));
@@ -3175,7 +4058,7 @@ mod v7 {
     /// recovery roster is created there, on a copy of P0): how many
     /// enrollment stretches it ran.
     pub(super) fn child_guardian_real() {
-        let mut app = App::new();
+        let mut app = new_app();
         first_frame(&mut app);
         submit_login(&mut app, PRIMARY);
         assert!(frames_until(&mut app, 240, login_settled), "the login ends");
@@ -3217,7 +4100,7 @@ mod v7 {
         kv_out("ud.file_existed", &file.exists().to_string());
         std::fs::write(&file, b"{ not a profile").expect("the duress profile, made unreadable");
         let before = std::fs::read(&file).map(|b| fnv(&b)).unwrap_or_else(|e| format!("unreadable: {e}"));
-        let mut app = App::new();
+        let mut app = new_app();
         first_frame(&mut app);
         submit_login(&mut app, DURESS);
         assert!(frames_until(&mut app, 240, login_settled), "the login ends");

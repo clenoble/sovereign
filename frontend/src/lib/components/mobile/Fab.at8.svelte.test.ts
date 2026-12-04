@@ -12,9 +12,15 @@
  *  Written by the LH test author (2026-11-14, PR-0011); the implementer does not
  *  edit this file. Red against fae2d23: the lane is held by its index
  *  (`mobileCanvas.currentLaneIndex`, read by `Fab.svelte` as
- *  `canvas.threads[currentLaneIndex]`). */
+ *  `canvas.threads[currentLaneIndex]`).
+ *
+ *  Brought to C-TALK TK2's dialog by the C-TALK test author (2026-11-26): the
+ *  « + » no longer asks through `window.prompt`; the person types the title in
+ *  the page's dialog named « New document », in its field named « Title », and
+ *  presses Enter. What the test holds is unchanged. Red until that dialog
+ *  exists. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import type { ThreadDto } from '$lib/api/commands';
 
@@ -50,9 +56,25 @@ beforeEach(() => {
 	canvas.threads = [GARDEN, KITCHEN];
 	canvas.documents = [];
 	mobileCanvas.currentLaneIndex = 0;
-	window.prompt = vi.fn(() => 'Minutes');
-	window.alert = vi.fn();
 });
+
+/** C-TALK TK2: the title is typed in the page's dialog, and Enter creates (as
+ *  a browser does it: the keydown, then the form's implicit submission when the
+ *  keydown was not prevented). */
+async function nameInDialog(title: string) {
+	let dialog: HTMLElement | null = null;
+	await waitFor(() => {
+		const body = within(document.body);
+		dialog = body.queryByRole('dialog', { name: 'New document' }) ?? body.queryByRole('alertdialog', { name: 'New document' });
+		expect(dialog, 'the dialog « New document »').not.toBeNull();
+	});
+	const field = within(dialog!).getByRole('textbox', { name: 'Title' }) as HTMLInputElement;
+	field.value = title;
+	await fireEvent.input(field, { target: { value: title } });
+	const enter = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+	if (field.dispatchEvent(enter) && field.form) field.form.requestSubmit();
+	await tick();
+}
 
 describe('AT8 on the phone: the "+" goes in the lane picked, by its id', () => {
 	it('after a reload adds a thread before the lane picked, the new document goes in that lane', async () => {
@@ -73,6 +95,7 @@ describe('AT8 on the phone: the "+" goes in the lane picked, by its id', () => {
 		const plus = fab.container.querySelector('button.fab');
 		expect(plus).not.toBeNull();
 		await fireEvent.click(plus!);
+		await nameInDialog('Minutes');
 		await waitFor(() => expect(h.created.length).toBe(1));
 
 		expect(h.created[0]).toEqual(['Minutes', KITCHEN.id]);

@@ -694,6 +694,7 @@ pub fn restorable_tables() -> &'static [SyncTable] {
         SyncTable::Message,
         SyncTable::Conversation,
         SyncTable::SuggestedLink,
+        SyncTable::MailAddition,
     ]
 }
 

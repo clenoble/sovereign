@@ -109,6 +109,15 @@ undetermined.
 - **What comes from outside lands undetermined or external**: an import (file or bulk) and what a
   skill draws from an external file land **undetermined**; a web page or shared web content lands
   **external**. Nothing from outside is ever created owned.
+- **A document made from a mail** (v0.0.14, ch. 13 CM12 and CM28) lands **external**, with a provenance of its own
+  kind, *mail*. It carries the message's identity (ch. 13, CM7), whether it was made from the message's text or from
+  an attachment (by its place among them), and the provider's verdict on the sender: verified, not verified (with
+  the provider as the inbox names it, when known), or her own mail. It carries no address and no name: those are in
+  the document's text, where the personal-data ingest reads them. A document made from the text begins with a line
+  Sovereign writes, the sender as the inbox shows it and the date; its save is not the editor's, so what ingest
+  replaces in it waits as suspected (ch. 09, SW1). **A paired device on a build before v0.0.14** does not know the
+  kind: it keeps the document and its trust (external, so fenced), and records its provenance as received from the
+  device that sent it, as for any provenance it cannot read.
 - **Adoption gestures**, each an explicit user decision recorded on every document it touches (the
   trust decision of ch. 03, C-DOC, which travels with sync):
   - one document;

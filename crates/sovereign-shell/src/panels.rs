@@ -20,7 +20,7 @@ use crate::canvas::{hue_color, Card};
 use crate::chat_field::{ChatField, FieldMode, MESSAGE_PLACEHOLDER, SEARCH_PLACEHOLDER};
 use crate::clip::FieldClipboard;
 use crate::text::{draw_text, Brush, TextShaper};
-use crate::theme::pal;
+use crate::theme::{meaning, meaning_text, pal, state_mark, text_on_fill, Meaning};
 
 /// One node of an accessibility tree as the shell builds it: (role, label,
 /// value, focused). `App::build_a11y_tree` turns them into AccessKit nodes.
@@ -189,14 +189,14 @@ fn draw_window_chrome(scene: &mut Scene, bounds: Rect, accent: Color) -> (Rounde
 pub(crate) fn draw_doc_window(scene: &mut Scene, win: &DocWindow, bounds: Rect) {
     // Title bar provenance accent (owned = trust green, external = warm — the
     // same owned/external language as the canvas parallelogram cue).
-    let accent = if win.external { Color::from_rgb8(190, 120, 70) } else { Color::from_rgb8(90, 150, 110) };
+    let accent = if win.external { meaning::WINDOW_DOC_EXTERNAL } else { meaning::WINDOW_DOC_OWNED };
     let (panel_rr, header, close, _body) = draw_window_chrome(scene, bounds, accent);
 
     // Header buttons (History), right-aligned before the ×.
     let buttons = win.buttons(bounds);
     for (r, b) in &buttons {
         let (lbl, fg, bg) = match b {
-            DocBtn::History => (&win.lbl_history, Color::from_rgb8(220, 210, 188), Color::from_rgb8(54, 50, 42)),
+            DocBtn::History => (&win.lbl_history, pal().text, pal().surface_alt),
         };
         scene.fill(Fill::NonZero, Affine::IDENTITY, bg, None, &RoundedRect::from_rect(*r, 6.0));
         let tx = r.x0 + (r.width() - lbl.width() as f64) * 0.5;
@@ -301,8 +301,34 @@ pub(crate) struct Inbox {
     label_back: Option<Layout<Brush>>,
     empty_label: Option<Layout<Brush>>,
     empty_thread: Option<Layout<Brush>>,
+    /// C-COMMS CM27: with mail switched on, the inbox reads the persona's mail store.
+    pub(crate) mail: Option<crate::mail_inbox::MailInbox>,
 }
 impl Inbox {
+    /// The inbox with mail on (CM27): its mail, and nothing of the graph store's.
+    pub(crate) fn for_mail(mail: crate::mail_inbox::MailInbox) -> Inbox {
+        Inbox {
+            contacts: Vec::new(),
+            convs: Vec::new(),
+            msgs: Vec::new(),
+            list_scroll: 0.0,
+            thread_scroll: 0.0,
+            selected: None,
+            active_conv: 0,
+            inner_w: 0.0,
+            shaped_list: Vec::new(),
+            shaped_addrs: Vec::new(),
+            shaped_tabs: Vec::new(),
+            shaped_thread: Vec::new(),
+            detail_key: None,
+            label_inbox: None,
+            label_back: None,
+            empty_label: None,
+            empty_thread: None,
+            mail: Some(mail),
+        }
+    }
+
     /// The conversation index (into `convs`) the active tab points at, if any.
     fn active_conv_idx(&self, sel: usize) -> Option<usize> {
         self.contacts.get(sel).and_then(|c| c.conv_indices.get(self.active_conv).copied())
@@ -463,7 +489,7 @@ pub(crate) async fn load_inbox(db: &Arc<dyn GraphDB>) -> Option<Inbox> {
         let mut name_of: HashMap<String, String> = HashMap::new();
         for c in &contacts_raw {
             if let Some(id) = c.id_string() {
-                let n = decrypt_name(&c.name, &c.name_nonce).unwrap_or_else(|| "\u{1f512}".to_string());
+                let n = decrypt_name(&c.name, &c.name_nonce).unwrap_or_else(|| "Locked".to_string());
                 name_of.insert(id, n);
             }
         }
@@ -481,7 +507,7 @@ pub(crate) async fn load_inbox(db: &Arc<dyn GraphDB>) -> Option<Inbox> {
             let body = if m.body_nonce.is_none() && !m.body.is_empty() {
                 m.body.clone()
             } else if !m.body.is_empty() {
-                "\u{1f512} (encrypted message)".to_string()
+                "(encrypted message)".to_string()
             } else {
                 String::new()
             };
@@ -489,7 +515,7 @@ pub(crate) async fn load_inbox(db: &Arc<dyn GraphDB>) -> Option<Inbox> {
                 if m.subject_nonce.is_none() {
                     s.clone()
                 } else {
-                    "\u{1f512}".to_string()
+                    "Locked".to_string()
                 }
             });
             let time = m.sent_at.format("%b %-d, %H:%M").to_string();
@@ -523,7 +549,7 @@ pub(crate) async fn load_inbox(db: &Arc<dyn GraphDB>) -> Option<Inbox> {
             }
             let id = c.id_string().unwrap_or_default();
             let name = decrypt_name(&c.name, &c.name_nonce)
-                .unwrap_or_else(|| format!("\u{1f512} {}", short_id(&id)));
+                .unwrap_or_else(|| format!("Locked: {}", short_id(&id)));
             let name_ok = c.name_nonce.is_none() && !c.name.is_empty();
             let initial = if name_ok {
                 name.chars().find(|ch| ch.is_alphanumeric()).unwrap_or('?').to_ascii_uppercase()
@@ -592,6 +618,7 @@ pub(crate) async fn load_inbox(db: &Arc<dyn GraphDB>) -> Option<Inbox> {
             label_back: None,
             empty_label: None,
             empty_thread: None,
+            mail: None,
         })
     }
 }
@@ -653,18 +680,165 @@ pub(crate) fn synthetic_inbox() -> Inbox {
         label_back: None,
         empty_label: None,
         empty_thread: None,
+        mail: None,
     }
+}
+
+/// C-COMMS CM27: the inbox with mail on, its lines in order, its controls kept for the pointer.
+///
+/// « Fetch mail » and the sentences said under it (in a dialog, its name) are held at the top of
+/// the body; everything under them scrolls in the view below, and only what meets the view is drawn,
+/// so a long list or message costs no more to draw than what is seen. After a move of the focus the
+/// view scrolls the least that brings the focused line whole into it. The texts laid out are kept
+/// from one frame to the next while they stay the same.
+pub(crate) fn paint_mail_inbox(scene: &mut Scene, shaper: &mut TextShaper, m: &mut crate::mail_inbox::MailInbox, bounds: Rect, said: &[String]) {
+    let (panel_rr, header, _close, body_vp) = draw_window_chrome(scene, bounds, meaning::WINDOW_INBOX);
+    let focused = m.focused_place();
+    let inner = (body_vp.width() - 2.0 * DW_PAD).max(80.0) as f32;
+    let mut drawn = m.drawn();
+    let named = m.dialog_open();
+    // The window's title in its header, as every window draws it, also while a dialog of the inbox
+    // is shown (a window does not lose its name, ch. 12); not again in its body.
+    if drawn.first().is_some_and(|(t, p)| p.is_none() && t == crate::mail_inbox::INBOX) {
+        drawn.remove(0);
+    }
+    let mut old = std::mem::take(&mut m.shaped);
+    let mut kept: std::collections::HashMap<(String, u32, u32), Layout<Brush>> = std::collections::HashMap::new();
+    let mut layout_of = |shaper: &mut TextShaper, text: &str, width: f32, size: f32| -> Layout<Brush> {
+        let key = (text.to_string(), width.to_bits(), size.to_bits());
+        let l = old.remove(&key).unwrap_or_else(|| shaper.shape(text, width, size));
+        kept.insert(key, l.clone());
+        l
+    };
+    let title = layout_of(shaper, crate::mail_inbox::INBOX, inner, 13.0);
+    draw_text(scene, &title, Affine::translate((header.x0 + DW_PAD, header.y0 + 13.0)), pal().text);
+    // What Sovereign said about mail, each sentence on its own line under « Fetch mail », in the
+    // order said: what a screen reader hears is drawn, and stays to be read.
+    let mut held_n = if named { 1 } else { 0 };
+    if !named {
+        if let Some(at) = drawn.iter().position(|(t, p)| p.is_some() && t == crate::mail_inbox::FETCH_MAIL) {
+            for (k, s) in said.iter().enumerate() {
+                drawn.insert(at + 1 + k, (s.clone(), None));
+            }
+            held_n = at + 1 + said.len();
+        }
+    }
+    let held_n = held_n.min(drawn.len());
+    let mut hits = Vec::new();
+    let mut geom = crate::mail_inbox::Geom { painted: true, ..Default::default() };
+    let control = |scene: &mut Scene, rect: Rect, on: bool| {
+        scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface_alt, None, &RoundedRect::from_rect(rect, 5.0));
+        if on {
+            scene.stroke(&Stroke::new(2.0), Affine::IDENTITY, crate::theme::focused_field_border(&pal()), None, &RoundedRect::from_rect(rect, 5.0));
+        }
+    };
+    let row = |y: f64, h: f64| Rect::new(body_vp.x0 + DW_PAD - 4.0, y - 3.0, body_vp.x1 - DW_PAD + 4.0, y + h + 3.0);
+
+    scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &body_vp);
+    // Held at the top, never scrolled.
+    let mut y = body_vp.y0 + 8.0;
+    let mut view_top = body_vp.y0;
+    for (i, (text, place)) in drawn[..held_n].iter().enumerate() {
+        // An open dialog's first line is its name, drawn larger, as before.
+        let size = if named && i == 0 { 16.0 } else { 13.0 };
+        let l = layout_of(shaper, text, inner, size);
+        let h = l.height() as f64;
+        let rect = row(y, h);
+        if let Some(p) = place {
+            control(scene, rect, focused == Some(*p));
+            hits.push((rect, *p));
+            geom.held.push(*p);
+        }
+        draw_text(scene, &l, Affine::translate((body_vp.x0 + DW_PAD, y)), pal().text);
+        view_top = y + h;
+        y = rect.y1 + 6.0;
+    }
+    let view = Rect::new(body_vp.x0, view_top.min(body_vp.y1), body_vp.x1, body_vp.y1);
+
+    // The rest, laid out in the content's own coordinates: each line's top and height.
+    let mut lines: Vec<(f64, Layout<Brush>, Option<usize>)> = Vec::new();
+    let mut cy = 9.0;
+    for (text, place) in &drawn[held_n..] {
+        if text.trim().is_empty() {
+            // An empty line of a message: a gap, nothing drawn.
+            cy += 8.0;
+            continue;
+        }
+        let l = layout_of(shaper, text, inner, 13.0);
+        let h = l.height() as f64;
+        lines.push((cy, l, *place));
+        cy += h + 12.0;
+    }
+    let content_h = cy + 2.0;
+    let max_scroll = (content_h - view.height()).max(0.0);
+    let mut scroll = m.scroll_now();
+    // The least scroll that brings the focused line whole into the view, after a move of the focus.
+    if m.keep_focus {
+        if let Some((top, l, _)) = lines.iter().find(|(_, _, p)| p.is_some() && *p == focused) {
+            let h = l.height() as f64;
+            if *top - 3.0 < scroll {
+                scroll = top - 3.0;
+            } else if top + h + 3.0 > scroll + view.height() {
+                scroll = top + h + 3.0 - view.height();
+            }
+        }
+        m.keep_focus = false;
+    }
+    let scroll = scroll.clamp(0.0, max_scroll);
+    geom.view = view;
+    geom.content_h = content_h;
+    m.geom = geom.clone();
+    m.set_scroll(scroll);
+
+    scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &view);
+    for (top, l, place) in &lines {
+        let ty = view.y0 + top - scroll;
+        let h = l.height() as f64;
+        // A line outside the view is not drawn: what is not seen costs nothing to draw.
+        if ty + h <= view.y0 || ty >= view.y1 {
+            continue;
+        }
+        let rect = row(ty, h);
+        if let Some(p) = place {
+            control(scene, rect, focused == Some(*p));
+            // A click is resolved against what was drawn, within the view.
+            hits.push((rect.intersect(view), *p));
+            if ty >= view.y0 - 0.5 && ty + h <= view.y1 + 0.5 {
+                geom.whole.push(*p);
+            }
+        }
+        draw_text(scene, l, Affine::translate((body_vp.x0 + DW_PAD, ty)), pal().text);
+    }
+    scene.pop_layer();
+    // The scrollbar, drawn when what scrolls does not fit; dragging its thumb scrolls (CM27).
+    if content_h > view.height() + 1.0 && view.height() > 0.0 {
+        let frac = (view.height() / content_h).clamp(0.06, 1.0);
+        let sb_h = view.height() * frac;
+        let sb_y = view.y0 + (scroll / max_scroll.max(1.0)) * (view.height() - sb_h);
+        let sb_x = panel_rr.rect().x1 - 9.0;
+        let thumb = Rect::new(sb_x - 2.0, sb_y, sb_x + 2.0, sb_y + sb_h);
+        scene.fill(Fill::NonZero, Affine::IDENTITY, pal().scrollbar, None, &RoundedRect::from_rect(thumb, 2.0));
+        geom.thumb = Some(thumb);
+    }
+    scene.pop_layer();
+    // The frame's own clip, opened by `draw_window_chrome`, is closed here: nothing drawn after
+    // this window is held inside it.
+    scene.pop_layer();
+    scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, pal().border, None, &panel_rr);
+    m.geom = geom;
+    m.shaped = kept;
+    m.set_hits(hits);
 }
 
 pub(crate) fn draw_inbox(scene: &mut Scene, ib: &Inbox, bounds: Rect) {
     let panel = bounds;
     let (panel_rr, header, close, body_vp) =
-        draw_window_chrome(scene, bounds, Color::from_rgb8(90, 120, 160));
+        draw_window_chrome(scene, bounds, meaning::WINDOW_INBOX);
 
     let title_color = pal().text;
     let dim = pal().text_dim;
     let faint = pal().text_faint;
-    let accent = pal().accent;
+    let mark = state_mark(&pal());
 
     match ib.selected {
         None => {
@@ -684,19 +858,20 @@ pub(crate) fn draw_inbox(scene: &mut Scene, ib: &Inbox, bounds: Rect) {
                 scene.fill(Fill::NonZero, Affine::IDENTITY, contact.color, None, &Circle::new(Point::new(cx, cy), IB_AVATAR_R));
                 let iw = cs.initial.width() as f64;
                 let ih = cs.initial.height() as f64;
-                draw_text(scene, &cs.initial, Affine::translate((cx - iw * 0.5, cy - ih * 0.5)), pal().on_accent);
+                // PL3: the avatar's letter from TC1's function, for its hue.
+                draw_text(scene, &cs.initial, Affine::translate((cx - iw * 0.5, cy - ih * 0.5)), text_on_fill(contact.color));
                 // Name + channels.
                 let tx = cx + IB_AVATAR_R + 12.0;
                 draw_text(scene, &cs.name, Affine::translate((tx, ry + 12.0)), title_color);
                 draw_text(scene, &cs.channels, Affine::translate((tx, ry + 33.0)), dim);
-                // Unread badge (right-aligned red pill).
+                // Unread badge (right-aligned pill in the brand orange, PL11).
                 if let Some(badge) = &cs.badge {
                     let bw = badge.width() as f64;
                     let pill_w = (bw + 14.0).max(20.0);
                     let x1 = body_vp.x1 - 12.0;
                     let pill = RoundedRect::new(x1 - pill_w, cy - 9.0, x1, cy + 9.0, 9.0);
-                    scene.fill(Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(0xEF, 0x44, 0x44), None, &pill);
-                    draw_text(scene, badge, Affine::translate((x1 - pill_w + (pill_w - bw) * 0.5, cy - badge.height() as f64 * 0.5)), Color::WHITE);
+                    scene.fill(Fill::NonZero, Affine::IDENTITY, meaning::UNREAD, None, &pill);
+                    draw_text(scene, badge, Affine::translate((x1 - pill_w + (pill_w - bw) * 0.5, cy - badge.height() as f64 * 0.5)), text_on_fill(meaning::UNREAD));
                 }
                 scene.fill(Fill::NonZero, Affine::IDENTITY, pal().divider, None, &Rect::new(body_vp.x0, ry + IB_ROW_H - 1.0, body_vp.x1, ry + IB_ROW_H));
             }
@@ -710,7 +885,7 @@ pub(crate) fn draw_inbox(scene: &mut Scene, ib: &Inbox, bounds: Rect) {
         }
         Some(sel) => {
             if let Some(l) = &ib.label_back {
-                draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 16.0)), accent);
+                draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 16.0)), title_color);
             }
             // Contact name in the header (after the Back link).
             if let Some(cs) = ib.shaped_list.get(sel) {
@@ -739,7 +914,7 @@ pub(crate) fn draw_inbox(scene: &mut Scene, ib: &Inbox, bounds: Rect) {
                     let active = k == ib.active_conv;
                     if active {
                         scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface_hover, None, r);
-                        scene.fill(Fill::NonZero, Affine::IDENTITY, accent, None, &Rect::new(r.x0, r.y1 - 2.0, r.x1, r.y1));
+                        scene.fill(Fill::NonZero, Affine::IDENTITY, mark, None, &Rect::new(r.x0, r.y1 - 2.0, r.x1, r.y1));
                     }
                     if let Some(lay) = ib.shaped_tabs.get(k) {
                         let tw = lay.width() as f64;
@@ -1019,10 +1194,10 @@ pub(crate) async fn load_history(
 
 pub(crate) fn draw_history(scene: &mut Scene, hp: &HistoryPanel, bounds: Rect) {
     let (panel_rr, header, _close, body_vp) =
-        draw_window_chrome(scene, bounds, Color::from_rgb8(150, 130, 90));
+        draw_window_chrome(scene, bounds, meaning::WINDOW_HISTORY);
     let title_color = pal().text;
     let dim = pal().text_dim;
-    let accent = Color::from_rgb8(205, 180, 120);
+    let accent = state_mark(&pal());
 
     if let Some(l) = &hp.title_lbl {
         scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &Rect::new(header.x0, header.y0, _close.x0 - 8.0, header.y1));
@@ -1040,7 +1215,7 @@ pub(crate) fn draw_history(scene: &mut Scene, hp: &HistoryPanel, bounds: Rect) {
             continue;
         }
         if hp.selected == Some(i) {
-            scene.fill(Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(54, 50, 40), None, &Rect::new(list_vp.x0, ry, list_vp.x1, ry + HIST_ROW_H - 1.0));
+            scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface_hover, None, &Rect::new(list_vp.x0, ry, list_vp.x1, ry + HIST_ROW_H - 1.0));
             scene.fill(Fill::NonZero, Affine::IDENTITY, accent, None, &Rect::new(list_vp.x0, ry, list_vp.x0 + 3.0, ry + HIST_ROW_H - 1.0));
         }
         // R2: the two lines where `row_line_rects` says they are.
@@ -1062,14 +1237,14 @@ pub(crate) fn draw_history(scene: &mut Scene, hp: &HistoryPanel, bounds: Rect) {
 
     // Restore action bar (only with a selection).
     if let Some(bar) = bar {
-        scene.fill(Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(32, 33, 40), None, &bar);
+        scene.fill(Fill::NonZero, Affine::IDENTITY, pal().header, None, &bar);
         scene.fill(Fill::NonZero, Affine::IDENTITY, pal().divider_strong, None, &Rect::new(bar.x0, bar.y0, bar.x1, bar.y0 + 1.0));
         let btn = hist_restore_rect(bar);
-        scene.fill(Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(96, 78, 44), None, &RoundedRect::from_rect(btn, 6.0));
+        scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface_alt, None, &RoundedRect::from_rect(btn, 6.0));
         if let Some(l) = &hp.restore_lbl {
             let tx = btn.x0 + (btn.width() - l.width() as f64) * 0.5;
             let ty = btn.y0 + (btn.height() - l.height() as f64) * 0.5;
-            draw_text(scene, l, Affine::translate((tx, ty)), Color::from_rgb8(240, 232, 214));
+            draw_text(scene, l, Affine::translate((tx, ty)), pal().text);
         }
     }
 
@@ -1230,12 +1405,12 @@ impl ModelsPanel {
 
 pub(crate) fn draw_models(scene: &mut Scene, mp: &ModelsPanel, bounds: Rect) {
     let (panel_rr, header, _close, body_vp) =
-        draw_window_chrome(scene, bounds, Color::from_rgb8(120, 130, 165));
+        draw_window_chrome(scene, bounds, meaning::WINDOW_MODELS);
     let title_c = pal().text;
     let dim = pal().text_dim;
-    let hdr_c = Color::from_rgb8(140, 150, 175);
-    let router_c = Color::from_rgb8(120, 175, 135);
-    let reason_c = Color::from_rgb8(150, 160, 215);
+    let hdr_c = pal().text_dim;
+    let router_c = meaning::MODEL_ROUTER;
+    let reason_c = meaning::MODEL_REASONING;
 
     if let Some(l) = &mp.title_lbl {
         draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 14.0)), title_c);
@@ -1264,20 +1439,26 @@ pub(crate) fn draw_models(scene: &mut Scene, mp: &ModelsPanel, bounds: Rect) {
                 scene.fill(Fill::NonZero, Affine::IDENTITY, accent, None, &Rect::new(row.x0, row.y0 + 6.0, row.x0 + 3.0, row.y1 - 6.0));
             }
             draw_text(scene, name, Affine::translate((row.x0 + 12.0, row.y0 + 8.0)), title_c);
-            let meta_c = if m.is_router { router_c } else if m.is_reasoning { reason_c } else { dim };
+            let meta_c = if m.is_router {
+                meaning_text(Meaning::Assistant, &pal())
+            } else if m.is_reasoning {
+                meaning_text(Meaning::Reasoning, &pal())
+            } else {
+                dim
+            };
             draw_text(scene, meta, Affine::translate((row.x0 + 12.0, row.y0 + 28.0)), meta_c);
 
             for (br, kind) in model_row_buttons(row) {
                 let (lbl, bg) = match kind {
-                    ModelBtn::Router => (&mp.r_lbl, if m.is_router { router_c.with_alpha(0.5) } else { Color::from_rgb8(50, 52, 62) }),
-                    ModelBtn::Reasoning => (&mp.q_lbl, if m.is_reasoning { reason_c.with_alpha(0.5) } else { Color::from_rgb8(50, 52, 62) }),
-                    ModelBtn::Delete => (&mp.del_lbl, Color::from_rgb8(66, 50, 52)),
+                    ModelBtn::Router => (&mp.r_lbl, if m.is_router { router_c.with_alpha(0.5) } else { pal().surface_alt }),
+                    ModelBtn::Reasoning => (&mp.q_lbl, if m.is_reasoning { reason_c.with_alpha(0.5) } else { pal().surface_alt }),
+                    ModelBtn::Delete => (&mp.del_lbl, meaning::DANGER_BUTTON),
                 };
                 scene.fill(Fill::NonZero, Affine::IDENTITY, bg, None, &RoundedRect::from_rect(br, 5.0));
                 if let Some(l) = lbl {
                     let tx = br.x0 + (br.width() - l.width() as f64) * 0.5;
                     let ty = br.y0 + (br.height() - l.height() as f64) * 0.5;
-                    let fg = if matches!(kind, ModelBtn::Delete) { Color::from_rgb8(225, 160, 150) } else { pal().text };
+                    let fg = if matches!(kind, ModelBtn::Delete) { meaning::DANGER_BUTTON_TEXT } else { pal().text };
                     draw_text(scene, l, Affine::translate((tx, ty)), fg);
                 }
             }
@@ -1345,8 +1526,11 @@ pub(crate) fn browser_chrome(bounds: Rect) -> BrowserChrome {
     x += bw + 4.0;
     let forward = Rect::new(x, by, x + bw, by + 26.0);
     x += bw + 4.0;
-    let reload = Rect::new(x, by, x + bw, by + 26.0);
-    x += bw + 8.0;
+    // « Reload » in words (spec ch. 12, C-SHOW SH5): the shell's font on
+    // Windows has no glyph for the sign it drew before.
+    let reload_w = 58.0;
+    let reload = Rect::new(x, by, x + reload_w, by + 26.0);
+    x += reload_w + 8.0;
     let go = Rect::new(nav.x1 - 12.0 - 44.0, by, nav.x1 - 12.0, by + 26.0);
     let url = Rect::new(x, by, go.x0 - 8.0, by + 26.0);
 
@@ -1407,7 +1591,7 @@ impl BrowserPanel {
         if self.back_lbl.is_none() {
             self.back_lbl = Some(shaper.shape("\u{2039}", 40.0, 18.0));
             self.fwd_lbl = Some(shaper.shape("\u{203a}", 40.0, 18.0));
-            self.reload_lbl = Some(shaper.shape("\u{21bb}", 40.0, 15.0));
+            self.reload_lbl = Some(shaper.shape("Reload", 60.0, 12.0));
             self.go_lbl = Some(shaper.shape("Go", 60.0, 13.0));
             self.assess_lbl = Some(shaper.shape("Assess", 100.0, 12.0));
             self.save_lbl = Some(shaper.shape("Save doc", 100.0, 12.0));
@@ -1425,7 +1609,7 @@ impl BrowserPanel {
 }
 
 pub(crate) fn draw_browser(scene: &mut Scene, br: &BrowserPanel, bounds: Rect) {
-    let (panel_rr, header, _close, _b) = draw_window_chrome(scene, bounds, Color::from_rgb8(110, 140, 170));
+    let (panel_rr, header, _close, _b) = draw_window_chrome(scene, bounds, meaning::WINDOW_BROWSER);
     let c = browser_chrome(bounds);
     if let Some(l) = &br.title_lbl {
         scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &Rect::new(header.x0, header.y0, c.close.x0 - 8.0, header.y1));
@@ -1444,7 +1628,7 @@ pub(crate) fn draw_browser(scene: &mut Scene, br: &BrowserPanel, bounds: Rect) {
     };
     draw_btn(scene, c.back, &br.back_lbl, 2.0);
     draw_btn(scene, c.forward, &br.fwd_lbl, 2.0);
-    draw_btn(scene, c.reload, &br.reload_lbl, 1.0);
+    draw_btn(scene, c.reload, &br.reload_lbl, 0.0);
     draw_btn(scene, c.go, &br.go_lbl, 0.0);
 
     // URL field.
@@ -1700,7 +1884,7 @@ fn pii_row(r: &sovereign_db::schema::PiiRecord) -> PiiRow {
 
 pub(crate) fn draw_pii(scene: &mut Scene, pp: &PiiPanel, bounds: Rect) {
     let (panel_rr, header, _close, body_vp) =
-        draw_window_chrome(scene, bounds, Color::from_rgb8(180, 130, 150));
+        draw_window_chrome(scene, bounds, meaning::WINDOW_PII);
     let dim = pal().text_dim;
     if let Some(l) = &pp.title_lbl {
         draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 14.0)), pal().text);
@@ -1712,9 +1896,9 @@ pub(crate) fn draw_pii(scene: &mut Scene, pp: &PiiPanel, bounds: Rect) {
             draw_text(scene, e, Affine::translate((body_vp.x0 + 4.0, body_vp.y0 + 8.0)), dim);
         }
     }
-    let unreviewed = Color::from_rgb8(214, 168, 92);
-    let confirmed = Color::from_rgb8(120, 175, 135);
-    let dismissed = Color::from_rgb8(120, 124, 134);
+    let unreviewed = meaning::PII_UNREVIEWED;
+    let confirmed = meaning::PII_CONFIRMED;
+    let dismissed = meaning::PII_DISMISSED;
     for (i, (headline, meta)) in pp.shaped.iter().enumerate() {
         let y = body_vp.y0 - pp.scroll + i as f64 * PII_ROW_H;
         let row = Rect::new(body_vp.x0, y, body_vp.x1, y + PII_ROW_H);
@@ -1733,9 +1917,9 @@ pub(crate) fn draw_pii(scene: &mut Scene, pp: &PiiPanel, bounds: Rect) {
 
         for (br, kind) in pii_row_buttons(row) {
             let (lbl, fg, bg) = match kind {
-                PiiBtn::Confirm => (&pp.keep_lbl, Color::from_rgb8(214, 234, 220), Color::from_rgb8(46, 70, 56)),
+                PiiBtn::Confirm => (&pp.keep_lbl, meaning::CONFIRM_BUTTON_TEXT, meaning::CONFIRM_BUTTON),
                 PiiBtn::Dismiss => (&pp.dis_lbl, pal().text_body, pal().surface),
-                PiiBtn::Delete => (&pp.del_lbl, Color::from_rgb8(225, 160, 150), Color::from_rgb8(66, 50, 52)),
+                PiiBtn::Delete => (&pp.del_lbl, meaning::DANGER_BUTTON_TEXT, meaning::DANGER_BUTTON),
             };
             scene.fill(Fill::NonZero, Affine::IDENTITY, bg, None, &RoundedRect::from_rect(br, 5.0));
             if let Some(l) = lbl {
@@ -1761,17 +1945,26 @@ pub(crate) fn draw_pii(scene: &mut Scene, pp: &PiiPanel, bounds: Rect) {
 
 pub(crate) const ALERT_ROW_H: f64 = 104.0;
 
-/// Primary button (white text on indigo-600: 6.3:1).
-const PRIMARY_BTN: Color = Color::from_rgb8(79, 70, 229);
-/// The "looks suspicious" pill (dark text on amber: well above 4.5:1).
-const ALERT_PILL: Color = Color::from_rgb8(0xF5, 0x9E, 0x0B);
-const ALERT_PILL_TEXT: Color = Color::from_rgb8(26, 26, 26);
+/// The "looks suspicious" pill, and the Alerts window's accent: attention
+/// (its text from TC1's function).
+const ALERT_PILL: Color = meaning::ATTENTION;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum AlertBtn {
     Open,
     Previous,
     Dismiss,
+}
+
+impl AlertBtn {
+    /// The button's words, as drawn.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            AlertBtn::Open => "Open the document",
+            AlertBtn::Previous => "Open the previous version",
+            AlertBtn::Dismiss => "Dismiss",
+        }
+    }
 }
 
 /// The per-row buttons, left to right along the row's bottom: [Open the
@@ -1843,7 +2036,90 @@ pub(crate) struct AlertsPanel {
     could_not_check: Vec<&'static str>,
     /// Those sentences, shaped (re-shaped when they change).
     said_shaped: Option<(Vec<&'static str>, Vec<Layout<Brush>>)>,
+    /// Ch. 05 (v2.0.218): the changes refused for their counter this session, one sentence a device.
+    refused: Vec<String>,
+    refused_shaped: Option<(Vec<String>, Vec<Layout<Brush>>)>,
+    /// The list's height as last laid out (the body less the keys line): the one height the
+    /// drawing, the click and the keys use (C-ALRT AL5).
+    pub(crate) view_h: f64,
+    /// What the last frame drew: where a click lands, and which rows were drawn whole (AL6, AL7).
+    /// Kept across a refresh until the next frame.
+    drawn: Option<AlertsDrawn>,
+    /// What each node of the tree last given to a screen reader stood for, by identity (AL2,
+    /// v2.0.253): an action on it is resolved by that, not by the row's place now. Kept across a
+    /// refresh until the next tree; written when the tree is built, which reads the panel only.
+    given: std::cell::RefCell<std::collections::HashMap<u64, AlertsGiven>>,
 }
+
+/// What a node of the Alerts window's tree stood for when the tree was given (C-ALRT AL2).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum AlertsGiven {
+    /// An alert's row (by its document), or one of its buttons.
+    Alert(String, Option<AlertBtn>),
+    /// A document whose thread was deleted (by its id), or one of its buttons.
+    Line(String, Option<crate::orphans::OrphanAction>),
+    /// A deleted thread's « all » button (by the thread's id).
+    Group(String, crate::orphans::OrphanAction),
+}
+
+/// What a click on the Alerts window lands on, by the identity of its row, so that a click taken
+/// before the next frame acts on the row drawn under the pointer (C-ALRT AL7).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum AlertsHit {
+    /// An alert's row (by its document), or one of its buttons.
+    Alert(String, Option<AlertBtn>),
+    /// A document whose thread was deleted (by its id), or one of its buttons.
+    Line(String, Option<crate::orphans::OrphanAction>),
+    /// A deleted thread's « all » button (by the thread's id).
+    Group(String, crate::orphans::OrphanAction),
+}
+
+/// The record of one frame of the Alerts window.
+#[derive(Clone, Debug, Default)]
+struct AlertsDrawn {
+    /// Each place a click acts on, clipped to the list as drawn; a button before its row.
+    hits: Vec<(Rect, AlertsHit)>,
+    /// The alerts drawn whole, by document.
+    whole_alerts: Vec<String>,
+    /// The documents whose thread was deleted drawn whole, by id.
+    whole_lines: Vec<String>,
+}
+
+/// A node of the Alerts window's tree a screen reader acts on (C-ALRT AL2).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum AlertsTarget {
+    AlertItem(usize),
+    AlertButton(usize, AlertBtn),
+    LineItem(usize),
+    LineButton(usize, crate::orphans::OrphanAction),
+    GroupButton(usize, crate::orphans::OrphanAction),
+}
+
+/// The Alerts window's ids in the tree (the shell inlines its tree under this namespace).
+pub(crate) const ALERTS_NS: u64 = 1 << 41;
+const AL_ROOT: u64 = 1;
+const AL_KEYS: u64 = 2;
+const AL_EMPTY: u64 = 3;
+const AL_LIST: u64 = 4;
+const AL_SAID_ALERTS: u64 = 5;
+const AL_ORPHANS_HEADING: u64 = 6;
+const AL_SAID_ORPHANS: u64 = 7;
+const AL_UNREADABLE_HEADING: u64 = 8;
+const AL_UNREADABLE_MEANING: u64 = 9;
+const AL_SAID_UNREADABLE: u64 = 10;
+const AL_REFUSED: u64 = 0x1_0000;
+/// An alert's item, then its three buttons: four ids each.
+const AL_ALERT: u64 = 0x10_0000;
+/// A deleted thread's label, then its three buttons; its list of documents apart.
+const AL_GROUP: u64 = 0x40_0000;
+const AL_GROUP_LIST: u64 = 0x60_0000;
+/// A document's item, then its three buttons.
+const AL_LINE: u64 = 0x80_0000;
+const AL_UNREADABLE: u64 = 0xC0_0000;
+
+/// What the Alerts window draws when it has nothing to show (C-ALRT AL1).
+pub(crate) const ALERTS_EMPTY: &str =
+    "No alerts. Changes from your devices apply on their own; one that looks suspicious shows up here.";
 
 /// The heading and the meaning of the Alerts window's list of documents that
 /// could not be read (v0.0.12 item 7, V2), worded in `sovereign-docs` for
@@ -1935,7 +2211,324 @@ impl AlertsPanel {
             unreadable_shaped: None,
             could_not_check: Vec::new(),
             said_shaped: None,
+            refused: Vec::new(),
+            refused_shaped: None,
+            view_h: 0.0,
+            drawn: None,
+            given: Default::default(),
         }
+    }
+
+    /// The content read again (a refresh, AL7): the selected row stays selected if it is still
+    /// there, else the one now in its place; the scroll and the record of the last frame are kept;
+    /// what was shaped from the old content is shaped again.
+    pub(crate) fn replace_content(&mut self, fresh: AlertsPanel) {
+        let keep = self.rows.get(self.selected).map(|r| r.doc_id.clone());
+        let keep_line = self.orphans.selected_line().map(|l| l.id.clone());
+        let old_line = self.orphans.selected;
+        let mut orphans = fresh.orphans;
+        orphans.selected = match old_line {
+            None => None,
+            Some(i) => keep_line
+                .and_then(|k| orphans.lines().iter().position(|l| l.id == k))
+                .or_else(|| orphans.count().checked_sub(1).map(|last| i.min(last))),
+        };
+        self.selected = keep
+            .and_then(|k| fresh.rows.iter().position(|r| r.doc_id == k))
+            .unwrap_or(self.selected)
+            .min(fresh.rows.len().saturating_sub(1));
+        self.rows = fresh.rows;
+        self.orphans = orphans;
+        self.unreadable = fresh.unreadable;
+        self.could_not_check = fresh.could_not_check;
+        self.refused = fresh.refused;
+        self.shaped.clear();
+        self.hint_lbl = None;
+        self.orphan_shaped = None;
+        self.unreadable_shaped = None;
+        self.said_shaped = None;
+        self.refused_shaped = None;
+    }
+
+    /// Whether the window has anything but the sentences on refused changes to show: without, it
+    /// draws no keys line and its empty sentence (AL1).
+    pub(crate) fn has_content(&self) -> bool {
+        !(self.rows.is_empty() && self.orphans.count() == 0 && self.unreadable.is_empty() && self.could_not_check.is_empty())
+    }
+
+    /// The height of the keys line held at the top of the body (none in the empty window).
+    fn keys_h(&self) -> f64 {
+        if self.has_content() {
+            self.hint_h()
+        } else {
+            0.0
+        }
+    }
+
+    /// The scrolled list: the window's body less the keys line held above it (AL5, AL6).
+    pub(crate) fn list_vp(&self, body: Rect) -> Rect {
+        Rect::new(body.x0, (body.y0 + self.keys_h()).min(body.y1), body.x1, body.y1)
+    }
+
+    /// Where the alerts start in the list's content: under the sentences on refused changes.
+    fn alerts_top(&self) -> f64 {
+        self.refused_h()
+    }
+
+    /// Scrolls the least that brings `top..top + h` of the content inside the list.
+    fn keep_in_view(&mut self, top: f64, h: f64, view_h: f64) {
+        if top < self.scroll {
+            self.scroll = top;
+        } else if top + h > self.scroll + view_h {
+            self.scroll = (top + h - view_h).max(0.0);
+        }
+    }
+
+    /// Brings the selected row, an alert or a document, into view.
+    pub(crate) fn bring_selected_into_view(&mut self, view_h: f64) {
+        if let Some(top) = self.orphans.selected.and_then(|i| self.orphans.line_top(i)) {
+            let top = self.orphans_top() + top;
+            self.keep_in_view(top, crate::orphans::LINE_H, view_h);
+        } else if self.selected < self.rows.len() && !self.said(sovereign_docs::COULD_NOT_CHECK_ALERTS) {
+            let top = self.alerts_top() + self.selected as f64 * ALERT_ROW_H;
+            self.keep_in_view(top, ALERT_ROW_H, view_h);
+        }
+    }
+
+    /// Selects alert `i` (a click, or a screen reader's Focus).
+    pub(crate) fn select_alert(&mut self, i: usize) {
+        if i < self.rows.len() {
+            self.selected = i;
+            self.orphans.selected = None;
+        }
+    }
+
+    /// Whether the row the keys act on was drawn whole by the last frame (AL6): a key acts on no
+    /// other.
+    pub(crate) fn selected_drawn_whole(&self) -> bool {
+        let Some(d) = &self.drawn else { return false };
+        match (self.orphans.selected_line(), self.selected_row()) {
+            (Some(l), _) => d.whole_lines.contains(&l.id),
+            (None, Some(r)) => d.whole_alerts.contains(&r.doc_id),
+            _ => false,
+        }
+    }
+
+    /// What a click at `p` lands on, in the window as last drawn (AL7).
+    pub(crate) fn hit_at(&self, p: Point) -> Option<AlertsHit> {
+        self.drawn.as_ref()?.hits.iter().find(|(r, _)| r.contains(p)).map(|(_, h)| h.clone())
+    }
+
+    /// The keys line as drawn: the alerts' keys, the deleted threads' after them when documents
+    /// wait, those alone when no alert is listed.
+    fn keys_text(&self) -> String {
+        match (self.rows.is_empty(), self.orphans.count() == 0) {
+            (_, true) => ALERTS_KEYS.to_string(),
+            (true, false) => crate::orphans::ORPHAN_KEYS.to_string(),
+            (false, false) => format!("{ALERTS_KEYS} {}", crate::orphans::ORPHAN_KEYS),
+        }
+    }
+
+    /// The window's tree, as drawn top to bottom (C-ALRT AL1): named « Alerts »; the keys line;
+    /// each sentence on a refused change; the alerts, a list, each item named by its notice and
+    /// followed by its buttons; the section on documents whose thread was deleted; the section on
+    /// documents that could not be read; or, with nothing to show, the sentences and the empty
+    /// sentence. The focus is the selected row's item (AL3). The shell inlines it under
+    /// [`ALERTS_NS`]; [`Self::a11y_target`] reads its ids back.
+    pub(crate) fn accessibility_tree(&self) -> accesskit::TreeUpdate {
+        use accesskit::{Action, Node, NodeId, Role, Tree, TreeId, TreeUpdate};
+        let label = |text: &str| {
+            let mut l = Node::new(Role::Label);
+            l.set_value(text);
+            l
+        };
+        let button = |text: &str| {
+            let mut b = Node::new(Role::Button);
+            b.set_label(text);
+            b.add_action(Action::Click);
+            b.add_action(Action::Focus);
+            b
+        };
+        let item = |name: &str, description: &str, selected: bool| {
+            let mut n = Node::new(Role::ListItem);
+            n.set_label(name);
+            n.set_description(description);
+            n.set_selected(selected);
+            n.add_action(Action::Focus);
+            n
+        };
+        let mut nodes: Vec<(NodeId, Node)> = Vec::new();
+        let mut kids: Vec<NodeId> = Vec::new();
+        let mut focus = NodeId(AL_ROOT);
+        let content = self.has_content();
+        if content {
+            nodes.push((NodeId(AL_KEYS), label(&self.keys_text())));
+            kids.push(NodeId(AL_KEYS));
+        }
+        for (i, s) in self.refused.iter().enumerate() {
+            let id = NodeId(AL_REFUSED + i as u64);
+            nodes.push((id, label(s)));
+            kids.push(id);
+        }
+        if !content {
+            nodes.push((NodeId(AL_EMPTY), label(ALERTS_EMPTY)));
+            kids.push(NodeId(AL_EMPTY));
+        } else {
+            if self.said(sovereign_docs::COULD_NOT_CHECK_ALERTS) {
+                nodes.push((NodeId(AL_SAID_ALERTS), label(sovereign_docs::COULD_NOT_CHECK_ALERTS)));
+                kids.push(NodeId(AL_SAID_ALERTS));
+            } else if !self.rows.is_empty() {
+                let mut items = Vec::new();
+                for (i, r) in self.rows.iter().enumerate() {
+                    let base = AL_ALERT + 4 * i as u64;
+                    let selected = i == self.selected && self.orphans.selected.is_none();
+                    let mut buttons = Vec::new();
+                    for (k, b) in [(1, AlertBtn::Open), (2, AlertBtn::Previous), (3, AlertBtn::Dismiss)] {
+                        if b == AlertBtn::Previous && r.previous_version.is_none() {
+                            continue;
+                        }
+                        nodes.push((NodeId(base + k), button(b.label())));
+                        buttons.push(NodeId(base + k));
+                    }
+                    let mut n = item(&r.notice(), &format!("Looks suspicious. Found: {}", r.finding), selected);
+                    n.set_children(buttons);
+                    nodes.push((NodeId(base), n));
+                    items.push(NodeId(base));
+                    if selected {
+                        focus = NodeId(base);
+                    }
+                }
+                let mut list = Node::new(Role::List);
+                list.set_children(items);
+                nodes.push((NodeId(AL_LIST), list));
+                kids.push(NodeId(AL_LIST));
+            }
+            if self.said(sovereign_docs::COULD_NOT_CHECK_ORPHANS) {
+                nodes.push((NodeId(AL_SAID_ORPHANS), label(sovereign_docs::COULD_NOT_CHECK_ORPHANS)));
+                kids.push(NodeId(AL_SAID_ORPHANS));
+            } else if self.orphans.count() > 0 {
+                nodes.push((NodeId(AL_ORPHANS_HEADING), label(crate::orphans::HEADING)));
+                kids.push(NodeId(AL_ORPHANS_HEADING));
+                let lines = self.orphans.lines();
+                for (g, group) in self.orphans.groups().iter().enumerate() {
+                    let base = AL_GROUP + 4 * g as u64;
+                    let n = group.ids.len();
+                    let text = if n > 1 { format!("{} ({n} documents)", group.label) } else { group.label.clone() };
+                    nodes.push((NodeId(base), label(&text)));
+                    kids.push(NodeId(base));
+                    if n > 1 {
+                        for (k, a) in crate::orphans::ACTIONS.iter().enumerate() {
+                            let id = NodeId(base + 1 + k as u64);
+                            nodes.push((id, button(a.group_label())));
+                            kids.push(id);
+                        }
+                    }
+                    let mut items = Vec::new();
+                    for doc in &group.ids {
+                        let Some(i) = lines.iter().position(|l| &l.id == doc) else { continue };
+                        let l = &lines[i];
+                        let lbase = AL_LINE + 4 * i as u64;
+                        let mut buttons = Vec::new();
+                        for (k, a) in crate::orphans::ACTIONS.iter().enumerate() {
+                            let id = NodeId(lbase + 1 + k as u64);
+                            nodes.push((id, button(a.label())));
+                            buttons.push(id);
+                        }
+                        let selected = self.orphans.selected == Some(i);
+                        let mut n = item(&l.notice(), &l.origin(), selected);
+                        n.set_children(buttons);
+                        nodes.push((NodeId(lbase), n));
+                        items.push(NodeId(lbase));
+                        if selected {
+                            focus = NodeId(lbase);
+                        }
+                    }
+                    let mut list = Node::new(Role::List);
+                    list.set_children(items);
+                    nodes.push((NodeId(AL_GROUP_LIST + g as u64), list));
+                    kids.push(NodeId(AL_GROUP_LIST + g as u64));
+                }
+            }
+            if self.said(sovereign_docs::COULD_NOT_CHECK_UNREADABLE) {
+                nodes.push((NodeId(AL_UNREADABLE_HEADING), label(UNREADABLE_HEADING)));
+                nodes.push((NodeId(AL_SAID_UNREADABLE), label(sovereign_docs::COULD_NOT_CHECK_UNREADABLE)));
+                kids.extend([NodeId(AL_UNREADABLE_HEADING), NodeId(AL_SAID_UNREADABLE)]);
+            } else if !self.unreadable.is_empty() {
+                nodes.push((NodeId(AL_UNREADABLE_HEADING), label(UNREADABLE_HEADING)));
+                nodes.push((NodeId(AL_UNREADABLE_MEANING), label(UNREADABLE_MEANING)));
+                kids.extend([NodeId(AL_UNREADABLE_HEADING), NodeId(AL_UNREADABLE_MEANING)]);
+                for (i, l) in self.unreadable.iter().enumerate() {
+                    let id = NodeId(AL_UNREADABLE + i as u64);
+                    nodes.push((id, label(&l.text())));
+                    kids.push(id);
+                }
+            }
+        }
+        let mut root = Node::new(Role::Pane);
+        root.set_label("Alerts");
+        root.set_children(kids);
+        nodes.insert(0, (NodeId(AL_ROOT), root));
+        // AL2 (v2.0.253): what each node acted on stands for, kept until the next tree.
+        let given = nodes.iter().filter_map(|(id, _)| self.a11y_target(id.0).and_then(|t| self.given_of(t)).map(|g| (id.0, g))).collect();
+        *self.given.borrow_mut() = given;
+        TreeUpdate { nodes, tree: Some(Tree::new(NodeId(AL_ROOT))), tree_id: TreeId::ROOT, focus }
+    }
+
+    /// The identity a target stands for in the panel as it is now.
+    fn given_of(&self, t: AlertsTarget) -> Option<AlertsGiven> {
+        Some(match t {
+            AlertsTarget::AlertItem(i) => AlertsGiven::Alert(self.rows.get(i)?.doc_id.clone(), None),
+            AlertsTarget::AlertButton(i, b) => AlertsGiven::Alert(self.rows.get(i)?.doc_id.clone(), Some(b)),
+            AlertsTarget::LineItem(i) => AlertsGiven::Line(self.orphans.lines().get(i)?.id.clone(), None),
+            AlertsTarget::LineButton(i, a) => AlertsGiven::Line(self.orphans.lines().get(i)?.id.clone(), Some(a)),
+            AlertsTarget::GroupButton(g, a) => AlertsGiven::Group(self.orphans.groups().get(g)?.thread_id.clone(), a),
+        })
+    }
+
+    /// What the node `local` of the tree last given stood for (AL2, v2.0.253); none when that tree
+    /// had no such node a screen reader acts on.
+    pub(crate) fn a11y_given(&self, local: u64) -> Option<AlertsGiven> {
+        self.given.borrow().get(&local).cloned()
+    }
+
+    /// The node of [`Self::accessibility_tree`] with id `local` (without the namespace), when a
+    /// screen reader can act on it (AL2).
+    pub(crate) fn a11y_target(&self, local: u64) -> Option<AlertsTarget> {
+        use crate::orphans::ACTIONS;
+        let (base, k) = (local & !3, (local & 3) as usize);
+        if (AL_ALERT..AL_GROUP).contains(&local) {
+            let i = ((base - AL_ALERT) / 4) as usize;
+            let r = self.rows.get(i)?;
+            return match k {
+                0 => Some(AlertsTarget::AlertItem(i)),
+                1 => Some(AlertsTarget::AlertButton(i, AlertBtn::Open)),
+                2 if r.previous_version.is_some() => Some(AlertsTarget::AlertButton(i, AlertBtn::Previous)),
+                3 => Some(AlertsTarget::AlertButton(i, AlertBtn::Dismiss)),
+                _ => None,
+            };
+        }
+        if (AL_GROUP..AL_GROUP_LIST).contains(&local) {
+            let g = ((base - AL_GROUP) / 4) as usize;
+            let several = self.orphans.groups().get(g).is_some_and(|g| g.ids.len() > 1);
+            return (k > 0 && several).then(|| AlertsTarget::GroupButton(g, ACTIONS[k - 1]));
+        }
+        if (AL_LINE..AL_UNREADABLE).contains(&local) {
+            let i = ((base - AL_LINE) / 4) as usize;
+            self.orphans.lines().get(i)?;
+            return Some(if k == 0 { AlertsTarget::LineItem(i) } else { AlertsTarget::LineButton(i, ACTIONS[k - 1]) });
+        }
+        None
+    }
+
+    /// The panel with the changes refused this session (ch. 05), said first.
+    pub(crate) fn with_refused(mut self, sentences: Vec<String>) -> Self {
+        self.refused = sentences;
+        self
+    }
+
+    /// The height the refused changes take at the top of the window.
+    pub(crate) fn refused_h(&self) -> f64 {
+        self.refused_shaped.as_ref().map(|(_, l)| l.iter().map(|x| x.height() as f64 + 8.0).sum()).unwrap_or(0.0)
     }
 
     /// The panel with the sentences of the lists that could not be read
@@ -2051,13 +2644,14 @@ impl AlertsPanel {
         std::mem::replace(&mut self.orphans, crate::orphans::OrphansSection::empty())
     }
 
-    /// Where the section starts in the list's content (below the alerts).
+    /// Where the section starts in the list's content (below the sentences on refused changes
+    /// and the alerts).
     pub(crate) fn orphans_top(&self) -> f64 {
-        self.alerts_h()
+        self.alerts_top() + self.alerts_h()
     }
 
     /// The keyboard's Up / Down across the alerts and then the section's
-    /// documents, keeping the focused row in view.
+    /// documents, keeping the focused row in view, inside a list `view_h` high.
     pub(crate) fn move_focus(&mut self, down: bool, view_h: f64) {
         let in_section = self.orphans.selected.is_some();
         let last_alert = self.rows.is_empty() || self.selected + 1 >= self.rows.len();
@@ -2066,15 +2660,14 @@ impl AlertsPanel {
             if !stayed && self.rows.is_empty() {
                 // Nothing above the section: stay on its first line.
                 self.orphans.move_selection(true);
+            } else if !stayed {
+                // Up from the section's first document: the last alert, none passed over.
+                self.selected = self.rows.len() - 1;
+                self.bring_selected_into_view(view_h);
+                return;
             }
-            if let Some(top) = self.orphans.selected.and_then(|i| self.orphans.line_top(i)) {
-                let top = self.orphans_top() + top;
-                let h = crate::orphans::LINE_H;
-                if top < self.scroll {
-                    self.scroll = top;
-                } else if top + h > self.scroll + view_h {
-                    self.scroll = (top + h - view_h).max(0.0);
-                }
+            if self.orphans.selected.is_some() {
+                self.bring_selected_into_view(view_h);
                 return;
             }
         }
@@ -2086,19 +2679,16 @@ impl AlertsPanel {
             return;
         }
         self.selected = if down { (self.selected + 1).min(self.rows.len() - 1) } else { self.selected.saturating_sub(1) };
-        // Keep the selected row in view.
-        let top = self.selected as f64 * ALERT_ROW_H;
-        if top < self.scroll {
-            self.scroll = top;
-        } else if top + ALERT_ROW_H > self.scroll + view_h {
-            self.scroll = (top + ALERT_ROW_H - view_h).max(0.0);
-        }
+        self.bring_selected_into_view(view_h);
     }
 
-    /// Readable lines for the accessibility tree: each alert, which one is
-    /// selected, its actions, and the keys.
+    /// Readable lines: each alert, which one is selected, its actions, and the keys. The tree is
+    /// built by [`Self::accessibility_tree`] since C-ALRT; these lines stay for the tests that
+    /// hold their order.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn a11y_lines(&self) -> Vec<String> {
-        let mut out = self.alert_a11y_lines();
+        let mut out = self.refused.clone();
+        out.extend(self.alert_a11y_lines());
         if self.said(sovereign_docs::COULD_NOT_CHECK_ORPHANS) {
             out.push(sovereign_docs::COULD_NOT_CHECK_ORPHANS.to_string());
         } else {
@@ -2110,6 +2700,7 @@ impl AlertsPanel {
 
     /// The list of documents that could not be read, for a screen reader:
     /// its heading, what it means, and each document (v0.0.12 item 7, V2).
+    #[cfg_attr(not(test), allow(dead_code))]
     fn unreadable_a11y_lines(&self) -> Vec<String> {
         if self.said(sovereign_docs::COULD_NOT_CHECK_UNREADABLE) {
             return vec![format!("{UNREADABLE_HEADING}."), sovereign_docs::COULD_NOT_CHECK_UNREADABLE.to_string()];
@@ -2123,6 +2714,7 @@ impl AlertsPanel {
         out
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     fn alert_a11y_lines(&self) -> Vec<String> {
         if self.said(sovereign_docs::COULD_NOT_CHECK_ALERTS) {
             return vec![sovereign_docs::COULD_NOT_CHECK_ALERTS.to_string()];
@@ -2154,25 +2746,16 @@ impl AlertsPanel {
         let width_changed = (inner_w - self.inner_w).abs() > 0.5;
         if self.title_lbl.is_none() {
             self.title_lbl = Some(shaper.shape("Alerts", 4000.0, 16.0));
-            self.empty_lbl = Some(shaper.shape(
-                "No alerts. Changes from your devices apply on their own; one that looks suspicious shows up here.",
-                600.0,
-                13.5,
-            ));
+            self.empty_lbl = Some(shaper.shape(ALERTS_EMPTY, 600.0, 13.5));
             self.pill_lbl = Some(shaper.shape("Looks suspicious", 200.0, 11.0));
-            self.open_lbl = Some(shaper.shape("Open the document", 200.0, 12.0));
-            self.prev_lbl = Some(shaper.shape("Open the previous version", 220.0, 12.0));
-            self.dismiss_lbl = Some(shaper.shape("Dismiss", 120.0, 12.0));
+            self.open_lbl = Some(shaper.shape(AlertBtn::Open.label(), 200.0, 12.0));
+            self.prev_lbl = Some(shaper.shape(AlertBtn::Previous.label(), 220.0, 12.0));
+            self.dismiss_lbl = Some(shaper.shape(AlertBtn::Dismiss.label(), 120.0, 12.0));
         }
         let orphan_ids: Vec<String> = self.orphans.lines().iter().map(|l| l.id.clone()).collect();
         if width_changed || self.hint_lbl.is_none() || self.orphan_shaped.as_ref().map(|o| &o.ids) != Some(&orphan_ids) {
             let tw = (inner_w - 24.0).max(120.0) as f32;
-            let keys = match (self.rows.is_empty(), orphan_ids.is_empty()) {
-                (_, true) => ALERTS_KEYS.to_string(),
-                (true, false) => crate::orphans::ORPHAN_KEYS.to_string(),
-                (false, false) => format!("{ALERTS_KEYS} {}", crate::orphans::ORPHAN_KEYS),
-            };
-            self.hint_lbl = Some(shaper.shape(&keys, tw, 11.5));
+            self.hint_lbl = Some(shaper.shape(&self.keys_text(), tw, 11.5));
             self.orphan_shaped = Some(OrphanShaped {
                 ids: orphan_ids,
                 heading: shaper.shape(crate::orphans::HEADING, tw, 14.5),
@@ -2205,6 +2788,11 @@ impl AlertsPanel {
                 lines: self.unreadable.iter().map(|l| shaper.shape(&l.text(), tw, 13.0)).collect(),
             });
         }
+        if width_changed || self.refused_shaped.as_ref().map(|(s, _)| s) != Some(&self.refused) {
+            let tw = (inner_w - 24.0).max(120.0) as f32;
+            let lbls = self.refused.iter().map(|s| shaper.shape(s, tw, 13.5)).collect();
+            self.refused_shaped = Some((self.refused.clone(), lbls));
+        }
         if width_changed || self.said_shaped.as_ref().map(|(s, _)| s) != Some(&self.could_not_check) {
             let tw = (inner_w - 24.0).max(120.0) as f32;
             let lbls = self.could_not_check.iter().map(|s| shaper.shape(s, tw, 13.5)).collect();
@@ -2229,9 +2817,12 @@ impl AlertsPanel {
         self.hint_lbl.as_ref().map(|l| l.height() as f64 + 10.0).unwrap_or(24.0)
     }
 
+    /// The height of the scrolled list's content: the sentences on refused changes, then the
+    /// alerts and the sections, or the empty sentence.
     pub(crate) fn content_h(&self) -> f64 {
-        if self.orphans.count() == 0 && self.unreadable.is_empty() && self.could_not_check.is_empty() {
-            return self.rows.len().max(1) as f64 * ALERT_ROW_H + 8.0;
+        if !self.has_content() {
+            let empty = self.empty_lbl.as_ref().map_or(24.0, |l| l.height() as f64);
+            return self.refused_h() + 8.0 + empty + 8.0;
         }
         self.unreadable_top() + self.unreadable_h() + 8.0
     }
@@ -2309,7 +2900,9 @@ pub(crate) fn synthetic_alerts() -> AlertsPanel {
 }
 
 fn draw_button(scene: &mut Scene, br: Rect, lbl: &Option<Layout<Brush>>, primary: bool) {
-    let (fg, bg) = if primary { (Color::WHITE, PRIMARY_BTN) } else { (pal().text_body, pal().surface) };
+    // A primary button is filled with the accent, its text from TC1's
+    // function (PL6).
+    let (fg, bg) = if primary { (text_on_fill(pal().accent), pal().accent) } else { (pal().text_body, pal().surface) };
     scene.fill(Fill::NonZero, Affine::IDENTITY, bg, None, &RoundedRect::from_rect(br, 5.0));
     if !primary {
         scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, pal().border, None, &RoundedRect::from_rect(br, 5.0));
@@ -2326,75 +2919,116 @@ pub(crate) fn alerts_list_vp(body_vp: Rect, hint_h: f64) -> Rect {
     Rect::new(body_vp.x0, body_vp.y0 + hint_h, body_vp.x1, body_vp.y1)
 }
 
-pub(crate) fn draw_alerts(scene: &mut Scene, ap: &AlertsPanel, bounds: Rect) {
+/// Whether `row` lies wholly inside the list `list_vp` (C-ALRT AL5, AL6).
+fn drawn_whole(row: Rect, list_vp: Rect) -> bool {
+    row.y0 >= list_vp.y0 - 0.5 && row.y1 <= list_vp.y1 + 0.5 && row.y0 < row.y1
+}
+
+/// Records a place a click acts on, clipped to the list as drawn.
+fn push_hit(hits: &mut Vec<(Rect, AlertsHit)>, r: Rect, list_vp: Rect, hit: AlertsHit) {
+    let c = r.intersect(list_vp);
+    if c.width() > 0.0 && c.height() > 0.0 {
+        hits.push((c, hit));
+    }
+}
+
+/// The Alerts window (C-ALRT): the keys line held at the top of the body, and under it one
+/// scrolled list: the sentences on refused changes, the alerts, the section on documents whose
+/// thread was deleted, the section on documents that could not be read. With nothing to show, no
+/// keys line: the sentences, then the empty sentence. What it draws is recorded for the click and
+/// the keys (AL5 to AL7).
+pub(crate) fn draw_alerts(scene: &mut Scene, ap: &mut AlertsPanel, bounds: Rect) {
     let (panel_rr, header, _close, body_vp) = draw_window_chrome(scene, bounds, ALERT_PILL);
     let dim = pal().text_dim;
-    if let Some(l) = &ap.title_lbl {
-        draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 14.0)), pal().text);
-    }
-    scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &body_vp);
-    if ap.rows.is_empty() && ap.orphans.count() == 0 && ap.unreadable.is_empty() && ap.could_not_check.is_empty() {
-        if let Some(e) = &ap.empty_lbl {
-            draw_text(scene, e, Affine::translate((body_vp.x0 + 4.0, body_vp.y0 + 8.0)), dim);
+    let mut rec = AlertsDrawn::default();
+    let list_vp = ap.list_vp(body_vp);
+    {
+        let ap: &AlertsPanel = ap;
+        if let Some(l) = &ap.title_lbl {
+            draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 14.0)), pal().text);
+        }
+        scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &body_vp);
+        if ap.has_content() {
+            if let Some(h) = &ap.hint_lbl {
+                draw_text(scene, h, Affine::translate((body_vp.x0 + 4.0, body_vp.y0 + 4.0)), dim);
+            }
+        }
+        scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &list_vp);
+        let top = list_vp.y0 - ap.scroll;
+        // Ch. 05: the changes refused this session, the list's first lines (AL6).
+        if let Some((_, lbls)) = &ap.refused_shaped {
+            let mut y = top + 6.0;
+            for l in lbls {
+                let h = l.height() as f64;
+                if y + h >= list_vp.y0 && y <= list_vp.y1 {
+                    draw_text(scene, l, Affine::translate((list_vp.x0 + 4.0, y)), pal().text);
+                }
+                y += h + 8.0;
+            }
+        }
+        if !ap.has_content() {
+            if let Some(e) = &ap.empty_lbl {
+                draw_text(scene, e, Affine::translate((list_vp.x0 + 4.0, top + ap.refused_h() + 8.0)), dim);
+            }
+        } else {
+            // The alerts, each recorded for the click and whether it was drawn whole; the
+            // keyboard's row outlined (WCAG 2.4.7).
+            let rows_top = top + ap.alerts_top();
+            for (i, sh) in ap.shaped.iter().enumerate() {
+                let y = rows_top + i as f64 * ALERT_ROW_H;
+                let row = Rect::new(list_vp.x0, y, list_vp.x1, y + ALERT_ROW_H);
+                if row.y1 < list_vp.y0 || row.y0 > list_vp.y1 {
+                    continue;
+                }
+                let Some(r) = ap.rows.get(i) else { continue };
+                scene.fill(Fill::NonZero, Affine::IDENTITY, ALERT_PILL, None, &Rect::new(row.x0, row.y0 + 8.0, row.x0 + 3.0, row.y1 - 8.0));
+                if let Some(p) = &ap.pill_lbl {
+                    let pill = Rect::new(row.x0 + 12.0, row.y0 + 8.0, row.x0 + 12.0 + p.width() as f64 + 16.0, row.y0 + 26.0);
+                    scene.fill(Fill::NonZero, Affine::IDENTITY, ALERT_PILL, None, &RoundedRect::from_rect(pill, 5.0));
+                    draw_text(scene, p, Affine::translate((pill.x0 + 8.0, pill.y0 + 3.0)), text_on_fill(ALERT_PILL));
+                }
+                draw_text(scene, &sh.notice, Affine::translate((row.x0 + 12.0, row.y0 + 30.0)), pal().text);
+                draw_text(scene, &sh.finding, Affine::translate((row.x0 + 12.0, row.y0 + 50.0)), pal().text_body);
+                for (br, b) in alert_row_buttons(row, r.previous_version.is_some()) {
+                    let lbl = match b {
+                        AlertBtn::Open => &ap.open_lbl,
+                        AlertBtn::Previous => &ap.prev_lbl,
+                        AlertBtn::Dismiss => &ap.dismiss_lbl,
+                    };
+                    draw_button(scene, br, lbl, b == AlertBtn::Open);
+                    push_hit(&mut rec.hits, br, list_vp, AlertsHit::Alert(r.doc_id.clone(), Some(b)));
+                }
+                push_hit(&mut rec.hits, row, list_vp, AlertsHit::Alert(r.doc_id.clone(), None));
+                if drawn_whole(row, list_vp) {
+                    rec.whole_alerts.push(r.doc_id.clone());
+                }
+                if i == ap.selected && ap.orphans.selected.is_none() {
+                    scene.stroke(
+                        &Stroke::new(2.0),
+                        Affine::IDENTITY,
+                        crate::theme::chosen_row_outline(&pal()),
+                        None,
+                        &RoundedRect::from_rect(Rect::new(row.x0 + 1.0, row.y0 + 2.0, row.x1 - 1.0, row.y1 - 2.0), 6.0),
+                    );
+                }
+                scene.fill(Fill::NonZero, Affine::IDENTITY, pal().divider, None, &Rect::new(row.x0, row.y1 - 1.0, row.x1, row.y1));
+            }
+            if let Some(l) = ap.said_lbl(sovereign_docs::COULD_NOT_CHECK_ALERTS) {
+                draw_said(scene, l, list_vp, top + ap.alerts_top());
+            }
+            if let Some(l) = ap.said_lbl(sovereign_docs::COULD_NOT_CHECK_ORPHANS) {
+                draw_said(scene, l, list_vp, top + ap.orphans_top());
+            }
+            draw_orphans_section(scene, ap, list_vp, &mut rec);
+            draw_unreadable_section(scene, ap, list_vp);
         }
         scene.pop_layer();
         scene.pop_layer();
+        draw_scrollbar(scene, &bounds, &list_vp, ap.content_h(), ap.scroll);
+        scene.pop_layer(); // panel clip
         scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, pal().border, None, &panel_rr);
-        return;
     }
-    if let Some(h) = &ap.hint_lbl {
-        draw_text(scene, h, Affine::translate((body_vp.x0 + 4.0, body_vp.y0 + 4.0)), dim);
-    }
-    let list_vp = alerts_list_vp(body_vp, ap.hint_h());
-    scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &list_vp);
-    for (i, sh) in ap.shaped.iter().enumerate() {
-        let y = list_vp.y0 - ap.scroll + i as f64 * ALERT_ROW_H;
-        let row = Rect::new(list_vp.x0, y, list_vp.x1, y + ALERT_ROW_H);
-        if row.y1 < list_vp.y0 || row.y0 > list_vp.y1 {
-            continue;
-        }
-        let r = &ap.rows[i];
-        scene.fill(Fill::NonZero, Affine::IDENTITY, ALERT_PILL, None, &Rect::new(row.x0, row.y0 + 8.0, row.x0 + 3.0, row.y1 - 8.0));
-        if let Some(p) = &ap.pill_lbl {
-            let pill = Rect::new(row.x0 + 12.0, row.y0 + 8.0, row.x0 + 12.0 + p.width() as f64 + 16.0, row.y0 + 26.0);
-            scene.fill(Fill::NonZero, Affine::IDENTITY, ALERT_PILL, None, &RoundedRect::from_rect(pill, 5.0));
-            draw_text(scene, p, Affine::translate((pill.x0 + 8.0, pill.y0 + 3.0)), ALERT_PILL_TEXT);
-        }
-        draw_text(scene, &sh.notice, Affine::translate((row.x0 + 12.0, row.y0 + 30.0)), pal().text);
-        draw_text(scene, &sh.finding, Affine::translate((row.x0 + 12.0, row.y0 + 50.0)), pal().text_body);
-        for (br, b) in alert_row_buttons(row, r.previous_version.is_some()) {
-            let lbl = match b {
-                AlertBtn::Open => &ap.open_lbl,
-                AlertBtn::Previous => &ap.prev_lbl,
-                AlertBtn::Dismiss => &ap.dismiss_lbl,
-            };
-            draw_button(scene, br, lbl, b == AlertBtn::Open);
-        }
-        // The keyboard's row: a visible focus outline (WCAG 2.4.7).
-        if i == ap.selected && ap.orphans.selected.is_none() {
-            scene.stroke(
-                &Stroke::new(2.0),
-                Affine::IDENTITY,
-                crate::theme::chosen_row_outline(&pal()),
-                None,
-                &RoundedRect::from_rect(Rect::new(row.x0 + 1.0, row.y0 + 2.0, row.x1 - 1.0, row.y1 - 2.0), 6.0),
-            );
-        }
-        scene.fill(Fill::NonZero, Affine::IDENTITY, pal().divider, None, &Rect::new(row.x0, row.y1 - 1.0, row.x1, row.y1));
-    }
-    if let Some(l) = ap.said_lbl(sovereign_docs::COULD_NOT_CHECK_ALERTS) {
-        draw_said(scene, l, list_vp, list_vp.y0 - ap.scroll);
-    }
-    if let Some(l) = ap.said_lbl(sovereign_docs::COULD_NOT_CHECK_ORPHANS) {
-        draw_said(scene, l, list_vp, list_vp.y0 - ap.scroll + ap.orphans_top());
-    }
-    draw_orphans_section(scene, ap, list_vp);
-    draw_unreadable_section(scene, ap, list_vp);
-    scene.pop_layer();
-    scene.pop_layer();
-    draw_scrollbar(scene, &bounds, &list_vp, ap.content_h(), ap.scroll);
-    scene.pop_layer(); // panel clip
-    scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, pal().border, None, &panel_rr);
+    ap.drawn = Some(rec);
 }
 
 /// The list "Documents that could not be read" (v0.0.12 item 7, V2), below
@@ -2442,7 +3076,7 @@ fn draw_said(scene: &mut Scene, l: &Layout<Brush>, list_vp: Rect, top: f64) {
 /// alerts in the list: its heading, each deleted thread's row (with the "all"
 /// buttons when it holds several documents), and each document with its
 /// three ways out. No document text.
-fn draw_orphans_section(scene: &mut Scene, ap: &AlertsPanel, list_vp: Rect) {
+fn draw_orphans_section(scene: &mut Scene, ap: &AlertsPanel, list_vp: Rect, rec: &mut AlertsDrawn) {
     use crate::orphans::{group_buttons, line_buttons, SectionRow};
     let Some(sh) = &ap.orphan_shaped else { return };
     if ap.orphans.count() == 0 || sh.lines.len() != ap.orphans.count() {
@@ -2464,9 +3098,10 @@ fn draw_orphans_section(scene: &mut Scene, ap: &AlertsPanel, list_vp: Rect) {
                 if let Some(l) = sh.groups.get(g) {
                     draw_text(scene, l, Affine::translate((r.x0 + 4.0, r.y0 + 6.0)), pal().text_body);
                 }
-                if groups.get(g).is_some_and(|g| g.ids.len() > 1) {
-                    for (i, (br, _)) in group_buttons(r).into_iter().enumerate() {
+                if let Some(group) = groups.get(g).filter(|g| g.ids.len() > 1) {
+                    for (i, (br, a)) in group_buttons(r).into_iter().enumerate() {
                         draw_button(scene, br, &sh.group_btns.get(i).cloned(), false);
+                        push_hit(&mut rec.hits, br, list_vp, AlertsHit::Group(group.thread_id.clone(), a));
                     }
                 }
             }
@@ -2476,8 +3111,14 @@ fn draw_orphans_section(scene: &mut Scene, ap: &AlertsPanel, list_vp: Rect) {
                     draw_text(scene, notice, Affine::translate((r.x0 + 12.0, r.y0 + 8.0)), pal().text);
                     draw_text(scene, origin, Affine::translate((r.x0 + 12.0, r.y0 + 28.0)), pal().text_dim);
                 }
-                for (bi, (br, _)) in line_buttons(r).into_iter().enumerate() {
+                let id = ap.orphans.lines().get(i).map(|l| l.id.clone()).unwrap_or_default();
+                for (bi, (br, a)) in line_buttons(r).into_iter().enumerate() {
                     draw_button(scene, br, &sh.line_btns.get(bi).cloned(), bi == 0);
+                    push_hit(&mut rec.hits, br, list_vp, AlertsHit::Line(id.clone(), Some(a)));
+                }
+                push_hit(&mut rec.hits, r, list_vp, AlertsHit::Line(id.clone(), None));
+                if drawn_whole(r, list_vp) {
+                    rec.whole_lines.push(id);
                 }
                 // The keyboard's line: a visible focus outline (WCAG 2.4.7).
                 if ap.orphans.selected == Some(i) {
@@ -2696,6 +3337,7 @@ async fn previous_value_label(db: &Arc<dyn GraphDB>, table: &str, row_id: &str) 
         "message" => "A message".into(),
         "conversation" => "A conversation".into(),
         "suggested_link" => "A suggested link".into(),
+        "mail_addition" => "An addition to your mail".into(),
         other => format!("An item ({other})"),
     }
 }
@@ -2709,20 +3351,22 @@ pub(crate) async fn load_previous_values(
     recs.sort_by(|a, b| b.overwritten_at.cmp(&a.overwritten_at));
     let mut rows = Vec::with_capacity(recs.len());
     for r in recs {
+        let id = r.id_string().unwrap_or_default();
+        // Ch. 05 (v2.0.214): « Restore » as the sync layer says, none for a secret she removed.
+        let can_restore = sovereign_p2p::sync_service::previous_value_offers_restore(db.as_ref(), &id).await;
         rows.push(PreviousValueRow {
-            id: r.id_string().unwrap_or_default(),
+            id,
             label: previous_value_label(db, &r.table, &r.row_id).await,
             device: device_names.get(&r.peer).cloned().unwrap_or_else(|| r.peer.clone()),
             when: r.overwritten_at.format("%Y-%m-%d %H:%M").to_string(),
-            // Restore is wired for these tables (SyncService::restore_row_recovery).
-            can_restore: matches!(r.table.as_str(), "thread" | "contact" | "pii_record"),
+            can_restore,
         });
     }
     PreviousValuesPanel::new(rows)
 }
 
 pub(crate) fn draw_previous_values(scene: &mut Scene, pv: &PreviousValuesPanel, bounds: Rect) {
-    let (panel_rr, header, _close, body_vp) = draw_window_chrome(scene, bounds, Color::from_rgb8(120, 130, 200));
+    let (panel_rr, header, _close, body_vp) = draw_window_chrome(scene, bounds, meaning::WINDOW_PREVIOUS_VALUES);
     let dim = pal().text_dim;
     if let Some(l) = &pv.title_lbl {
         draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 14.0)), pal().text);
@@ -3083,7 +3727,7 @@ pub(crate) fn devices_panel(
 
 pub(crate) fn draw_devices(scene: &mut Scene, dp: &DevicesPanel, bounds: Rect) {
     let (panel_rr, header, _close, body_vp) =
-        draw_window_chrome(scene, bounds, Color::from_rgb8(120, 165, 195));
+        draw_window_chrome(scene, bounds, meaning::WINDOW_DEVICES);
     let dim = pal().text_dim;
     if let Some(l) = &dp.title_lbl {
         draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 14.0)), pal().text);
@@ -3094,7 +3738,7 @@ pub(crate) fn draw_devices(scene: &mut Scene, dp: &DevicesPanel, bounds: Rect) {
     // Identity block (fixed, not scrolled).
     let id_block = Rect::new(body_vp.x0, body_vp.y0, body_vp.x1, body_vp.y0 + DEVICES_HEADER_H);
     scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface, None, &RoundedRect::from_rect(id_block, 8.0));
-    let dot = if dp.enabled { Color::from_rgb8(120, 175, 135) } else { Color::from_rgb8(150, 120, 120) };
+    let dot = if dp.enabled { meaning::DEVICE_ON } else { meaning::DEVICE_OFF };
     scene.fill(Fill::NonZero, Affine::IDENTITY, dot, None, &vello::kurbo::Circle::new((id_block.x0 + 16.0, id_block.y0 + 24.0), 5.0));
     if let Some(l) = &dp.name_lbl {
         draw_text(scene, l, Affine::translate((id_block.x0 + 30.0, id_block.y0 + 14.0)), pal().text);
@@ -3121,7 +3765,7 @@ pub(crate) fn draw_devices(scene: &mut Scene, dp: &DevicesPanel, bounds: Rect) {
     // Sync now + Pair buttons (top-right of the identity block).
     let sync = devices_sync_btn(body_vp);
     let (sbg, sfg) = if dp.enabled {
-        (Color::from_rgb8(46, 64, 78), Color::from_rgb8(214, 230, 240))
+        (pal().surface_hover, pal().text)
     } else {
         (pal().surface, pal().text_dim)
     };
@@ -3155,7 +3799,7 @@ pub(crate) fn draw_devices(scene: &mut Scene, dp: &DevicesPanel, bounds: Rect) {
         if row.y1 < list_vp.y0 || row.y0 > list_vp.y1 {
             continue;
         }
-        scene.fill(Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(120, 165, 195), None, &Rect::new(row.x0, row.y0 + 6.0, row.x0 + 3.0, row.y1 - 6.0));
+        scene.fill(Fill::NonZero, Affine::IDENTITY, meaning::WINDOW_DEVICES, None, &Rect::new(row.x0, row.y0 + 6.0, row.x0 + 3.0, row.y1 - 6.0));
         draw_text(scene, name, Affine::translate((row.x0 + 12.0, row.y0 + 6.0)), pal().text);
         draw_text(scene, meta, Affine::translate((row.x0 + 12.0, row.y0 + 25.0)), dim);
         // N5: Rename, for this device only.
@@ -3167,11 +3811,11 @@ pub(crate) fn draw_devices(scene: &mut Scene, dp: &DevicesPanel, bounds: Rect) {
             draw_text(scene, l, Affine::translate((tx, ty)), pal().text_body);
         }
         let fb = device_forget_btn(row);
-        scene.fill(Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(66, 50, 52), None, &RoundedRect::from_rect(fb, 5.0));
+        scene.fill(Fill::NonZero, Affine::IDENTITY, meaning::DANGER_BUTTON, None, &RoundedRect::from_rect(fb, 5.0));
         if let Some(l) = &dp.forget_lbl {
             let tx = fb.x0 + (fb.width() - l.width() as f64) * 0.5;
             let ty = fb.y0 + (fb.height() - l.height() as f64) * 0.5;
-            draw_text(scene, l, Affine::translate((tx, ty)), Color::from_rgb8(225, 160, 150));
+            draw_text(scene, l, Affine::translate((tx, ty)), meaning::DANGER_BUTTON_TEXT);
         }
         scene.fill(Fill::NonZero, Affine::IDENTITY, pal().divider, None, &Rect::new(row.x0, row.y1 - 1.0, row.x1, row.y1));
     }
@@ -3208,6 +3852,10 @@ pub(crate) const CHAT_INPUT_H: f64 = 46.0;
 pub(crate) enum Role {
     User,
     Assistant,
+    /// One item of a list Sovereign reports in the chat, after the line that says what is listed
+    /// (C-COMMS CM25): heard with the prefix of the line before it, drawn without a label of its
+    /// own, and never announced by itself.
+    Listed,
 }
 pub(crate) struct ChatMsg {
     pub(crate) role: Role,
@@ -3237,18 +3885,22 @@ pub(crate) struct ChatPanel {
     pub(crate) control_rects: Vec<Rect>,
     pub(crate) control_label: Option<Layout<Brush>>,
 }
+/// The Chat's two waiting lines, drawn while a reply is awaited: the first
+/// reply's, which loads the model, and the others'. The tree says the one
+/// drawn (spec ch. 12, C-SHOW SH4): « Assistant is thinking » without its
+/// ellipsis, as C-SAY announces it, and the loading line as drawn.
+pub(crate) const CHAT_THINKING: &str = "Assistant is thinking\u{2026}";
+pub(crate) const CHAT_THINKING_SAID: &str = "Assistant is thinking";
+pub(crate) const CHAT_LOADING: &str = "Loading the model\u{2026} the first reply takes a moment (CPU)";
+
 /// The height a « Show what remains readable » control adds below its message.
 pub(crate) const CHAT_CONTROL_H: f64 = 30.0;
 impl ChatPanel {
     pub(crate) fn new() -> Self {
         Self {
-            msgs: vec![ChatMsg {
-                role: Role::Assistant,
-                text: "Native chat — rendered with Vello + parley, no WebView. The local \
-                       Qwen orchestrator runs in-process (no Tauri IPC). Type below and press \
-                       Enter; the first reply loads the model on CPU, so it can take a moment."
-                    .to_string(),
-            }],
+            // It opens empty: its field's placeholder says what to do (spec
+            // ch. 12, C-SHOW SH4).
+            msgs: Vec::new(),
             input: ChatField::open(FieldMode::Message, Fonts::System, Box::new(FieldClipboard::default())),
             scroll: f64::MAX, // start pinned to the bottom
             inner_w: 0.0,
@@ -3282,9 +3934,8 @@ impl ChatPanel {
         if self.label.is_none() {
             self.label = Some(shaper.shape("Chat", 400.0, 18.0));
             self.placeholder = Some(shaper.shape(MESSAGE_PLACEHOLDER, 400.0, 14.5));
-            self.pending_label = Some(shaper.shape("Assistant is thinking\u{2026}", 400.0, 13.0));
-            self.loading_label =
-                Some(shaper.shape("Loading the model\u{2026} the first reply takes a moment (CPU)", 400.0, 13.0));
+            self.pending_label = Some(shaper.shape(CHAT_THINKING, 400.0, 13.0));
+            self.loading_label = Some(shaper.shape(CHAT_LOADING, 400.0, 13.0));
             self.control_label = Some(shaper.shape(crate::log_window::SHOW, 400.0, 12.5));
         }
         let width_changed = (inner_w - self.inner_w).abs() >= 0.5;
@@ -3295,7 +3946,12 @@ impl ChatPanel {
                 .msgs
                 .iter()
                 .map(|m| {
-                    let label = shaper.shape(if m.role == Role::User { "You" } else { "Assistant" }, 200.0, 12.0);
+                    let who = match m.role {
+                        Role::User => "You",
+                        Role::Assistant => "Assistant",
+                        Role::Listed => "",
+                    };
+                    let label = shaper.shape(who, 200.0, 12.0);
                     (m.role, label, shaper.shape(&m.text, tw, 14.5))
                 })
                 .collect();
@@ -3316,7 +3972,7 @@ impl ChatPanel {
 pub(crate) fn draw_chat(scene: &mut Scene, chat: &mut ChatPanel, bounds: Rect) {
     let panel = bounds;
     let (panel_rr, header, _close, body) =
-        draw_window_chrome(scene, bounds, Color::from_rgb8(110, 150, 120));
+        draw_window_chrome(scene, bounds, meaning::WINDOW_CHAT);
     let (msg_vp, input_rect) = chat_split(body);
 
     if let Some(l) = &chat.label {
@@ -3324,8 +3980,8 @@ pub(crate) fn draw_chat(scene: &mut Scene, chat: &mut ChatPanel, bounds: Rect) {
     }
 
     // Transcript (role label colored by speaker: You=blue, Assistant=green).
-    let user_c = Color::from_rgb8(130, 175, 215);
-    let asst_c = Color::from_rgb8(120, 175, 135);
+    let user_c = meaning_text(Meaning::ChatUser, &pal());
+    let asst_c = meaning_text(Meaning::Assistant, &pal());
     scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &msg_vp);
     let mut y = msg_vp.y0 - chat.scroll;
     let mut control_rects = Vec::new();
@@ -3357,7 +4013,7 @@ pub(crate) fn draw_chat(scene: &mut Scene, chat: &mut ChatPanel, bounds: Rect) {
     if chat.pending {
         let label = if chat.loading { &chat.loading_label } else { &chat.pending_label };
         if let Some(pl) = label {
-            draw_text(scene, pl, Affine::translate((msg_vp.x0, y + 2.0)), Color::from_rgb8(120, 175, 135));
+            draw_text(scene, pl, Affine::translate((msg_vp.x0, y + 2.0)), asst_c);
         }
     }
     scene.pop_layer();
@@ -3501,14 +4157,14 @@ pub(crate) fn settings_tab_rects(body: Rect, n: usize) -> Vec<Rect> {
 pub(crate) fn draw_settings(scene: &mut Scene, set: &SettingsPanel, bounds: Rect) {
     let panel = bounds;
     let (panel_rr, header, _close, body_vp) =
-        draw_window_chrome(scene, bounds, Color::from_rgb8(150, 140, 110));
+        draw_window_chrome(scene, bounds, meaning::WINDOW_SETTINGS);
 
     if let Some(l) = &set.label {
         draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 13.0)), pal().text);
     }
 
-    let accent = pal().accent;
-    let dim = Color::from_rgb8(140, 146, 158);
+    let mark = state_mark(&pal());
+    let dim = pal().text_dim;
     let bright = pal().text;
 
     // --- Tab bar ---
@@ -3517,11 +4173,11 @@ pub(crate) fn draw_settings(scene: &mut Scene, set: &SettingsPanel, bounds: Rect
         let active = i == set.active;
         if active {
             scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface_hover, None, r);
-            // accent underline for the active tab
+            // the active tab's underline, a state mark (PL7)
             scene.fill(
                 Fill::NonZero,
                 Affine::IDENTITY,
-                accent,
+                mark,
                 None,
                 &Rect::new(r.x0, r.y1 - 2.0, r.x1, r.y1),
             );
@@ -3550,7 +4206,7 @@ pub(crate) fn draw_settings(scene: &mut Scene, set: &SettingsPanel, bounds: Rect
         let rh = if row.header { SET_HDR_H } else { SET_ROW_H };
         if y + rh >= content_vp.y0 && y <= content_vp.y1 {
             if row.header {
-                draw_text(scene, &row.key, Affine::translate((content_vp.x0, y + 15.0)), accent);
+                draw_text(scene, &row.key, Affine::translate((content_vp.x0, y + 15.0)), bright);
             } else {
                 draw_text(scene, &row.key, Affine::translate((content_vp.x0 + 4.0, y + 4.0)), dim);
                 if let Some(v) = &row.val {
@@ -3571,12 +4227,25 @@ pub(crate) fn draw_settings(scene: &mut Scene, set: &SettingsPanel, bounds: Rect
 // The first SECURE text input — password fields render masked. While locked,
 // this gate owns the keyboard and the canvas/panels are not drawn.
 
-/// Geometry for the centered auth card + its field boxes (shared by paint + hit-test).
+/// C-SAY SY10: the margin a locked screen's card keeps from the view's edges
+/// when it is taller than the view.
+pub(crate) const AUTH_MARGIN: f64 = 24.0;
+
+/// Geometry for the auth card + its field boxes, the screen not scrolled (the
+/// tests' reading of where a screen that fits is drawn).
+#[cfg(test)]
 pub(crate) fn auth_layout(w: f64, h: f64, n_fields: usize) -> (Rect, Vec<Rect>) {
+    auth_layout_at(w, h, n_fields, 0.0)
+}
+
+/// The same, the screen scrolled up by `scroll` (C-SAY SY10). The card is
+/// centred when it fits the view; taller than the view, it starts at the
+/// view's top margin, and the screen scrolls.
+pub(crate) fn auth_layout_at(w: f64, h: f64, n_fields: usize, scroll: f64) -> (Rect, Vec<Rect>) {
     let cw = 480.0_f64.min(w - 80.0);
     let ch = 150.0 + n_fields as f64 * 78.0 + 44.0;
     let x0 = ((w - cw) * 0.5).round();
-    let y0 = ((h - ch) * 0.5).round();
+    let y0 = if ch + 2.0 * AUTH_MARGIN > h { AUTH_MARGIN } else { ((h - ch) * 0.5).round() } - scroll;
     let card = Rect::new(x0, y0, x0 + cw, y0 + ch);
     let mut fields = Vec::new();
     let mut fy = y0 + 112.0;
@@ -3588,10 +4257,37 @@ pub(crate) fn auth_layout(w: f64, h: f64, n_fields: usize) -> (Rect, Vec<Rect>) 
 }
 
 /// The "Recover with guardians" link on the login screen, just below the auth
-/// card. Same width as a field row. (F1 Surface 2.)
-pub(crate) fn recovery_link_rect(w: f64, h: f64, n_fields: usize) -> Rect {
-    let (card, _fields) = auth_layout(w, h, n_fields);
+/// card, the screen scrolled up by `scroll` (SY10). Same width as a field row.
+/// (F1 Surface 2.)
+pub(crate) fn recovery_link_rect_at(w: f64, h: f64, n_fields: usize, scroll: f64) -> Rect {
+    let (card, _fields) = auth_layout_at(w, h, n_fields, scroll);
     Rect::new(card.x0 + 28.0, card.y1 + 14.0, card.x1 - 28.0, card.y1 + 40.0)
+}
+
+/// SY10: how far the locked screen can scroll up: what it draws below the
+/// view (the card's foot, and the recovery link when it is shown), with the
+/// margin.
+pub(crate) fn auth_scroll_max(w: f64, h: f64, n_fields: usize, link: bool) -> f64 {
+    let (card, _) = auth_layout_at(w, h, n_fields, 0.0);
+    let bottom = if link { recovery_link_rect_at(w, h, n_fields, 0.0).y1 } else { card.y1 };
+    (bottom + AUTH_MARGIN - h).max(0.0)
+}
+
+/// SY10: the part of the locked screen, not scrolled, that the view shows when
+/// `focus` takes the focus (`n_fields` is the recovery link): a field with its
+/// label above it and its note below. The first field brings the card's head
+/// (its title and subtitle) with it, and the last stop of the Tab order its
+/// foot (the status and the hint), so that Tab reaches everything drawn.
+pub(crate) fn auth_focus_span(w: f64, h: f64, n_fields: usize, link: bool, focus: usize) -> (f64, f64) {
+    let (card, fields) = auth_layout_at(w, h, n_fields, 0.0);
+    match fields.get(focus) {
+        Some(fr) => {
+            let top = if focus == 0 { card.y0 } else { fr.y0 - 18.0 };
+            let bottom = if focus + 1 == n_fields && !link { card.y1 } else { fr.y1 + 24.0 };
+            (top, bottom)
+        }
+        None => (card.y1 - 60.0, recovery_link_rect_at(w, h, n_fields, 0.0).y1),
+    }
 }
 
 /// The show/hide ("eye") toggle inside a masked field, right-aligned.
@@ -3684,7 +4380,7 @@ impl AuthForm {
                 return String::new();
             }
             return match crate::p2p::preview_offer(f) {
-                Ok(name) => format!("\u{2713} pairing with {name}"),
+                Ok(name) => format!("pairing with {name}"),
                 Err(e) if e.contains("expired") => {
                     "\u{26a0} offer expired \u{2014} arm a fresh one".into()
                 }
@@ -3705,6 +4401,16 @@ impl AuthForm {
             return false;
         }
         self.mask.get(i).copied().unwrap_or(true)
+    }
+    /// The name a screen reader is given for field `i`: its drawn label, and
+    /// for a secret the key that shows it, said at every focus (SY8).
+    pub(crate) fn field_a11y_name(&self, i: usize) -> String {
+        let label = self.labels.get(i).map(|l| l.to_string()).unwrap_or_default();
+        if self.is_masked(i) {
+            format!("{label}, {SHOW_KEY} to show")
+        } else {
+            label
+        }
     }
     /// The form's title, subtitle and hint, as drawn (and announced). The
     /// hint names the "show" key, `SHOW_KEY` (v0.0.12 rc2,
@@ -3754,15 +4460,15 @@ impl AuthForm {
         ];
         // L4: the show/hide node follows the last secret field.
         let last_secret = (0..self.labels.len()).rev().find(|i| self.is_masked(*i));
-        for (i, label) in self.labels.iter().enumerate() {
+        for i in 0..self.labels.len() {
             let focused = i == self.focus;
             if self.is_masked(i) {
                 let n = self.fields.get(i).map_or(0, |f| f.chars().count());
                 let len = if n == 0 { String::new() } else { format!("{n} characters") };
-                v.push((Role::PasswordInput, label.to_string(), len, focused));
+                v.push((Role::PasswordInput, self.field_a11y_name(i), len, focused));
             } else {
                 let shown = if i < self.fields.len() { self.field_display(i) } else { String::new() };
-                v.push((Role::TextInput, label.to_string(), shown, focused));
+                v.push((Role::TextInput, self.field_a11y_name(i), shown, focused));
             }
             if Some(i) == last_secret {
                 if let Some(name) = self.a11y_show_name() {
@@ -3831,10 +4537,10 @@ const PAIRING_LINE: &str = "Pairing\u{2026}  keep the other device on its pairin
 
 /// `status`: the shaped line of a derivation in flight (v0.0.12 item 18, B2),
 /// drawn in the error's place.
-pub(crate) fn draw_auth(scene: &mut Scene, form: &AuthForm, status: Option<&Layout<Brush>>, w: f64, h: f64) {
-    let (card, field_rects) = auth_layout(w, h, form.fields.len());
+pub(crate) fn draw_auth(scene: &mut Scene, form: &AuthForm, status: Option<&Layout<Brush>>, w: f64, h: f64, scroll: f64) {
+    let (card, field_rects) = auth_layout_at(w, h, form.fields.len(), scroll);
     // Full-window background.
-    scene.fill(Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(15, 16, 21), None, &Rect::new(0.0, 0.0, w, h));
+    scene.fill(Fill::NonZero, Affine::IDENTITY, pal().backdrop, None, &Rect::new(0.0, 0.0, w, h));
     // Card.
     let card_rr = RoundedRect::from_rect(card, 12.0);
     scene.fill(Fill::NonZero, Affine::IDENTITY, pal().panel, None, &card_rr);
@@ -3842,7 +4548,6 @@ pub(crate) fn draw_auth(scene: &mut Scene, form: &AuthForm, status: Option<&Layo
 
     let title_c = pal().text;
     let dim = pal().text_dim;
-    let accent = pal().accent;
     if let Some(t) = &form.title {
         draw_text(scene, t, Affine::translate((card.x0 + 28.0, card.y0 + 30.0)), title_c);
     }
@@ -3854,6 +4559,8 @@ pub(crate) fn draw_auth(scene: &mut Scene, form: &AuthForm, status: Option<&Layo
         if let Some(lbl) = form.label_layouts.get(i) {
             draw_text(scene, lbl, Affine::translate((fr.x0, fr.y0 - 18.0)), dim);
         }
+        // SY4: the field is where its box is.
+        crate::a11y_bounds::field(&form.field_a11y_name(i), *fr);
         let focused = i == form.focus;
         let frr = RoundedRect::from_rect(*fr, 8.0);
         scene.fill(Fill::NonZero, Affine::IDENTITY, crate::theme::field_fill(&pal()), None, &frr);
@@ -3902,174 +4609,77 @@ pub(crate) fn draw_auth(scene: &mut Scene, form: &AuthForm, status: Option<&Layo
     // slot; else error + hint.
     if form.busy {
         if let Some(b) = &form.busy_lbl {
-            draw_text(scene, b, Affine::translate((card.x0 + 28.0, card.y1 - 50.0)), accent);
+            draw_text(scene, b, Affine::translate((card.x0 + 28.0, card.y1 - 50.0)), pal().text);
         }
     } else if let Some(s) = status {
-        draw_text(scene, s, Affine::translate((card.x0 + 28.0, card.y1 - 50.0)), accent);
+        draw_text(scene, s, Affine::translate((card.x0 + 28.0, card.y1 - 50.0)), pal().text);
     } else if let Some(e) = &form.error_layout {
-        draw_text(scene, e, Affine::translate((card.x0 + 28.0, card.y1 - 50.0)), Color::from_rgb8(220, 110, 110));
+        draw_text(scene, e, Affine::translate((card.x0 + 28.0, card.y1 - 50.0)), meaning_text(Meaning::Error, &pal()));
     }
     if let Some(hint) = &form.hint {
         draw_text(scene, hint, Affine::translate((card.x0 + 28.0, card.y1 - 26.0)), pal().text_faint);
     }
 }
 
-// ---- Email setup form (Batch 6) -----------------------------------------
-// A centered modal (not a z-stack window) to enter IMAP/SMTP credentials, save
-// the config, and trigger a sync. Field 5 (password) renders masked.
+// ---- The account form (C-COMMS CM26) -------------------------------------
+// A centered modal: the persona's mail accounts, adding one, a password changed
+// or entered again, and the dialogs it puts on top (a deletion, LG4's new
+// authority). `account_form` holds what it shows; this paints it.
 
-pub(crate) const COMMS_PASSWORD_FIELD: usize = 5;
-
-/// Layout for the email-setup card: (card, field rects, sync btn, save btn,
-/// cancel btn). Shared by paint + hit-test.
-pub(crate) fn comms_form_layout(w: f64, h: f64) -> (Rect, Vec<Rect>, Rect, Rect, Rect) {
-    let n = 6;
-    let cw = 520.0_f64.min(w - 80.0);
-    let ch = 144.0 + n as f64 * 64.0 + 70.0;
-    let x0 = ((w - cw) * 0.5).round();
-    let y0 = ((h - ch) * 0.5).round().max(36.0);
-    let card = Rect::new(x0, y0, x0 + cw, y0 + ch);
-    let mut fields = Vec::new();
-    let mut fy = y0 + 118.0;
-    for _ in 0..n {
-        fields.push(Rect::new(x0 + 28.0, fy, x0 + cw - 28.0, fy + 34.0));
-        fy += 64.0;
-    }
-    let bw = 96.0;
-    let by = card.y1 - 50.0;
-    let sync = Rect::new(card.x1 - 28.0 - bw, by, card.x1 - 28.0, by + 32.0);
-    let save = Rect::new(sync.x0 - 10.0 - bw, by, sync.x0 - 10.0, by + 32.0);
-    let cancel = Rect::new(card.x0 + 28.0, by, card.x0 + 28.0 + bw, by + 32.0);
-    (card, fields, sync, save, cancel)
-}
-
-pub(crate) struct CommsForm {
-    pub(crate) fields: Vec<String>, // imap_host, imap_port, smtp_host, smtp_port, username, password
-    pub(crate) labels: Vec<&'static str>,
-    pub(crate) focus: usize,
-    pub(crate) status: Option<String>,
-    pub(crate) syncing: bool,
-    title: Option<Layout<Brush>>,
-    subtitle: Option<Layout<Brush>>,
-    label_layouts: Vec<Layout<Brush>>,
-    field_layouts: Vec<Layout<Brush>>,
-    sync_lbl: Option<Layout<Brush>>,
-    save_lbl: Option<Layout<Brush>>,
-    cancel_lbl: Option<Layout<Brush>>,
-    status_layout: Option<Layout<Brush>>,
-    status_shaped: String,
-}
-impl CommsForm {
-    pub(crate) fn new(prefill: Option<(&str, u16, &str, u16, &str)>) -> Self {
-        let (ih, ip, sh, sp, user) = prefill.unwrap_or(("", 993, "", 587, ""));
-        Self {
-            fields: vec![
-                ih.to_string(),
-                ip.to_string(),
-                sh.to_string(),
-                sp.to_string(),
-                user.to_string(),
-                String::new(),
-            ],
-            labels: vec!["IMAP host", "IMAP port", "SMTP host", "SMTP port", "Username (email)", "Password (use an app-password if 2FA is on)"],
-            focus: 0,
-            status: None,
-            syncing: false,
-            title: None,
-            subtitle: None,
-            label_layouts: Vec::new(),
-            field_layouts: Vec::new(),
-            sync_lbl: None,
-            save_lbl: None,
-            cancel_lbl: None,
-            status_layout: None,
-            status_shaped: "\0".into(),
-        }
-    }
-    pub(crate) fn ensure_shaped(&mut self, shaper: &mut TextShaper) {
-        if self.title.is_none() {
-            self.title = Some(shaper.shape("Email setup", 460.0, 21.0));
-            self.subtitle = Some(shaper.shape(
-                "IMAP fetches mail; SMTP sends it. The password is kept for this session only \
-                 (not written to disk). Tab to switch field.",
-                460.0,
-                12.5,
-            ));
-            self.label_layouts = self.labels.iter().map(|l| shaper.shape(l, 400.0, 11.5)).collect();
-            self.sync_lbl = Some(shaper.shape("Save & sync", 200.0, 13.0));
-            self.save_lbl = Some(shaper.shape("Save", 100.0, 13.0));
-            self.cancel_lbl = Some(shaper.shape("Cancel", 100.0, 13.0));
-        }
-        self.field_layouts = self
-            .fields
-            .iter()
-            .enumerate()
-            .map(|(i, f)| {
-                if i == COMMS_PASSWORD_FIELD {
-                    shaper.shape(&"\u{2022}".repeat(f.chars().count()), 400.0, 15.0)
-                } else {
-                    shaper.shape(f, 400.0, 15.0)
-                }
-            })
-            .collect();
-        let st = self.status.clone().unwrap_or_default();
-        if st != self.status_shaped {
-            self.status_shaped = st.clone();
-            self.status_layout = if st.is_empty() { None } else { Some(shaper.shape(&st, 460.0, 12.5)) };
-        }
-    }
-}
-
-pub(crate) fn draw_comms_form(scene: &mut Scene, form: &CommsForm, w: f64, h: f64) {
-    let (card, fields, sync, save, cancel) = comms_form_layout(w, h);
+/// C-COMMS CM26: the account form, or its dialog on top, painted from its plan.
+pub(crate) fn draw_comms_form(scene: &mut Scene, shaper: &mut TextShaper, form: &mut crate::account_form::AccountForm, w: f64, h: f64) {
+    use crate::account_form::{Drawn, TextKind};
+    let plan = form.plan(shaper, w, h);
     scene.fill(Fill::NonZero, Affine::IDENTITY, pal().scrim.with_alpha(0.5), None, &Rect::new(0.0, 0.0, w, h));
-    let rr = RoundedRect::from_rect(card, 12.0);
+    let rr = RoundedRect::from_rect(plan.card, 12.0);
     scene.fill(Fill::NonZero, Affine::IDENTITY, pal().modal, None, &rr);
     scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, pal().border, None, &rr);
-    let accent = pal().accent;
-
-    if let Some(t) = &form.title {
-        draw_text(scene, t, Affine::translate((card.x0 + 28.0, card.y0 + 26.0)), pal().text);
-    }
-    if let Some(s) = &form.subtitle {
-        draw_text(scene, s, Affine::translate((card.x0 + 28.0, card.y0 + 56.0)), pal().text_dim);
-    }
-    for (i, fr) in fields.iter().enumerate() {
-        if let Some(l) = form.label_layouts.get(i) {
-            draw_text(scene, l, Affine::translate((fr.x0, fr.y0 - 16.0)), pal().text_dim);
-        }
-        let focused = i == form.focus;
-        let frr = RoundedRect::from_rect(*fr, 7.0);
-        scene.fill(Fill::NonZero, Affine::IDENTITY, pal().input, None, &frr);
-        scene.stroke(&Stroke::new(if focused { 1.6 } else { 1.0 }), Affine::IDENTITY, if focused { crate::theme::focused_field_border(&pal()) } else { pal().input_border }, None, &frr);
-        let tx = fr.x0 + 11.0;
-        let ty = fr.y0 + (fr.height() - 16.0) * 0.5;
-        if let Some(fl) = form.field_layouts.get(i) {
-            draw_text(scene, fl, Affine::translate((tx, ty)), pal().text);
-            if focused {
-                let cx = tx + fl.width() as f64 + 1.0;
-                scene.stroke(&Stroke::new(1.5), Affine::IDENTITY, pal().caret, None, &Line::new(Point::new(cx, fr.y0 + 7.0), Point::new(cx, fr.y1 - 7.0)));
+    for item in &plan.items {
+        match item {
+            Drawn::Text { layout, at, kind } => {
+                let colour = match kind {
+                    TextKind::Title => pal().text,
+                    TextKind::Body => pal().text_body,
+                    TextKind::Dim => pal().text_dim,
+                    TextKind::Status => meaning_text(Meaning::Success, &pal()),
+                };
+                draw_text(scene, layout, Affine::translate((at.x, at.y)), colour);
+            }
+            Drawn::Field { rect, text, focused } => {
+                let frr = RoundedRect::from_rect(*rect, 7.0);
+                scene.fill(Fill::NonZero, Affine::IDENTITY, pal().input, None, &frr);
+                let border = if *focused { crate::theme::focused_field_border(&pal()) } else { pal().input_border };
+                scene.stroke(&Stroke::new(if *focused { 1.6 } else { 1.0 }), Affine::IDENTITY, border, None, &frr);
+                let tx = rect.x0 + 11.0;
+                let ty = rect.y0 + (rect.height() - text.height() as f64) * 0.5;
+                draw_text(scene, text, Affine::translate((tx, ty)), pal().text);
+                if *focused {
+                    let cx = tx + text.width() as f64 + 1.0;
+                    scene.stroke(&Stroke::new(1.5), Affine::IDENTITY, pal().caret, None, &Line::new(Point::new(cx, rect.y0 + 7.0), Point::new(cx, rect.y1 - 7.0)));
+                }
+            }
+            Drawn::Radio { centre, label, label_at, checked, focused } => {
+                let ring = vello::kurbo::Circle::new(*centre, 7.0);
+                let border = if *focused { crate::theme::focused_field_border(&pal()) } else { pal().input_border };
+                scene.stroke(&Stroke::new(if *focused { 2.0 } else { 1.2 }), Affine::IDENTITY, border, None, &ring);
+                if *checked {
+                    scene.fill(Fill::NonZero, Affine::IDENTITY, pal().text, None, &vello::kurbo::Circle::new(*centre, 4.0));
+                }
+                draw_text(scene, label, Affine::translate((label_at.x, label_at.y)), pal().text);
+            }
+            Drawn::Button { rect, label, focused } => {
+                let bg = pal().surface_alt;
+                let brr = RoundedRect::from_rect(*rect, 7.0);
+                scene.fill(Fill::NonZero, Affine::IDENTITY, bg, None, &brr);
+                if *focused {
+                    scene.stroke(&Stroke::new(2.0), Affine::IDENTITY, crate::theme::focused_field_border(&pal()), None, &brr);
+                }
+                let tx = rect.x0 + (rect.width() - label.width() as f64) * 0.5;
+                let ty = rect.y0 + (rect.height() - label.height() as f64) * 0.5;
+                draw_text(scene, label, Affine::translate((tx, ty)), crate::theme::text_on_fill(crate::theme::seen_over(bg, pal().modal)));
             }
         }
     }
-    if let Some(st) = &form.status_layout {
-        let col = if form.syncing { pal().text_dim } else { Color::from_rgb8(150, 185, 150) };
-        draw_text(scene, st, Affine::translate((card.x0 + 28.0, card.y1 - 76.0)), col);
-    }
-
-    // Buttons.
-    let btn = |scene: &mut Scene, r: Rect, lbl: &Option<Layout<Brush>>, bg: Color, fg: Color| {
-        scene.fill(Fill::NonZero, Affine::IDENTITY, bg, None, &RoundedRect::from_rect(r, 7.0));
-        if let Some(l) = lbl {
-            let tx = r.x0 + (r.width() - l.width() as f64) * 0.5;
-            let ty = r.y0 + (r.height() - l.height() as f64) * 0.5;
-            draw_text(scene, l, Affine::translate((tx, ty)), fg);
-        }
-    };
-    let sync_bg = accent.with_alpha(0.85);
-    btn(scene, sync, &form.sync_lbl, sync_bg, crate::theme::text_on_fill(crate::theme::seen_over(sync_bg, pal().modal)));
-    btn(scene, save, &form.save_lbl, pal().surface_alt, pal().text);
-    btn(scene, cancel, &form.cancel_lbl, pal().surface, pal().text_body);
 }
 
 // ---- Pairing offer (Batch 6c, Phase 2) ----------------------------------
@@ -4283,7 +4893,7 @@ pub(crate) fn draw_pairing_modal(scene: &mut Scene, m: &PairingModal, w: f64, h:
     // PIN, centered above the QR.
     if let Some(p) = &m.pin_lbl {
         let tx = card.x0 + (card.width() - p.width() as f64) * 0.5;
-        draw_text(scene, p, Affine::translate((tx, card.y0 + 92.0)), Color::from_rgb8(120, 200, 235));
+        draw_text(scene, p, Affine::translate((tx, card.y0 + 92.0)), pal().text);
     }
 
     // QR: black modules on a white card (high contrast for scanners).
@@ -4302,7 +4912,7 @@ pub(crate) fn draw_pairing_modal(scene: &mut Scene, m: &PairingModal, w: f64, h:
         }
     };
     let (copy_lbl, copy_fg) = if m.copied {
-        (&m.copied_lbl, Color::from_rgb8(150, 200, 150))
+        (&m.copied_lbl, meaning_text(Meaning::Success, &pal()))
     } else {
         (&m.copy_lbl, pal().text_body)
     };
@@ -4324,8 +4934,8 @@ fn pairing_focus_rect(m: &PairingModal, w: f64, h: f64) -> Rect {
 /// Shared by the pairing and guardian-enrollment modals so the module rendering
 /// lives in one place. `qr_dark` is row-major, `width*width`, `true` = dark.
 fn draw_qr_modules(scene: &mut Scene, qr: Rect, qr_dark: &[bool], qr_width: usize) {
-    let white = Color::from_rgb8(255, 255, 255);
-    let black = Color::from_rgb8(0, 0, 0);
+    let white = meaning::QR_LIGHT;
+    let black = meaning::QR_DARK;
     scene.fill(Fill::NonZero, Affine::IDENTITY, white, None, &RoundedRect::from_rect(qr, 6.0));
     if qr_width == 0 {
         return;
@@ -4393,6 +5003,15 @@ pub(crate) fn guardian_modal_layout(w: f64, h: f64) -> (Rect, Rect, Rect) {
     (card, qr, done)
 }
 
+/// The enrolment's drawn words, which its tree says as they are (SH9).
+const GUARDIAN_INSTRUCTION: &str =
+    "In person: have them scan this QR in their guardian app, then read this code aloud.";
+const GUARDIAN_PROOF_HEAD: &str = "Agree a recognition proof, out loud";
+const GUARDIAN_PROOF_BODY: &str = "Decide together on something only the two of you know \u{2014} a shared \
+     memory, a private question, an object \u{2014} that isn't findable online. \
+     It is how they will know it is really you if you ever recover. Sovereign \
+     never stores it; it lives only between you.";
+
 pub(crate) struct GuardianEnrollModal {
     pub(crate) code: String, // spoken code (XXXXX-XXXXX)
     qr_dark: Vec<bool>,
@@ -4442,41 +5061,32 @@ impl GuardianEnrollModal {
         local == GUARDIAN_DONE
     }
 
+    /// The enrolment's lines, as drawn and no more (spec ch. 12, C-SHOW SH9):
+    /// the title, the instruction, the spoken code as drawn, the proof's
+    /// heading and its body.
     pub(crate) fn a11y_lines(&self) -> Vec<String> {
         vec![
-            format!("Enroll guardian {} of 5", self.slot_ordinal),
-            format!("Spoken code {}", self.code),
-            "Have them scan the QR, then read the code aloud".into(),
-            "Agree a recognition proof out loud: something only the two of you \
-             know, that Sovereign never stores"
-                .into(),
+            self.title_text(),
+            GUARDIAN_INSTRUCTION.into(),
+            self.code.clone(),
+            GUARDIAN_PROOF_HEAD.into(),
+            GUARDIAN_PROOF_BODY.into(),
         ]
+    }
+
+    fn title_text(&self) -> String {
+        format!("Enroll guardian {} of 5", self.slot_ordinal)
     }
 
     pub(crate) fn ensure_shaped(&mut self, shaper: &mut TextShaper) {
         if self.shaped {
             return;
         }
-        self.title = Some(shaper.shape(
-            &format!("Enroll guardian {} of 5", self.slot_ordinal),
-            4000.0,
-            18.0,
-        ));
-        self.instr = Some(shaper.shape(
-            "In person: have them scan this QR in their guardian app, then read this code aloud.",
-            414.0,
-            13.0,
-        ));
+        self.title = Some(shaper.shape(&self.title_text(), 4000.0, 18.0));
+        self.instr = Some(shaper.shape(GUARDIAN_INSTRUCTION, 414.0, 13.0));
         self.code_lbl = Some(shaper.shape(&self.code, 4000.0, 30.0));
-        self.proof_head = Some(shaper.shape("Agree a recognition proof, out loud", 414.0, 13.5));
-        self.proof_body = Some(shaper.shape(
-            "Decide together on something only the two of you know \u{2014} a shared \
-             memory, a private question, an object \u{2014} that isn't findable online. \
-             It is how they will know it is really you if you ever recover. Sovereign \
-             never stores it; it lives only between you.",
-            414.0,
-            12.5,
-        ));
+        self.proof_head = Some(shaper.shape(GUARDIAN_PROOF_HEAD, 414.0, 13.5));
+        self.proof_body = Some(shaper.shape(GUARDIAN_PROOF_BODY, 414.0, 12.5));
         self.footer = Some(shaper.shape(
             "The share goes to them over the live connection, never in the QR. Valid 10 minutes.",
             414.0,
@@ -4503,14 +5113,14 @@ pub(crate) fn draw_guardian_enroll_modal(scene: &mut Scene, m: &GuardianEnrollMo
     // Spoken code, centered above the QR.
     if let Some(c) = &m.code_lbl {
         let tx = card.x0 + (card.width() - c.width() as f64) * 0.5;
-        draw_text(scene, c, Affine::translate((tx, card.y0 + 92.0)), Color::from_rgb8(120, 200, 235));
+        draw_text(scene, c, Affine::translate((tx, card.y0 + 92.0)), pal().text);
     }
     draw_qr_modules(scene, qr, &m.qr_dark, m.qr_width);
 
     // Recognition proof — the required anti-impersonation copy.
     let mut y = qr.y1 + 16.0;
     if let Some(ph) = &m.proof_head {
-        draw_text(scene, ph, Affine::translate((card.x0 + 28.0, y)), Color::from_rgb8(210, 180, 120));
+        draw_text(scene, ph, Affine::translate((card.x0 + 28.0, y)), meaning_text(Meaning::Warning, &pal()));
         y += 22.0;
     }
     if let Some(pb) = &m.proof_body {
@@ -4756,6 +5366,8 @@ impl RecoveryWizard {
         if let Some((role, text)) = status {
             let mut n = Node::new(role);
             n.set_label(text);
+            // SY2: every alert or status is said when it appears.
+            n.set_live(if role == Role::Alert { accesskit::Live::Assertive } else { accesskit::Live::Polite });
             extra.push((accesskit::NodeId(A11Y_MODAL_LINES - 1), n));
         }
         let id_of = |c: RecControl| match c {
@@ -4895,7 +5507,10 @@ pub(crate) fn draw_recovery_wizard(
         draw_text(scene, &l, Affine::translate((tx, ty)), fg);
     };
     let maxw = card.width() - 56.0;
-    let accent = Color::from_rgb8(120, 200, 235);
+    let accent = pal().accent;
+    let on_accent = text_on_fill(accent);
+    let emphasis = pal().text;
+    let error_c = meaning_text(Meaning::Error, &pal());
 
     match wiz.phase {
         RecoveryPhase::Awaiting => {
@@ -4909,13 +5524,13 @@ pub(crate) fn draw_recovery_wizard(
             text(
                 scene, shaper,
                 &format!("{} of {} approvals", wiz.shares, wiz.threshold),
-                26.0, card.y0 + 108.0, accent, maxw,
+                26.0, card.y0 + 108.0, emphasis, maxw,
             );
             // Per-guardian dots.
             let mut gy = card.y0 + 160.0;
             for (i, released) in wiz.released.iter().enumerate() {
                 let (mark, c) = if *released {
-                    ("\u{2713} released", Color::from_rgb8(150, 200, 150))
+                    ("released", meaning_text(Meaning::Success, &pal()))
                 } else {
                     ("waiting", pal().text_dim)
                 };
@@ -4973,7 +5588,7 @@ pub(crate) fn draw_recovery_wizard(
             draw_text(scene, &eye, Affine::translate((reveal.x0 + 6.0, reveal.y0 + 6.0)), pal().text_dim);
 
             if let Some(e) = &wiz.error {
-                text(scene, shaper, e, 12.0, card.y0 + 210.0, Color::from_rgb8(230, 130, 130), maxw);
+                text(scene, shaper, e, 12.0, card.y0 + 210.0, error_c, maxw);
             }
             let plabel = if wiz.finalizing {
                 "Working…"
@@ -4982,7 +5597,7 @@ pub(crate) fn draw_recovery_wizard(
             } else {
                 "Start recovery"
             };
-            btn(scene, shaper, primary, plabel, accent, Color::from_rgb8(10, 20, 26));
+            btn(scene, shaper, primary, plabel, accent, on_accent);
             btn(scene, shaper, secondary, "Cancel", pal().surface, pal().text_dim);
         }
         RecoveryPhase::Ready => {
@@ -4994,14 +5609,14 @@ pub(crate) fn draw_recovery_wizard(
             );
             // v0.0.12 item 18, B2: the derivation's status line, in the error's place.
             if wiz.finalizing {
-                text(scene, shaper, crate::auth_work::SETTING_PASSWORD, 12.0, card.y0 + 120.0, accent, maxw);
+                text(scene, shaper, crate::auth_work::SETTING_PASSWORD, 12.0, card.y0 + 120.0, emphasis, maxw);
             } else if let Some(e) = &wiz.error {
-                text(scene, shaper, e, 12.0, card.y0 + 120.0, Color::from_rgb8(230, 130, 130), maxw);
+                text(scene, shaper, e, 12.0, card.y0 + 120.0, error_c, maxw);
             }
             btn(
                 scene, shaper, primary,
                 if wiz.finalizing { "Recovering…" } else { "Recover" },
-                accent, Color::from_rgb8(10, 20, 26),
+                accent, on_accent,
             );
             btn(scene, shaper, secondary, "Cancel", pal().surface, pal().text_dim);
         }
@@ -5010,7 +5625,7 @@ pub(crate) fn draw_recovery_wizard(
             text(
                 scene, shaper,
                 wiz.error.as_deref().unwrap_or("Something went wrong reaching your guardians."),
-                13.0, card.y0 + 56.0, Color::from_rgb8(230, 130, 130), maxw,
+                13.0, card.y0 + 56.0, error_c, maxw,
             );
             text(
                 scene, shaper,
@@ -5053,6 +5668,8 @@ pub(crate) struct InjectionPrompt {
     pub(crate) preview: String,
     /// The button with the keyboard, from « Redact & continue » (ch. 12, SQ3).
     pub(crate) focus: crate::app::shell_a11y::DialogFocus,
+    /// Given again after the person's absence: it says so first (C-WAIT, QW4).
+    pub(crate) asked_again: bool,
 }
 
 /// The prompt's title, as drawn and as its dialog is named (ch. 12, SQ1).
@@ -5089,7 +5706,11 @@ impl InjectionPrompt {
     /// What it draws under its title, as a screen reader hears it (ch. 12,
     /// SQ1: it is shown to her, so it is heard).
     pub(crate) fn a11y_lines(&self) -> Vec<String> {
-        vec![self.source_line(), self.signals_line(), PREVIEW_HEADING.to_string(), self.preview_drawn()]
+        let again = self.asked_again.then(|| crate::approval::ASKED_AGAIN_LINE.to_string());
+        again
+            .into_iter()
+            .chain([self.source_line(), self.signals_line(), PREVIEW_HEADING.to_string(), self.preview_drawn()])
+            .collect()
     }
 }
 
@@ -5157,16 +5778,24 @@ pub(crate) fn draw_injection_prompt(
         let l = shaper.shape(s, maxw, size);
         draw_text(scene, &l, Affine::translate((ix, y)), c);
     };
-    let warn = Color::from_rgb8(230, 160, 90);
+    let warn = meaning_text(Meaning::Warning, &pal());
 
     line(scene, shaper, INJECTION_TITLE, 18.0, panel.y0 + 22.0, warn);
-    line(scene, shaper, &p.source_line(), 13.0, panel.y0 + 52.0, pal().text_dim);
+    // C-WAIT, QW4: given again after her absence, it says why above the rest,
+    // which moves down by one line.
+    let dy = if p.asked_again {
+        line(scene, shaper, crate::approval::ASKED_AGAIN_LINE, 13.0, panel.y0 + 52.0, pal().text);
+        24.0
+    } else {
+        0.0
+    };
+    line(scene, shaper, &p.source_line(), 13.0, panel.y0 + 52.0 + dy, pal().text_dim);
     // Indicators (bounded).
-    line(scene, shaper, &p.signals_line(), 12.5, panel.y0 + 88.0, pal().text_body);
+    line(scene, shaper, &p.signals_line(), 12.5, panel.y0 + 88.0 + dy, pal().text_body);
 
     // Untrusted preview — plain text, boxed + clipped.
-    line(scene, shaper, PREVIEW_HEADING, 12.0, panel.y0 + 122.0, pal().text_dim);
-    let pv = Rect::new(panel.x0 + 28.0, panel.y0 + 144.0, panel.x1 - 28.0, panel.y0 + 300.0);
+    line(scene, shaper, PREVIEW_HEADING, 12.0, panel.y0 + 122.0 + dy, pal().text_dim);
+    let pv = Rect::new(panel.x0 + 28.0, panel.y0 + 144.0 + dy, panel.x1 - 28.0, panel.y0 + 300.0 + dy);
     scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface, None, &RoundedRect::from_rect(pv, 7.0));
     scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, pal().border, None, &RoundedRect::from_rect(pv, 7.0));
     // Wrap the preview to the box width, a few clipped lines. shape() wraps at
@@ -5183,7 +5812,7 @@ pub(crate) fn draw_injection_prompt(
     };
     // Redact is the safe default (accent); pass-through is the riskier choice.
     let [redact_l, pass_l, abort_l] = INJECTION_BUTTONS;
-    btn(scene, shaper, redact, redact_l, Color::from_rgb8(120, 200, 235), Color::from_rgb8(10, 20, 26));
+    btn(scene, shaper, redact, redact_l, pal().accent, text_on_fill(pal().accent));
     btn(scene, shaper, pass, pass_l, pal().surface_alt, pal().text);
     btn(scene, shaper, abort, abort_l, pal().surface, pal().text_dim);
     if keyboard {
@@ -5198,6 +5827,7 @@ pub(crate) fn draw_injection_prompt(
 // with Send / Cancel. Sends via SMTP through comms::send_email.
 
 /// Layout for the compose card: (card, to, subject, body, send btn, cancel btn).
+#[cfg(feature = "mail-compose")]
 pub(crate) fn compose_form_layout(w: f64, h: f64) -> (Rect, Rect, Rect, Rect, Rect, Rect) {
     let cw = 600.0_f64.min(w - 80.0);
     let ch = 470.0_f64.min(h - 80.0);
@@ -5216,6 +5846,7 @@ pub(crate) fn compose_form_layout(w: f64, h: f64) -> (Rect, Rect, Rect, Rect, Re
     (card, to, subject, body, send, cancel)
 }
 
+#[cfg(feature = "mail-compose")]
 pub(crate) struct ComposeForm {
     pub(crate) to: String,
     pub(crate) subject: String,
@@ -5236,6 +5867,7 @@ pub(crate) struct ComposeForm {
     status_shaped: String,
     inner_w: f64,
 }
+#[cfg(feature = "mail-compose")]
 impl ComposeForm {
     pub(crate) fn new(to: String, subject: String) -> Self {
         Self {
@@ -5280,6 +5912,7 @@ impl ComposeForm {
     }
 }
 
+#[cfg(feature = "mail-compose")]
 pub(crate) fn draw_compose_form(scene: &mut Scene, form: &ComposeForm, w: f64, h: f64) {
     let (card, to, subject, body, send, cancel) = compose_form_layout(w, h);
     scene.fill(Fill::NonZero, Affine::IDENTITY, pal().scrim.with_alpha(0.5), None, &Rect::new(0.0, 0.0, w, h));
@@ -5318,7 +5951,7 @@ pub(crate) fn draw_compose_form(scene: &mut Scene, form: &ComposeForm, w: f64, h
     field(scene, body, &form.body_lbl, &form.body_layout, 2, true);
 
     if let Some(st) = &form.status_layout {
-        let col = if form.sending { pal().text_dim } else { Color::from_rgb8(150, 185, 150) };
+        let col = if form.sending { pal().text_dim } else { meaning_text(Meaning::Success, &pal()) };
         draw_text(scene, st, Affine::translate((card.x0 + 28.0, send.y0 - 22.0)), col);
     }
     let btn = |scene: &mut Scene, r: Rect, lbl: &Option<Layout<Brush>>, bg: Color, fg: Color| {
@@ -5385,7 +6018,7 @@ impl SearchPanel {
 pub(crate) fn draw_search(scene: &mut Scene, sp: &mut SearchPanel, bounds: Rect) {
     let panel = bounds;
     let (panel_rr, header, _close, body) =
-        draw_window_chrome(scene, bounds, Color::from_rgb8(120, 150, 180));
+        draw_window_chrome(scene, bounds, meaning::WINDOW_SEARCH);
     let (input, results) = search_split(body);
 
     if let Some(l) = &sp.label {
@@ -5564,15 +6197,15 @@ mod doc_edit_tests {
 /// These ENCODE the style (like lane hues), so they're constant across themes.
 pub(crate) fn bubble_style_color(style: BubbleStyle) -> Color {
     match style {
-        BubbleStyle::Icon => Color::from_rgb8(217, 119, 6),    // #D97706 brand orange
-        BubbleStyle::Wave => Color::from_rgb8(59, 130, 246),   // #3B82F6 blue
-        BubbleStyle::Spin => Color::from_rgb8(124, 58, 237),   // #7C3AED violet
-        BubbleStyle::Pulse => Color::from_rgb8(219, 39, 119),  // #DB2777 pink
-        BubbleStyle::Blink => Color::from_rgb8(245, 158, 11),  // #F59E0B amber
-        BubbleStyle::Rings => Color::from_rgb8(16, 185, 129),  // #10B981 emerald
-        BubbleStyle::Matrix => Color::from_rgb8(34, 197, 94),  // #22C55E green
-        BubbleStyle::Orbit => Color::from_rgb8(245, 158, 11),  // #F59E0B amber
-        BubbleStyle::Morph => Color::from_rgb8(139, 92, 246),  // #8B5CF6 violet
+        BubbleStyle::Icon => meaning::BUBBLE_ICON,
+        BubbleStyle::Wave => meaning::BUBBLE_WAVE,
+        BubbleStyle::Spin => meaning::BUBBLE_SPIN,
+        BubbleStyle::Pulse => meaning::BUBBLE_PULSE,
+        BubbleStyle::Blink => meaning::BUBBLE_BLINK,
+        BubbleStyle::Rings => meaning::BUBBLE_RINGS,
+        BubbleStyle::Matrix => meaning::BUBBLE_MATRIX,
+        BubbleStyle::Orbit => meaning::BUBBLE_ORBIT,
+        BubbleStyle::Morph => meaning::BUBBLE_MORPH,
     }
 }
 
@@ -5724,7 +6357,8 @@ pub(crate) fn draw_bubble_picker(scene: &mut Scene, shaper: &mut TextShaper, cur
             let hl = Rect::new(cell.x0 + 8.0, cell.y0 + 4.0, cell.x1 - 8.0, cell.y1 - 4.0);
             let hrr = RoundedRect::from_rect(hl, 10.0);
             scene.fill(Fill::NonZero, Affine::IDENTITY, accent.with_alpha(0.16), None, &hrr);
-            scene.stroke(&Stroke::new(1.4), Affine::IDENTITY, accent, None, &hrr);
+            // The current style's outline, a state mark (PL7).
+            scene.stroke(&Stroke::new(1.4), Affine::IDENTITY, state_mark(&pal()), None, &hrr);
         }
         draw_bubble_style(scene, *st, cc, sr, bubble_style_color(*st), on);
         let lbl = shaper.shape(st.label(), (cell.width() - 8.0) as f32, 12.0);

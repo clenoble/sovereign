@@ -79,14 +79,16 @@ pub struct ProposedAction {
     /// This proposal's id (AT6).
     #[serde(default)]
     pub request_id: RequestId,
-    /// When the proposal expires, counted from when it was issued (AT6); a
-    /// host counts down to it. [`ProposedAction::NO_DEADLINE`] until set.
+    /// Always [`ProposedAction::NO_DEADLINE`] since v0.0.14: a question waits
+    /// for its answer with no time limit while its session is open (spec ch. 08,
+    /// C-WAIT; decided by the project owner, 2026-11-25), and no host counts
+    /// down to it. The field stays so older messages still read.
     #[serde(default = "no_deadline")]
     pub deadline: chrono::DateTime<chrono::Utc>,
 }
 
 impl ProposedAction {
-    /// The neutral deadline of a proposal not yet given one (the Unix epoch).
+    /// The neutral deadline every proposal carries (the Unix epoch).
     pub const NO_DEADLINE: chrono::DateTime<chrono::Utc> = chrono::DateTime::<chrono::Utc>::UNIX_EPOCH;
 }
 

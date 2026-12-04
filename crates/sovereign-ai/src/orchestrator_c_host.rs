@@ -12,8 +12,8 @@
 //!   object gone, it is refused. For Destruct, the target and everything it
 //!   contains (each document's revision included); for the other levels, the
 //!   target alone.
-//! - **AT6** — request ids and deadlines are given in
-//!   `Orchestrator::propose_bound` (orchestrator.rs).
+//! - **AT6** — request ids are given in `Orchestrator::propose_bound`
+//!   (orchestrator.rs); since C-WAIT a proposal carries no deadline.
 //! - **AT7** — [`Undo`], recorded by request id when a rename, a move or a
 //!   merge is carried out; [`Orchestrator::undo_request`] addresses the same
 //!   ids.
@@ -32,10 +32,6 @@ use sovereign_skills::{CoreSkill, SkillContext, SkillDocument, SkillOutput};
 
 use super::{after_word, clean_name, find_ascii_ci, quoted_spans, unresolved_outcome, NameError, Orchestrator, Prepared, ReadName, ThreadRef};
 use crate::document_titles::Unresolved;
-
-/// How long a proposal waits for its decision, from when it is issued (ch. 08,
-/// *Action Gravity*; AT6: the proposal carries the deadline).
-pub(super) const PROPOSAL_SECONDS: i64 = 120;
 
 /// AT4: how many times one request is proposed at most — the first proposal
 /// and the proposals again after a change. Beyond, nothing is done.

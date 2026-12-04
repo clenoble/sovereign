@@ -215,6 +215,9 @@ export interface CanvasDocDto {
 	spatial_y: number;
 	created_at: string;
 	modified_at: string;
+	/** C-DOC G32 (spec ch. 03): the time the card is shown at — the last edit,
+	 *  held to its thread's end date when the thread has ended (MG2). */
+	shown_at: string;
 	reliability_classification: string | null;
 	reliability_score: number | null;
 	source_url: string | null;
@@ -864,6 +867,9 @@ export type ReviewGesture = 'confirm' | 'dismiss' | 'take_back_dismissal' | 'tak
 
 export interface ReviewOutcomeDto {
 	rewritten: string[];
+	/** SW10 (v0.0.14): the documents that could not be rewritten now. Field by
+	 *  the test author of lot F. */
+	left?: string[];
 }
 
 /** SW6: how many suspected values wait; the status words, null when none. */

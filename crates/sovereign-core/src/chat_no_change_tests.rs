@@ -18,8 +18,10 @@
 //!
 //! - **C1** — `summary_line` writes a no-change write as
 //!   "No change: <tool> (<reason>)", never "Done" or ✓.
-//! - **C3** — the other lines are unchanged: "✓ Done: <tool>" for a write that
-//!   succeeded, failures and declines as before, "Answered (no changes made)"
+//! - **C3** — the other lines are unchanged: "Done: <tool>" for a write that
+//!   succeeded, "Failed: <tool> (<reason>)" for one that failed (both in words,
+//!   without the ✓ and ✗ before them, since 2026-11-26: a default font may lack
+//!   the signs), declines as before, "Answered (no changes made)"
 //!   for a turn with no write.
 //!
 //! Whether the chat loop fills the outcome correctly is tested through its
@@ -98,18 +100,17 @@ fn c1_mixed_writes_say_done_only_for_the_real_change() {
     ]);
     let s = o.summary_line();
     assert_eq!(s.matches("Done").count(), 1, "{s:?}");
-    assert_eq!(s.matches('✓').count(), 1, "{s:?}");
     assert!(s.contains("No change: move_document ('Seeds' is already in 'Garden')"), "{s:?}");
 }
 
 /// C3: the lines that are not about "no change" read exactly as before.
 #[test]
 fn c3_the_other_lines_are_unchanged() {
-    assert_eq!(turn(vec![write("rename_thread", WriteOutcome::Succeeded)]).summary_line(), "✓ Done: rename_thread");
-    assert_eq!(turn(vec![write("move_document", WriteOutcome::Succeeded)]).summary_line(), "✓ Done: move_document");
+    assert_eq!(turn(vec![write("rename_thread", WriteOutcome::Succeeded)]).summary_line(), "Done: rename_thread");
+    assert_eq!(turn(vec![write("move_document", WriteOutcome::Succeeded)]).summary_line(), "Done: move_document");
     assert_eq!(
         turn(vec![write("move_document", WriteOutcome::Failed("thread not found".into()))]).summary_line(),
-        "✗ Failed: move_document (thread not found)"
+        "Failed: move_document (thread not found)"
     );
     assert_eq!(turn(vec![write("rename_thread", WriteOutcome::Declined)]).summary_line(), "Declined: rename_thread");
     assert_eq!(turn(vec![]).summary_line(), "Answered (no changes made)");

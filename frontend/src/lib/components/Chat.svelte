@@ -3,6 +3,7 @@
 	import { app, confirmPendingAction, rejectPendingAction } from '$lib/stores/app.svelte';
 	import { chatMessage } from '$lib/api/commands';
 	import { renderMarkdown } from '$lib/utils/markdown';
+	import { outsideLinks } from '$lib/actions/outsideLinks';
 	import QuarantinedLogWindow from './QuarantinedLogWindow.svelte';
 	import { trackChatAnnouncements } from '$lib/utils/chatAnnouncer.svelte';
 
@@ -137,7 +138,7 @@
 						{/if}
 					</div>
 					{#if msg.role === 'assistant'}
-						<div class="text msg-markdown">{@html renderMarkdown(msg.text)}</div>
+						<div class="text msg-markdown" use:outsideLinks>{@html renderMarkdown(msg.text)}</div>
 					{:else}
 						<span class="text">{msg.text}</span>
 					{/if}

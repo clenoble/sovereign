@@ -91,15 +91,21 @@ need it too: the release notes say so.
 Run the full suites before calling anything green. `cargo check` never compiles test targets.
 
 ```bash
+cargo fetch --locked   # first: the editor's dependency tests read `cargo metadata --offline`
 cargo test --workspace --exclude sovereign-ai --locked -j 4
 cargo test -p sovereign-ai --no-default-features --features encrypted-log --locked -j 4
 cargo test -p sovereign-db --features encryption --locked -j 4
+cargo test -p sovereign-functions-test --locked -j 4   # the functions' test on the phone's store engine
 cargo check -p sovereign-app --no-default-features --features mobile --locked -j 4   # the APK's feature set
 cd frontend && npx vitest run
 ```
 
 - Without `--features encrypted-log`, the session-log tests are silently skipped; without
   `--features encryption`, the encrypted-store tests are.
+- `sovereign-functions-test` drives a person's journey through the functions every interface
+  calls, over a real encrypted store on disk that it closes and opens again. Built alone it uses
+  SurrealKV, the phone's engine; in the workspace run it uses RocksDB, the desktop's, since the
+  desktop crates turn it on and RocksDB wins when both are compiled in.
 - **Point `SOVEREIGN_DATA_DIR` at a temporary directory for test runs**, so nothing can reach
   a real workspace.
 - In-memory SurrealDB instances are isolated: each `create_db()` in memory mode is a fresh

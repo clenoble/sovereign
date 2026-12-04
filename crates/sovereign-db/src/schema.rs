@@ -1151,6 +1151,29 @@ impl Default for ReviewState {
     }
 }
 
+/// One of the person's mail additions (spec ch. 13, C-COMMS, CM15): a favourite, a contact's
+/// nature, a filing rule, one message's filing, a document linked to a contact. Its id
+/// (`mail_addition:<hash>`) is a hash of what it is about, computed by the mail crate from the
+/// identities it names (never a local record id); device sync carries the row. `value` is the mail
+/// crate's, opaque here, sealed at rest by the field-encryption layer (`value_nonce` set there);
+/// an undone addition is a tombstone, `deleted_at` set and its value empty.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MailAddition {
+    pub id: Option<Thing>,
+    pub value: String,
+    #[serde(default)]
+    pub value_nonce: Option<String>,
+    pub modified_at: DateTime<Utc>,
+    #[serde(default)]
+    pub deleted_at: Option<String>,
+}
+
+impl MailAddition {
+    pub fn id_string(&self) -> Option<String> {
+        self.id.as_ref().map(thing_to_raw)
+    }
+}
+
 /// A piece of personal information — either discovered during scanning
 /// (`stored_secret = false`) or deliberately stored by the user
 /// (`stored_secret = true`, the KeePass role). Value is encrypted at rest.

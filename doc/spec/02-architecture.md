@@ -206,6 +206,132 @@ v0.0.14, the email release, with mail. The other components move behind it later
 - **Models are not downloaded by the app.**
 - **The Python sidecars are reached on loopback only.** That is not egress, and the gate leaves it out.
 
+### The gate's first part, for mail — contract (LG)
+
+**Status:** ◐ Partial: the gate is built in the mail library (code: `crates/sovereign-comms/src/gate/`, 2026-11-26),
+and mail's engine reaches the network only through it; it is wired in no host yet. Not built until a host is: LG4's
+dialog, the account form naming the authority it pins, the gate's lines written to the session log, and LG7's line in
+the inbox. Specified, not yet built: the three lines below decided after the gate was read (a server's name in one
+form, LG4; an authority kept while another account needs it, LG6; a refusal with the session closed, LG7). For
+v0.0.14, with mail (ch. 13, C-COMMS). Decided by the project owner: one gate for all network egress (P14, 2026-11-13: « Oui, dès v0.0.13 », then moved with email to v0.0.14), the
+providers' authorities pinned (2026-11-13: « L'autorité du fournisseur »), and read-only (« Aucune écriture au
+serveur »). Its first part carries mail only; the other components move behind it in later releases, not scheduled.
+Mail's engine is written behind it from its first line.
+
+- **LG1 — Mail reaches the network only through the gate.** The mail engine opens no socket of its own: it asks the
+  gate for a connection, and the gate opens it. A source scan holds that no code of the mail engine, nor of the
+  crates it links for mail, opens a TCP or TLS connection outside the gate.
+- **LG2 — Every request carries a persona, a purpose and a consent.**
+  - **The persona** is the one whose account it is; a request under one persona never uses another's credential,
+    cursor or consent.
+  - **The purpose** is one of a closed list. In v0.0.14 it holds **fetch mail** only (listing folders, examining
+    them, fetching headers, bodies and an attachment the person promotes).
+  - **The consent** is the person's own act that allows it: the account added in the form allows fetching that
+    account's mail from its configured server.
+
+  A request missing any of the three is refused, and nothing leaves. **No request is made for a persona whose
+  session is not open:** a persona switch ends that persona's connections, as it withdraws its questions (ch. 08,
+  AT13).
+- **LG3 — Sending is refused.** The gate refuses any request whose purpose is sending, and any connection to a
+  submission port (25, 465, 587) whatever its stated purpose. So « read-only » is a property of the build, tested
+  at the gate, and not only of an interface (C-COMMS CM1, CM23).
+- **LG4 — TLS from the first byte; the provider's authority pinned, on top of normal validation; the credential
+  last.**
+  - **Implicit TLS only** (IMAP on port 993): no plain connection, and no upgrade of a plain one in place.
+  - **Normal validation first:** the server's certificate chain is checked against the system's trusted roots and
+    the server's name.
+  - **Then the pin, as a second validation** whose only trust anchors are the roots pinned for that provider, so
+    that the answer does not depend on the path a library builds through a cross-sign.
+  - **The credential leaves last,** only after both validations pass. The pin is the provider's
+    certificate authority, as a **set of its roots**, never an intermediate, which rotates, and never a single root.
+    Each authority adds a root generation every few years.
+  - **Read from the live chains on 2026-11-26:**
+    - Gmail's `imap.gmail.com` is issued by Google Trust Services (intermediate WE2, root GTS Root R4,
+      cross-signed by GlobalSign Root CA);
+    - Fastmail's `imap.fastmail.com` by Let's Encrypt (intermediate YR1, root ISRG Root YR, cross-signed by ISRG
+      Root X1).
+
+    The pinned sets are their authorities' published roots: the five roots Google Trust Services operates (GTS Root
+    R1 to R4, and GlobalSign R4), and the Internet Security Research Group's roots. They are read again from each
+    authority's own list when the gate is built (for Google, `pki.goog/roots.pem`, whose entries name their operating
+    authority), never from a browser's bundle: on 2026-11-26 Google's list held GTS Root R2 and Mozilla's bundle did
+    not. A chain to a root that normal validation does not know still fails the first validation.
+  - **Each pinned root is held by its SHA-256 fingerprint,** so that a root swapped for another of the same name
+    fails, and anyone can compare it with the authority's own list. Read on 2026-11-26 from each authority's list
+    (`pki.goog/roots.pem`; `letsencrypt.org/certificates`), and compared once with the Mozilla bundle already in
+    the build where it holds the root:
+
+    | Root | SHA-256 | Also in the Mozilla bundle |
+    |---|---|---|
+    | GTS Root R1 | `D947432ABDE7B7FA90FC2E6B59101B1280E0E1C7E4E40FA3C6887FFF57A7F4CF` | yes, the same |
+    | GTS Root R2 | `8D25CD97229DBF70356BDA4EB3CC734031E24CF00FAFCFD32DC76EB5841C7EA8` | no: Google's list alone |
+    | GTS Root R3 | `34D8A73EE208D9BCDB0D956520934B4E40E69482596E8B6F73C8426B010A6F48` | yes, the same |
+    | GTS Root R4 | `349DFA4058C5E263123B398AE795573C4E1313C83FE68F93556CD5E8031B3C7D` | yes, the same |
+    | GlobalSign R4 (ECC Root CA - R4) | `B085D70B964F191A73E4AF0D54AE7A0E07AAFDAF9B71DD0862138AB7325A24A2` | yes, the same |
+    | ISRG Root X1 | `96BCEC06264976F37460779ACF28C5A7CFE8A3C0AAE11A8FFCEE05C0BDDF08C6` | yes, the same |
+    | ISRG Root X2 | `69729B8E15A86EFC177A57AFB7171DFC64ADD28C2FCA8CF1507E34453CCB1470` | yes, the same |
+    | ISRG Root YR | `E57B7E6F150C419102E8D5C055729FF967B9D1A829BF00CEC89CA604EBF4A86F` | no: Let's Encrypt's list alone |
+    | ISRG Root YE | `E14FFCAD5B0025731006CAA43A121A22D8E9700F4FB9CF852F02A708AA5D5666` | no: Let's Encrypt's list alone |
+
+    A root added to an authority's list is added here by its fingerprint, with the date it was read.
+  - **A server's name is read in one form:** in lower case, without a final dot. That one form is matched against the
+    list of providers, the consents and the authorities kept, and given to TLS, so that `IMAP.Gmail.com.` meets
+    Gmail's pinned set and is not pinned anew as another provider. Decision made by Claude Fable 5.2 (2026-11-26),
+    based on principles set by the project owner (2026-11-14).
+  - **A chain that ends outside the pinned set** blocks the connection. The person is told, in a dialog of the kind
+    of SQ1 (ch. 12), which server, which authority it presented, and which was expected. She can accept the new
+    authority for that provider, a consent kept under her persona (LG6), or refuse. Nothing is fetched until she
+    answers.
+  - **An account on another provider** is pinned at its first connection to the authority its chain presents, after
+    that connection passes normal validation. The account's form names, in words, the authority it pins, and adding
+    the account is her consent. Nothing of the credential leaves before both checks. Decision made by Claude Fable
+    5.2 (2026-11-26), based on principles set by the project owner (2026-11-14).
+- **LG5 — Public addresses only, and every wait bounded.** As `net_guard` already holds for the browser, a mail
+  server's name that resolves to a private, loopback or link-local address is refused; the account form says so (a
+  mail server on her own network is not reached in v0.0.14). Name resolution, the connection and each read have a
+  time bound, so a server that stops answering holds no window and no fetch.
+- **LG6 — What the gate keeps names its persona.** The consents (an account's, an accepted authority's) are kept under
+  the persona that gave them, encrypted, with their date, and deleted with the persona or the account. They are
+  among the stores the release gate walks (C-COMMS CM22).
+  - **An authority kept for a server is deleted with an account only when no other account of that persona is on that
+    server**, a server being its name in LG4's one form, whatever its port. Otherwise the account that remains would meet a first connection again, and pin whatever is presented,
+    without a word. Decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project owner
+    (2026-11-14).
+- **LG7 — The gate keeps an account of what left.** Each request it lets through, and each it refuses, is written to
+  the session log (ch. 08, *Session log*) with its persona, purpose, server and outcome, and never its content or a
+  credential. A request is written in its own persona's log, never in another's. **A request with no persona** is
+  refused (LG2) and belongs to no persona's log: it is written to no session log, and counted by the gate where a
+  test can read it, since a line naming its server in a log another persona can read would tell that persona of an
+  account. **A request refused while its persona's session is not open**, whatever the reason it is refused for, is
+  held the same way, since no log of that persona is there to hold it: written to no session log, and counted by the
+  gate, apart from the requests with no persona. Decision made by Claude Fable 5.2
+  (2026-11-26), based on principles set by the project owner (2026-11-14). **In the shell the persona's session log
+  is opened at the unlock,** with its key, and has its one writer from then; each line of the gate is written as it
+  comes, whether or not she uses the assistant, and the assistant, when it is built, writes through that same writer.
+  So the fetch at the unlock (C-COMMS CM27) is in her log even in a session where she never opens the chat. Decision
+  made by Claude Fable 5.2 (2026-11-28), based on principles set by the project owner (2026-11-14). A refusal is also said in the inbox where
+  it stops a fetch: which account, and why.
+
+**What a screen reader and the keyboard reach:** LG4's dialog, named by its title, its description as its value, its
+buttons « Refuse » and « Trust {authority} for {server} » (C-COMMS CM26, so that the button itself says what is
+trusted and for which server), the focus starting on « Refuse » (SQ3), its keys. It is « in the
+tree, not heard » until someone hears it.
+
+**Its tests:**
+- LG1 by behaviour: with the gate refusing everything, a local listener standing in for the server sees no
+  connection from a full sync; and a source scan of the mail engine;
+- requests without a persona, a purpose or a consent, refused, and nothing on the wire (LG2);
+- a sending purpose and a submission port, refused (LG3);
+- chains that end in and out of a pinned set, at a local TLS server with test roots; a plain port refused; no
+  credential on the wire before both validations; the shipped sets equal to LG4's table, root by root, by
+  fingerprint (LG4); a listed provider's name with a final dot, or in capitals, meets the same pinned set (LG4);
+- private and loopback addresses, a slow name server, a server that stops answering mid-read (LG5);
+- a persona switch, which ends that persona's connections (LG2);
+- the consents' store read by another persona: nothing (LG6); two accounts of one persona on one server, one deleted,
+  and the other still meets the authority kept (LG6);
+- the log's lines, without content or credential (LG7); a request with no persona, and one whose session is closed,
+  each written to no log and counted apart (LG7).
+
 ## Data flow of a request
 
 **Status:** ✅ Built (code: `crates/sovereign-ai/src/orchestrator.rs`).
@@ -282,7 +408,8 @@ beside it, or on `PATH`; only an NVIDIA driver is required on the user's machine
 
 ### Native shell (`sovereign-shell`)
 
-**Status:** ◐ Partial — CPU-only, email switched off, no voice/vision/GPU (code:
+**Status:** ◐ Partial — CPU-only, email read-only (reading on since v0.0.14, sending compiled off), no
+voice/vision/GPU (code:
 `crates/sovereign-shell/Cargo.toml`, `src/comms.rs`).
 
 The shell's only feature of its own is `dev-switches` (below), off by default and never in a

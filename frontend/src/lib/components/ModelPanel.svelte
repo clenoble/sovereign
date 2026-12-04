@@ -62,7 +62,7 @@
 	>
 		<div class="panel-header">
 			<span class="panel-title">Models</span>
-			<button class="close-btn" onclick={() => app.modelPanelVisible = false}>&#x2715;</button>
+			<button class="close-btn" onclick={() => app.modelPanelVisible = false} aria-label="Close">&#x2715;</button>
 		</div>
 
 		{#if error}

@@ -277,6 +277,8 @@ pub(crate) fn deck_roles(pos: &[(f64, usize)], zoom: f64) -> Vec<DeckRole> {
         by_lane.entry(*lane).or_default().push(i);
     }
     for idxs in by_lane.values_mut() {
+        // A stable sort: cards at the same x keep the order they were given
+        // in, the document service's (G32), so the front is the latest.
         idxs.sort_by(|&a, &b| {
             pos[a].0.partial_cmp(&pos[b].0).unwrap_or(std::cmp::Ordering::Equal)
         });
@@ -679,7 +681,12 @@ pub(crate) async fn load_workspace_full(
     service: Option<&sovereign_docs::DocumentService>,
     shaper: &mut TextShaper,
 ) -> Option<Workspace> {
-    let docs = db.list_documents(None).await.ok()?;
+    let mut docs = db.list_documents(None).await.ok()?;
+    // C-DOC G32 (spec ch. 03; decided by the project owner, 2026-11-25): the
+    // cards in the document service's one order, earliest first, so that the
+    // last card of a deck — its front ([`deck_roles`]) — is the latest in
+    // that order, even among edits of the same second.
+    docs.sort_by_cached_key(sovereign_docs::time_key_of_row);
     let threads: Vec<sovereign_db::schema::Thread> =
         db.list_threads().await.unwrap_or_default().into_iter().filter(|t| t.deleted_at.is_none()).collect();
     if docs.is_empty() && threads.is_empty() {
@@ -705,13 +712,16 @@ pub(crate) async fn load_workspace_full(
     let mut lane_names: Vec<String> = Vec::with_capacity(lanes.thread_count() + 1);
     for t in threads.iter().filter(|t| t.id.is_some()) {
         // Plaintext name when decrypted (real app clears the nonce on read);
-        // a lock placeholder in raw/no-auth mode where it stays ciphertext.
+        // « Locked » in raw/no-auth mode, where it stays ciphertext.
         if t.name_nonce.is_none() {
             lane_names.push(t.name.clone());
         } else {
             let id = t.id_string().unwrap_or_default();
             let short: String = id.rsplit(':').next().unwrap_or("?").chars().take(4).collect();
-            lane_names.push(format!("\u{1f512} {short}"));
+            // Named in words, not by a lock sign (spec ch. 12, C-SHOW;
+            // decision made by Claude Fable 5.2 (2026-11-26), based on
+            // principles set by the project owner (2026-11-14)).
+            lane_names.push(format!("Locked: {short}"));
         }
     }
 
@@ -751,13 +761,11 @@ pub(crate) async fn load_workspace_full(
         };
         // C-MERGE MG2: a card of an ended thread is drawn no later than its
         // end date, even when edited after the merge.
-        let shown_at = match lanes.ended_at(lane) {
-            Some(end) => d.modified_at.timestamp().min(end.timestamp()),
-            None => d.modified_at.timestamp(),
-        };
+        // The shown time is the document service's (G32).
+        let shown_at = sovereign_docs::shown_time(d.modified_at, lanes.ended_at(lane)).timestamp();
         let x = x_of_ts(shown_at, ref_ts);
         // A title still under its nonce is ciphertext (raw / no-auth
-        // mode): a lock placeholder. Read through the encrypted store the
+        // mode): « Locked » and its id. Read through the encrypted store the
         // nonce is cleared, and the title is the plaintext — possibly
         // empty, which is a title like any other (T10: shown Untitled) —
         // its tokens shown as their labels (L2).
@@ -765,7 +773,10 @@ pub(crate) async fn load_workspace_full(
             shown_title(service, &id, &d.title).await
         } else {
             let short: String = id.rsplit(':').next().unwrap_or("?").chars().take(6).collect();
-            format!("\u{1f512} {short}")
+            // In words, as the lane's (decision made by Claude Fable 5.2
+            // (2026-11-26), based on principles set by the project owner
+            // (2026-11-14)).
+            format!("Locked: {short}")
         };
         // Adoption step 1: the card shows the document's text read through
         // the v2 model (a v1 envelope used to show as JSON, a v2 document
@@ -775,7 +786,7 @@ pub(crate) async fn load_workspace_full(
             // C-SWEEP SW5: its tokens as their labels, never raw.
             (shown_text(service, &id, &d.content).await, d.content.clone())
         } else if !d.content.is_empty() {
-            let lock = "\u{1f512} Encrypted — this document unlocks after login.".to_string();
+            let lock = "Encrypted — this document unlocks after login.".to_string();
             (lock.clone(), lock)
         } else {
             ("(empty document)".to_string(), String::new())
@@ -826,28 +837,58 @@ pub(crate) fn parallelogram(sx: f64, sy: f64, sw: f64, sh: f64, lean: f64) -> Be
 
 /// One of the [`HUE_COUNT`] hues (a lane's, by [`lane_hues`]; a contact
 /// avatar's, by its own index).
+/// The table is PL3's (spec ch. 12, *The palette*), in `theme::meaning`.
 pub(crate) fn hue_color(hue: usize) -> Color {
-    const HUES: [(u8, u8, u8); HUE_COUNT] = [
-        (64, 110, 180), (90, 150, 110), (170, 120, 70), (150, 90, 150),
-        (70, 150, 160), (180, 100, 100), (110, 120, 170), (140, 150, 80),
-        (100, 140, 160), (160, 110, 130), (90, 130, 90), (130, 110, 160),
-    ];
-    let (r, g, b) = HUES[hue % HUES.len()];
-    Color::from_rgb8(r, g, b)
+    let hues = &crate::theme::meaning::LANE_HUES;
+    hues[hue % hues.len()]
 }
 
-/// The Unfiled lane's colour: a neutral grey, no thread's hue.
-pub(crate) const UNFILED_COLOR: Color = Color::from_rgb8(128, 128, 128);
+/// The Unfiled lane's colour: a neutral grey, no thread's hue (PL3).
+pub(crate) const UNFILED_COLOR: Color = crate::theme::meaning::UNFILED;
 
-/// Each lane's colour (index = lane), for the lanes of `lanes`: a thread's
-/// lane in its hue (N7, [`lane_hues`]), the Unfiled lane in grey. The band,
-/// the label, the links and the minimap row all read it.
-pub(crate) fn lane_colors(lanes: &LaneMap) -> Vec<Color> {
-    let mut out: Vec<Color> = lane_hues(lanes.thread_ids()).into_iter().map(hue_color).collect();
+/// Each lane's hue (index = lane), for the lanes of `lanes`: a thread's lane
+/// its hue's index (N7, [`lane_hues`]), the Unfiled lane `None`.
+pub(crate) fn lane_hue_choices(lanes: &LaneMap) -> Vec<Option<usize>> {
+    let mut out: Vec<Option<usize>> = lane_hues(lanes.thread_ids()).into_iter().map(Some).collect();
     if lanes.unfiled_lane().is_some() {
-        out.push(UNFILED_COLOR);
+        out.push(None);
     }
     out
+}
+
+/// Each lane's colour (index = lane), for the lanes of `lanes`: a thread's
+/// lane in its hue (N7, [`lane_hues`]), the Unfiled lane in grey. The label,
+/// the links and the minimap row read it; the band is [`lane_band`].
+pub(crate) fn lane_colors(lanes: &LaneMap) -> Vec<Color> {
+    lane_hue_choices(lanes).into_iter().map(|h| h.map_or(UNFILED_COLOR, hue_color)).collect()
+}
+
+/// A lane's band as it is seen, opaque (spec ch. 12, *The palette*, PL4), for
+/// the hue `hue` of PL3's table (`None`: the Unfiled lane) on the lane of index
+/// `lane`. Dark: the hue at 0.34 over `lane_even` or `lane_odd`, alternating.
+/// Light: the hue's own light colour, from PL4's two tables (even, odd).
+pub(crate) fn lane_band(hue: Option<usize>, lane: usize, p: &crate::theme::Palette) -> Color {
+    use crate::theme::meaning::{DARK_BAND_ALPHA, LIGHT_BAND_EVEN, LIGHT_BAND_ODD};
+    let even = lane % 2 == 0;
+    if p.dark {
+        let colour = hue.map_or(UNFILED_COLOR, hue_color);
+        let under = if even { p.lane_even } else { p.lane_odd };
+        crate::theme::blend(colour, DARK_BAND_ALPHA, under)
+    } else {
+        // The tables' last entry is the Unfiled lane's.
+        let i = hue.map_or(HUE_COUNT, |h| h % HUE_COUNT);
+        if even {
+            LIGHT_BAND_EVEN[i]
+        } else {
+            LIGHT_BAND_ODD[i]
+        }
+    }
+}
+
+/// A card's outline under its provenance border (PL5): none in the dark theme,
+/// 1 px of `card_edge` in the light theme.
+pub(crate) fn card_outline(p: &crate::theme::Palette) -> Option<Color> {
+    (!p.dark).then_some(p.card_edge)
 }
 
 // ---- Overlays (free fns: borrow only the fields they need) --------------

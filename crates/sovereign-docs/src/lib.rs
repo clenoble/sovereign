@@ -17,6 +17,8 @@
 //!   inside the store, streamed and bounded reads;
 //! - [`hosts`] — what every host runs over the service (the purge tick, the
 //!   trash listing);
+//! - [`lanes`] — a lane in time order, and the time each document is shown
+//!   at (G32);
 //! - [`orphans`] — live documents whose thread was deleted here (S5-12);
 //! - [`threads`] — the one thread-write path (THREAD-sync S1–S7);
 //! - [`unlock_migration`] — the one-time migration at unlock (adoption
@@ -27,6 +29,7 @@
 pub mod history_names;
 pub mod host;
 pub mod hosts;
+pub mod lanes;
 pub mod media;
 mod media_pass;
 mod moves;
@@ -65,6 +68,7 @@ pub use media::{
     NeutralisedReason, StoredMedium, MEDIA_SIZE_CAP, MEDIUM_SNIFF_BYTES, SVG_SNIFF_BYTES, neutralised_reason_of,
 };
 pub use media_pass::{media_pass_task, run_media_pass_at_unlock, MediaPassRun, MEDIA_PASS_FAILED, MEDIA_PASS_RECORD_KEY};
+pub use lanes::{rows_in_time, shown_time, time_key, time_key_of_row, InTime, TimeKey};
 pub use orphans::{OrphanResolution, OrphanResolved, OrphanedDocument};
 pub use threads::{parse_thread_stamp, seed_threads, thread_order, THREAD_MARKER_AFTER_DAYS};
 pub use service::DocumentService;

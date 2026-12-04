@@ -1,5 +1,12 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import { webAddressOf } from './outsideLink';
+
+/** C-PAGE PG3 (spec ch. 12): a link stays a link only when it acts in the
+ *  page, a fragment (it scrolls) or a web address (the host asks, PG2). */
+function keepsLink(href: string): boolean {
+	return href.startsWith('#') || webAddressOf(href) !== null;
+}
 
 marked.use({
 	breaks: true,
@@ -11,21 +18,25 @@ marked.use({
 		html({ text }: { text: string }) {
 			const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 			return `<span class="escaped-html">// ${escaped.trim()}</span>`;
+		},
+		// Any other link is its text, then its address as plain text, as the
+		// HTML export does for a link it does not keep.
+		link(token) {
+			if (keepsLink(token.href)) return false;
+			const text = this.parser.parseInline(token.tokens);
+			return `${text} (${escapeHtml(token.href)})`;
 		}
 	}
 });
 
-// AI- and document-sourced markdown can contain links to arbitrary origins.
-// Without this hook a click navigates the MAIN app webview (which holds the
-// IPC bridge) off-app — a phishing/UI-spoof vector. Force external links into
-// a new context and sever the opener relationship.
+// What the renderer keeps as a link is all that may stay one: an `<a>` whose
+// address is neither a fragment nor a web address loses it. A click on a kept
+// web link is the host's to answer (PG2); the main window's barrier (PG1)
+// holds whatever the page does.
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 	if (node.tagName === 'A' && node.hasAttribute('href')) {
-		const href = node.getAttribute('href') ?? '';
-		if (/^https?:\/\//i.test(href)) {
-			node.setAttribute('target', '_blank');
-			node.setAttribute('rel', 'noopener noreferrer');
-		}
+		if (!keepsLink(node.getAttribute('href') ?? '')) node.removeAttribute('href');
+		node.removeAttribute('target');
 	}
 });
 

@@ -437,6 +437,8 @@ pub async fn save_web_page(
         spatial_y: created.spatial_y,
         created_at: created.created_at.to_rfc3339(),
         modified_at: created.modified_at.to_rfc3339(),
+        // A new document goes to a thread that has not ended (MG3): shown at its edit.
+        shown_at: created.modified_at.to_rfc3339(),
         reliability_classification: created.reliability_classification,
         reliability_score: created.reliability_score,
         source_url: created.source_url,

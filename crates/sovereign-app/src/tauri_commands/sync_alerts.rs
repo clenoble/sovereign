@@ -49,6 +49,21 @@ fn row_table_restorable(table: &str) -> bool {
     matches!(table, "thread" | "contact" | "pii_record")
 }
 
+/// Whether a line offers « Restore » (ch. 05, v2.0.214): as the sync layer says, none for a secret
+/// she removed; without the sync layer, by its table, as before.
+async fn offers_restore(db: &dyn sovereign_db::GraphDB, r: &sovereign_db::schema::RowRecovery) -> bool {
+    #[cfg(feature = "p2p")]
+    {
+        let _ = row_table_restorable;
+        sovereign_p2p::sync_service::previous_value_offers_restore(db, &r.id_string().unwrap_or_default()).await
+    }
+    #[cfg(not(feature = "p2p"))]
+    {
+        let _ = db;
+        row_table_restorable(&r.table)
+    }
+}
+
 /// `peer id -> device name` for the paired devices.
 #[allow(unused_variables)]
 pub(crate) async fn device_names(state: &AppState) -> std::collections::HashMap<String, String> {
@@ -160,6 +175,7 @@ async fn row_label(db: &dyn GraphDB, table: &str, row_id: &str) -> String {
         "message" => "A message".into(),
         "conversation" => "A conversation".into(),
         "suggested_link" => "A suggested link".into(),
+        "mail_addition" => "An addition to your mail".into(),
         other => format!("An item ({other})"),
     }
 }
@@ -176,13 +192,14 @@ pub async fn list_previous_values(
     recs.sort_by(|a, b| b.overwritten_at.cmp(&a.overwritten_at));
     let mut out = Vec::with_capacity(recs.len());
     for r in recs {
+        let can_restore = offers_restore(state.db.as_ref(), &r).await;
         out.push(PreviousValueDto {
             id: r.id_string().unwrap_or_default(),
             label: row_label(state.db.as_ref(), &r.table, &r.row_id).await,
             device_name: names.get(&r.peer).cloned().unwrap_or_default(),
             device: r.peer,
             at: r.overwritten_at.to_rfc3339(),
-            can_restore: row_table_restorable(&r.table),
+            can_restore,
         });
     }
     Ok(out)

@@ -24,7 +24,7 @@ use chrono::{DateTime, Utc};
 
 use crate::error::DbResult;
 use crate::schema::{
-    ChannelType, Commit, Contact, Conversation, Document, DocumentPatch, PurgeMarker, Entity, EntityKind, Message, Milestone,
+    ChannelType, Commit, Contact, Conversation, Document, DocumentPatch, PurgeMarker, Entity, EntityKind, MailAddition, Message, Milestone,
     PiiRecord, ReadStatus, RelatedTo, RelationType, ReviewState, RowRecovery, ShareRecord,
     SourceRef, SuggestedLink, SuggestionSource, SuggestionStatus, Thread,
 };
@@ -252,6 +252,9 @@ impl GraphDB for ArcWrapper {
     async fn list_thread_choices_raw(&self) -> DbResult<Vec<serde_json::Value>> { self.0.list_thread_choices_raw().await }
     async fn list_entities_including_deleted(&self) -> DbResult<Vec<Entity>> { self.0.list_entities_including_deleted().await }
     async fn list_pii_records_including_deleted(&self) -> DbResult<Vec<PiiRecord>> { self.0.list_pii_records_including_deleted().await }
+    async fn put_mail_addition(&self, id: &str, row: MailAddition) -> DbResult<()> { self.0.put_mail_addition(id, row).await }
+    async fn get_mail_addition(&self, id: &str) -> DbResult<MailAddition> { self.0.get_mail_addition(id).await }
+    async fn list_mail_additions_including_deleted(&self) -> DbResult<Vec<MailAddition>> { self.0.list_mail_additions_including_deleted().await }
     async fn list_contacts_including_deleted(&self) -> DbResult<Vec<Contact>> { self.0.list_contacts_including_deleted().await }
     async fn list_messages_including_deleted(&self) -> DbResult<Vec<Message>> { self.0.list_messages_including_deleted().await }
     async fn list_conversations_including_deleted(&self) -> DbResult<Vec<Conversation>> { self.0.list_conversations_including_deleted().await }
@@ -445,6 +448,9 @@ impl GraphDB for LayeredGraphDB {
     async fn list_thread_choices_raw(&self) -> DbResult<Vec<serde_json::Value>> { self.current().list_thread_choices_raw().await }
     async fn list_entities_including_deleted(&self) -> DbResult<Vec<Entity>> { self.current().list_entities_including_deleted().await }
     async fn list_pii_records_including_deleted(&self) -> DbResult<Vec<PiiRecord>> { self.current().list_pii_records_including_deleted().await }
+    async fn put_mail_addition(&self, id: &str, row: MailAddition) -> DbResult<()> { self.current().put_mail_addition(id, row).await }
+    async fn get_mail_addition(&self, id: &str) -> DbResult<MailAddition> { self.current().get_mail_addition(id).await }
+    async fn list_mail_additions_including_deleted(&self) -> DbResult<Vec<MailAddition>> { self.current().list_mail_additions_including_deleted().await }
     async fn list_contacts_including_deleted(&self) -> DbResult<Vec<Contact>> { self.current().list_contacts_including_deleted().await }
     async fn list_messages_including_deleted(&self) -> DbResult<Vec<Message>> { self.current().list_messages_including_deleted().await }
     async fn list_conversations_including_deleted(&self) -> DbResult<Vec<Conversation>> { self.current().list_conversations_including_deleted().await }

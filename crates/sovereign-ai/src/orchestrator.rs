@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use anyhow::Result;
 use sovereign_core::config::AiConfig;
@@ -47,6 +46,11 @@ pub struct OrchestratorStatePaths {
     pub beacon: PathBuf,
 }
 
+/// The line a chat trace shows in the place of a mail tool's result (`search_messages`,
+/// `list_contacts`): mail was read, and nothing of it is kept in the trace, which is a document
+/// that travels (decided by the project owner, 2026-11-27).
+const MAIL_ROUND_IN_TRACE: &str = "Mail was read here. A trace keeps nothing of a message or a contact.";
+
 impl OrchestratorStatePaths {
     /// The state paths of `persona` under the data directory `base`.
     pub fn for_persona(base: &std::path::Path, persona: sovereign_core::auth::PersonaKind) -> Self {
@@ -66,7 +70,7 @@ pub struct Orchestrator {
     event_tx: std::sync::mpsc::Sender<OrchestratorEvent>,
     /// The session log, replaced post-login by the encrypted one
     /// (set_session_log_key), or turned off if that open fails (lot 0.6).
-    session_log: SessionLogSlot,
+    session_log: Arc<SessionLogSlot>,
     decision_rx: Option<tokio::sync::Mutex<tokio::sync::mpsc::Receiver<ActionDecision>>>,
     /// C-HOST AT6: decisions bound to their proposal by its request id. A
     /// decision carrying another proposal's id answers nothing.
@@ -98,10 +102,10 @@ pub struct Orchestrator {
     /// waits on it as well as on the user's decision, so a switch ends it,
     /// and nothing of it is recorded under the persona that follows.
     session: tokio::sync::watch::Sender<u64>,
-    /// Spec ch. 08, AT13: one question with a deadline at a time. Both kinds,
+    /// Spec ch. 08, AT13: one question at a time. Both kinds,
     /// the action confirmation and the injection gate's choice, hold it from
     /// before they are sent until they end, so a second question, from any
-    /// turn, waits its turn unsent and its deadline has not started. Taken
+    /// turn, waits its turn unsent. Taken
     /// before the question's own receiver locks.
     question: tokio::sync::Mutex<()>,
     /// The persona's session-log beacon, outside `profile_dir`: with
@@ -129,6 +133,9 @@ pub struct Orchestrator {
     /// Mutex so the setter can be `&self` (orchestrator lives behind Arc).
     /// User-scoped (same on every paired device) as of v0.0.5.
     pii_account_key: Mutex<Option<Arc<sovereign_crypto::account_key::AccountKey>>>,
+    /// C-COMMS CM11: where the assistant's mail tools read the persona's mail (her mail store, in
+    /// the shell). Without it, the tools say mail is not available.
+    mail_source: Mutex<Option<Arc<dyn sovereign_comms::mail_for_model::MailSource>>>,
     /// The document service (C-DOC) over the persona's store, installed at
     /// login by `set_document_service`. Restores go through it (adoption step
     /// 2: the current state is versioned first); `None` while locked.
@@ -164,7 +171,7 @@ impl Orchestrator {
         let OrchestratorStatePaths { dir: profile_dir, beacon } = paths;
         #[cfg(not(feature = "encrypted-log"))]
         let _ = beacon;
-        let session_log = SessionLogSlot::open(&profile_dir);
+        let session_log = Arc::new(SessionLogSlot::open(&profile_dir));
 
         // Load persistent user profile
         let profile = match UserProfile::load(&profile_dir) {
@@ -217,6 +224,7 @@ impl Orchestrator {
             model_dir,
             n_gpu_layers,
             pii_account_key: Mutex::new(None),
+            mail_source: Mutex::new(None),
             docs: Mutex::new(None),
             #[cfg(feature = "p2p")]
             p2p_command_tx: Mutex::new(None),
@@ -278,7 +286,7 @@ impl Orchestrator {
             classifier: tokio::sync::Mutex::new(IntentClassifier::new(AiConfig::default())),
             db,
             event_tx,
-            session_log: SessionLogSlot::open(&profile_dir),
+            session_log: Arc::new(SessionLogSlot::open(&profile_dir)),
             decision_rx: None,
             request_decision_rx: None,
             next_request_id: c_host::first_request_id(),
@@ -301,6 +309,7 @@ impl Orchestrator {
             model_dir: String::new(),
             n_gpu_layers: 0,
             pii_account_key: Mutex::new(None),
+            mail_source: Mutex::new(None),
             docs: Mutex::new(None),
             #[cfg(feature = "p2p")]
             p2p_command_tx: Mutex::new(None),
@@ -410,6 +419,24 @@ impl Orchestrator {
         if let Ok(mut guard) = self.pii_account_key.lock() {
             *guard = Some(key);
         }
+    }
+
+    /// C-COMMS CM11: where the assistant's mail tools (`search_messages`, `list_contacts`) read the
+    /// persona's mail. Nothing else in the assistant reads it.
+    pub fn set_mail_source(&self, source: Arc<dyn sovereign_comms::mail_for_model::MailSource>) {
+        if let Ok(mut guard) = self.mail_source.lock() {
+            *guard = Some(source);
+        }
+    }
+
+    /// Whether the assistant's mail tools have a source to read (C-COMMS: given by the host when
+    /// mail is switched on, CM23).
+    pub fn has_mail_source(&self) -> bool {
+        self.mail_source().is_some()
+    }
+
+    pub(crate) fn mail_source(&self) -> Option<Arc<dyn sovereign_comms::mail_for_model::MailSource>> {
+        self.mail_source.lock().ok().and_then(|g| g.clone())
     }
 
     /// C-SWEEP SW3: what masking at read needs, read now from the persona's
@@ -819,7 +846,7 @@ impl Orchestrator {
                     ));
 
                     // Emit the proposal and wait for the user's decision (AT6:
-                    // its own request id, its deadline counted from now).
+                    // its own request id; C-WAIT: no deadline).
                     let (request_id, decision) = self.propose_bound(proposal).await;
                     if session_ended(&decision) {
                         // C-AREA AR4: the persona that proposed it is gone;
@@ -866,8 +893,10 @@ impl Orchestrator {
                             self.emit_executed(&intent.action, outcome);
                         }
                         ActionDecision::Reject(reason) => {
-                            // Record rejection in trust tracker (resets counter) + persist
-                            if let Ok(mut trust) = self.trust.lock() {
+                            // Her own rejection resets the counter; a refusal
+                            // nobody gave records nothing against trust (QW2).
+                            let answered = !answered_by_nobody(&reason);
+                            if let Some(mut trust) = self.trust.lock().ok().filter(|_| answered) {
                                 trust.record_rejection(crate::trust::WORKFLOW_QUERY, &intent.action);
                                 if let Err(e) = trust.save(&self.state_dir()) {
                                     tracing::warn!("Failed to save trust state: {e}");
@@ -1321,7 +1350,9 @@ impl Orchestrator {
                                     (format!("[{}] {}", result.tool_name, fenced), came_of_it)
                                 }
                                 ActionDecision::Reject(reason) => {
-                                    if let Ok(mut trust) = self.trust.lock() {
+                                    // QW2: only her own rejection resets the count.
+                                    let answered = !answered_by_nobody(&reason);
+                                    if let Some(mut trust) = self.trust.lock().ok().filter(|_| answered) {
                                         trust.record_rejection(
                                             crate::trust::WORKFLOW_CHAT,
                                             &call.name,
@@ -1333,14 +1364,32 @@ impl Orchestrator {
                                     let _ = self.event_tx.send(OrchestratorEvent::BubbleState(
                                         BubbleVisualState::ProcessingOwned,
                                     ));
-                                    writes.push(WriteResult {
-                                        tool: call.name.clone(),
-                                        outcome: WriteOutcome::Declined,
-                                    });
-                                    (
-                                        format!("[{}] Action rejected by user: {}", call.name, reason),
-                                        crate::chat_trace::TraceStep::Declined,
-                                    )
+                                    if answered {
+                                        writes.push(WriteResult {
+                                            tool: call.name.clone(),
+                                            outcome: WriteOutcome::Declined,
+                                        });
+                                        (
+                                            format!("[{}] Action rejected by user: {}", call.name, reason),
+                                            crate::chat_trace::TraceStep::Declined,
+                                        )
+                                    } else {
+                                        // QW2: nobody answered. It is not her decline: the
+                                        // Chat says « Failed: <tool> (no answer: <reason>) »,
+                                        // the model is told it was not carried out, and the
+                                        // turn's trace that no decision was recorded.
+                                        // Decision made by Claude Fable 5.2 (2026-11-26),
+                                        // based on principles set by the project owner
+                                        // (2026-11-14).
+                                        writes.push(WriteResult {
+                                            tool: call.name.clone(),
+                                            outcome: WriteOutcome::Failed(format!("no answer: {reason}")),
+                                        });
+                                        (
+                                            format!("[{}] Not carried out: no answer ({})", call.name, reason),
+                                            crate::chat_trace::TraceStep::Proposed,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1353,7 +1402,11 @@ impl Orchestrator {
                         let mask = self.read_mask().await;
                         let result = match self.diagnosis_tool(call) {
                             Some(r) => r,
-                            None => crate::tools::execute_tool_masked(call, self.db.as_ref(), &mask, self.pii_key().as_deref()).await,
+                            None => {
+                                let mail = self.mail_source();
+                                crate::tools::execute_tool_masked(call, self.db.as_ref(), &mask, self.pii_key().as_deref(), mail.as_deref())
+                                    .await
+                            }
                         };
                         // RT2: a read tool that answered that a name did not
                         // resolve counts as a write tool's would.
@@ -1407,10 +1460,19 @@ impl Orchestrator {
 
                     // Record the round as the model will see it: the tool result is
                     // kept exactly as it is fed back (fenced, filtered if the user chose).
+                    // A round of one of the assistant's mail tools keeps nothing of the
+                    // mail, only Sovereign's own line in the place of the result: a trace
+                    // is a document, which travels (decided by the project owner,
+                    // 2026-11-27).
+                    let result_seen = if matches!(call.name.as_str(), "search_messages" | "list_contacts") {
+                        MAIL_ROUND_IN_TRACE.to_string()
+                    } else {
+                        tool_output.clone()
+                    };
                     trace.push_round(crate::chat_trace::TraceRound {
                         tool: call.name.clone(),
                         arguments: call.arguments.to_string(),
-                        result_seen: tool_output.clone(),
+                        result_seen,
                         came_of_it,
                     });
 
@@ -1582,10 +1644,12 @@ impl Orchestrator {
         }
     }
 
-    /// Emit the injection `request` and await the user's decision (120s
-    /// timeout). FAILS CLOSED to `Redact` — the protective option — on timeout,
-    /// closed channel, or no channel wired, so the gate is safe before the UI
-    /// wires the real choice.
+    /// Emit the injection `request` and await the user's decision, with no
+    /// time limit while its session is open (C-WAIT, QW1: decided by the
+    /// project owner, 2026-11-25). The turn holds meanwhile, so the flagged
+    /// output reaches no model (QW3). FAILS CLOSED to `Redact` — the protective
+    /// option — on a closed channel, no channel wired, or its session's end, so
+    /// the gate is safe before the UI wires the real choice.
     ///
     /// Lot 0.7: as in [`propose_and_wait`](Self::propose_and_wait), stale
     /// decisions queued for an earlier request are discarded before this one
@@ -1593,9 +1657,8 @@ impl Orchestrator {
     /// has not seen), and with no channel wired the request is not emitted
     /// (the detection itself was already surfaced by `InjectionDetected`).
     ///
-    /// Spec ch. 08, AT13: it is sent only once no other question with a
-    /// deadline is waiting for its answer, and its 120 s run from its sending.
-    /// If the session ends while it waits its turn, it is withdrawn unsent; if
+    /// Spec ch. 08, AT13: it is sent only once no other question is waiting
+    /// for its answer. If the session ends while it waits its turn, it is withdrawn unsent; if
     /// the session ends while it is shown, it stops waiting. Both fail closed,
     /// to `Redact`, as a confirmation is rejected then.
     async fn request_injection_decision(&self, request: OrchestratorEvent) -> InjectionDecision {
@@ -1621,20 +1684,17 @@ impl Orchestrator {
                     tracing::info!("Injection question ended with its session — redacting (fail closed)");
                     return InjectionDecision::Redact;
                 }
-                a = tokio::time::timeout(Duration::from_secs(120), rx.recv()) => a,
+                a = rx.recv() => a,
             };
             match answer {
                 // As for a proposal (C-AREA AR4), a choice that arrives after
                 // the session ended is not applied.
-                Ok(Some(_)) if self.session_now() != opened => {
+                Some(_) if self.session_now() != opened => {
                     tracing::info!("Injection choice arrived after its session ended — redacting");
                 }
-                Ok(Some(decision)) => return decision,
-                Ok(None) => {
+                Some(decision) => return decision,
+                None => {
                     tracing::warn!("Injection-decision channel closed — redacting (fail closed)");
-                }
-                Err(_) => {
-                    tracing::warn!("Injection-decision timeout — redacting (fail closed)");
                 }
             }
         } else {
@@ -1674,9 +1734,10 @@ impl Orchestrator {
         ChatOutcome { writes, end: ChatEnd::StoppedForInjection }
     }
 
-    /// Emit `proposal` and wait for the user's decision (120s timeout).
-    /// FAILS CLOSED in every path — timeout, closed channel, and missing
-    /// channel all reject.
+    /// Emit `proposal` and wait for the user's decision, with no time limit
+    /// while its session is open (C-WAIT, QW1: decided by the project owner,
+    /// 2026-11-25). FAILS CLOSED in every other path — a closed channel and a
+    /// missing channel refuse it, and so does its session's end.
     ///
     /// Lot 0.7 (interim before decision correlation, D-1): decisions carry no
     /// request id, so a click queued for an earlier, expired proposal would
@@ -1691,14 +1752,15 @@ impl Orchestrator {
     /// [`propose_and_wait`](Self::propose_and_wait), returning the request id
     /// the proposal was issued with (C-HOST AT6).
     ///
-    /// The proposal gets a new request id and its deadline, 120 s from now,
-    /// before it is emitted: a host counts down to the deadline it carries.
-    /// It is answered by the first decision that applies to it: any decision
+    /// The proposal gets a new request id before it is emitted, and carries no
+    /// deadline: nothing ends it on a timer (C-WAIT, QW1). It is answered by the first decision that applies to it: any decision
     /// on the bare channel (`set_decision_rx`), or, on the bound channel
     /// (`set_request_decision_rx`), a decision carrying its request id — one
     /// carrying another id is discarded. Decisions queued on either before it
-    /// was emitted are discarded too (lot 0.7). Past the deadline, with every
-    /// channel closed, or with none wired, it is rejected (fail closed).
+    /// was emitted are discarded too (lot 0.7). With every channel closed, or
+    /// with none wired, it is refused (fail closed), and the refusal is not the
+    /// person's: the caller records nothing against trust (QW2, see
+    /// [`answered_by_nobody`]).
     ///
     /// C-AREA AR4: a persona switch before it is emitted, while it waits, or
     /// before its decision is applied withdraws it (`SESSION_ENDED`): the
@@ -1716,9 +1778,9 @@ impl Orchestrator {
             // Level 3+ writes (a Hard Barriers violation). Hosts that want
             // unattended writes must wire a channel that approves explicitly.
             tracing::warn!("No decision channel wired — rejecting action (fail closed)");
-            return (request_id, ActionDecision::Reject("No confirmation channel available".into()));
+            return (request_id, ActionDecision::Reject(NO_CHANNEL.into()));
         }
-        // AT13: its turn first; its deadline is set below, only once it holds it.
+        // AT13: its turn first.
         let Some(_turn) = self.wait_question_turn(&mut session).await else {
             tracing::info!("Proposal withdrawn unsent: its session ended while it waited its turn");
             return (request_id, ActionDecision::Reject(SESSION_ENDED.into()));
@@ -1744,29 +1806,20 @@ impl Orchestrator {
         if stale > 0 {
             tracing::warn!("Discarded {stale} stale action decision(s) from earlier proposals");
         }
-        // Issued now: the deadline runs from here, and the proposal carries it.
-        let deadline = chrono::Utc::now() + chrono::Duration::seconds(c_host::PROPOSAL_SECONDS);
-        proposal.deadline = deadline;
+        proposal.deadline = ProposedAction::NO_DEADLINE;
         let _ = self.event_tx.send(OrchestratorEvent::ActionProposed { proposal });
 
-        let wait = (deadline - chrono::Utc::now()).to_std().unwrap_or_default();
-        let timeout = tokio::time::sleep(wait);
-        tokio::pin!(timeout);
         let mut bare_open = bare.is_some();
         let mut bound_open = bound.is_some();
         loop {
             if !bare_open && !bound_open {
                 tracing::warn!("Decision channel closed — rejecting action");
-                return (request_id, ActionDecision::Reject("Decision channel closed".into()));
+                return (request_id, ActionDecision::Reject(CHANNEL_CLOSED.into()));
             }
             let decision = tokio::select! {
                 _ = session.changed() => {
                     tracing::info!("Proposal withdrawn: the session that made it ended");
                     return (request_id, ActionDecision::Reject(SESSION_ENDED.into()));
-                }
-                _ = &mut timeout => {
-                    tracing::warn!("Decision timeout — rejecting action");
-                    return (request_id, ActionDecision::Reject("Timeout waiting for user decision".into()));
                 }
                 d = async { match bare.as_mut() { Some(rx) => rx.recv().await, None => std::future::pending().await } }, if bare_open => {
                     match d {
@@ -1805,7 +1858,7 @@ impl Orchestrator {
         }
     }
 
-    /// Spec ch. 08, AT13: waits until no other question with a deadline is
+    /// Spec ch. 08, AT13: waits until no other question is
     /// waiting for its answer, and holds the turn until the returned guard is
     /// dropped. `None` if the session `session` was subscribed in ends first:
     /// the question is then withdrawn unsent, never carried into the next
@@ -2338,8 +2391,9 @@ impl Orchestrator {
                     Err(o) => return Ok(o),
                 };
                 let id = doc.doc.id_string().unwrap_or_default();
-                let _ = self.event_tx.send(OrchestratorEvent::DocumentOpened { doc_id: id });
-                ActionOutcome::Reported { summary: format!("Opened '{}'", doc.shown) }
+                let _ = self.event_tx.send(OrchestratorEvent::DocumentOpened { doc_id: id.clone() });
+                let _ = self.event_tx.send(OrchestratorEvent::OpenRequested { doc_id: id });
+                ActionOutcome::Reported { summary: format!("Opening '{}'", doc.shown) }
             }
             "create_thread" => {
                 let name = target.map(str::trim).filter(|t| !t.is_empty()).unwrap_or("New Thread").to_string();
@@ -2732,42 +2786,22 @@ impl Orchestrator {
                 }
             }
             // Communications actions
+            // C-COMMS CM11: mail reaches the model, and the person's report, only through the
+            // assistant's mail tools, masked and fenced; nothing here reads the store's contacts or
+            // conversations. Her report is the tools' read without the fence's lines (CM25): a
+            // first line that says what is listed, then one line per item.
             "list_contacts" => {
-                let contacts = self.db.list_contacts().await?;
-                let lines: Vec<String> = contacts
-                    .iter()
-                    .map(|c| {
-                        let addrs: Vec<String> =
-                            c.addresses.iter().map(|a| format!("{}: {}", a.channel, a.address)).collect();
-                        format!("{} ({})", c.name, addrs.join(", "))
-                    })
-                    .collect();
-                self.log_action("list_contacts", &format!("{} contacts", lines.len()));
-                ActionOutcome::Reported {
-                    summary: if lines.is_empty() {
-                        "No contacts yet".to_string()
-                    } else {
-                        format!("Contacts ({}):\n{}", lines.len(), lines.join("\n"))
-                    },
-                }
+                let mail = self.mail_source();
+                let listed = crate::tools::execute_list_contacts(self.db.as_ref(), mail.as_deref()).await;
+                self.log_action("list_contacts", "mail contacts listed");
+                ActionOutcome::Reported { summary: listed.for_her }
             }
             "view_messages" => {
-                let conversations = self.db.list_conversations(None).await?;
-                let lines: Vec<String> = conversations
-                    .iter()
-                    .map(|c| {
-                        let linked = c.linked_thread_id.as_deref().unwrap_or("none");
-                        format!("{} ({}) — {} unread, thread: {}", c.title, c.channel, c.unread_count, linked)
-                    })
-                    .collect();
-                self.log_action("view_messages", &format!("{} conversations", lines.len()));
-                ActionOutcome::Reported {
-                    summary: if lines.is_empty() {
-                        "No conversations yet".to_string()
-                    } else {
-                        format!("Conversations ({}):\n{}", lines.len(), lines.join("\n"))
-                    },
-                }
+                let mail = self.mail_source();
+                let call = crate::tools::ToolCall { name: "search_messages".into(), arguments: serde_json::json!({ "query": "" }) };
+                let listed = crate::tools::execute_search_messages(&call, self.db.as_ref(), mail.as_deref()).await;
+                self.log_action("view_messages", "mail listed");
+                ActionOutcome::Reported { summary: listed.for_her }
             }
             // P2P actions
             "sync_device" | "pair_device" | "list_devices" | "list_guardians" | "enroll_guardian"
@@ -3283,10 +3317,36 @@ impl Orchestrator {
         self.session_log.with_log(|log| log.log_action(action, details));
     }
 
+    /// Spec ch. 02, LG7: one line of the mail gate's account (persona, purpose, server, outcome; never
+    /// content or a credential), written in this persona's session log by its one writer.
+    /// Ch. 08, C-LOG LG5 (v2.0.214): a host that opens the persona's session log itself, at the
+    /// unlock, hands its slot here; from then this orchestrator writes its lines, and reads its
+    /// history, through that one writer. The slot it held until now is set aside, unwritten.
+    pub fn use_session_log(&mut self, slot: Arc<SessionLogSlot>) {
+        self.session_log = slot;
+    }
+
+    /// The directory of the session log this orchestrator writes.
+    pub fn session_log_dir(&self) -> std::path::PathBuf {
+        self.session_log.dir()
+    }
+
+    pub fn log_mail_gate(&self, line: &str) {
+        self.log_action("mail gate", line);
+    }
+
     /// Load recent session entries, using encrypted decryption if a key is
     /// available; none while the session log is off.
     fn load_session_entries(&self, max_entries: usize) -> Vec<crate::session_log::SessionEntry> {
-        self.session_log.load_recent(max_entries)
+        let entries = self.session_log.load_recent(max_entries);
+        // C-LOG LG7: the log was found no longer the session's own; logging has stopped. Said once.
+        if self.session_log.take_altered() {
+            let _ = self.event_tx.send(OrchestratorEvent::ActionRejected {
+                action: "session log".into(),
+                reason: crate::session_log::ALTERED_DURING_SESSION_NOTICE.into(),
+            });
+        }
+        entries
     }
 }
 
@@ -3681,6 +3741,19 @@ fn hard_split(s: &str, budget: usize) -> Vec<String> {
 /// The reason of a proposal withdrawn by a persona switch (C-AREA AR4). A
 /// decision with it records nothing: no trust count, no log line, no event.
 const SESSION_ENDED: &str = "the session that proposed this action has ended";
+
+/// The reasons of a proposal refused because nobody could answer it: its
+/// decision channel closed, or none wired. C-WAIT, QW2: such a refusal is not
+/// the person's, and records nothing against trust. Decision made by Claude
+/// Fable 5.2 (2026-11-26), based on principles set by the project owner
+/// (2026-11-14).
+const CHANNEL_CLOSED: &str = "Decision channel closed";
+const NO_CHANNEL: &str = "No confirmation channel available";
+
+/// Whether a rejection's `reason` is a refusal nobody gave (QW2).
+fn answered_by_nobody(reason: &str) -> bool {
+    reason == CHANNEL_CLOSED || reason == NO_CHANNEL
+}
 
 /// Whether `d` is a withdrawal by a persona switch (see [`SESSION_ENDED`]).
 fn session_ended(d: &ActionDecision) -> bool {
@@ -4844,6 +4917,12 @@ mod document_titles_tests;
 #[path = "orchestrator_item10_tests.rs"]
 mod item10_tests;
 
+// v0.0.14 lot F, LG7 (spec ch. 08, C-LOG): what the session does when its log
+// no longer matches it, written before the code by another author.
+#[cfg(all(test, feature = "encrypted-log"))]
+#[path = "orchestrator_lg7_tests.rs"]
+mod lg7_session_tests;
+
 // v0.0.13 lot LH (contract C-HOST, spec ch. 08 *Action targets*, AT1-AT12),
 // written before the code by another author: what compiles against today's
 // API and fails until the behaviour exists.
@@ -4953,3 +5032,22 @@ mod clog_hosts_tests;
 #[cfg(all(test, feature = "encrypted-log"))]
 #[path = "orchestrator_clog_hosts_v2_tests.rs"]
 mod clog_hosts_v2_tests;
+
+// v0.0.14, contract C-WAIT (spec ch. 08): the assistant's questions wait for the
+// person, on a clock the tests drive. Written before the code by its test author.
+#[cfg(test)]
+#[path = "orchestrator_c_wait_tests.rs"]
+mod c_wait_tests;
+
+// v0.0.14, contract C-COMMS CM11 (spec ch. 13, lot L2): mail reaches the model
+// only through the assistant's mail tools, masked and fenced. Written before the
+// code by its test author; the closed list of paths is tests/c_comms_cm11_paths.rs.
+#[cfg(test)]
+#[path = "orchestrator_c_comms_tests.rs"]
+mod c_comms_tests;
+
+// C-COMMS CM25, step L4b (v0.0.14): the mail commands' report keeps the order the mail source gives,
+// newest first. Written before the code by its test author.
+#[cfg(test)]
+#[path = "orchestrator_c_comms_l4b_tests.rs"]
+mod c_comms_l4b_tests;

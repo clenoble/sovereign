@@ -9,6 +9,7 @@
 	 *  Auto-saves 2 s after each edit — same policy as DocumentPanel.
 	 */
 	import { renderMarkdown } from '$lib/utils/markdown';
+	import { outsideLinks } from '$lib/actions/outsideLinks';
 	import { shownText, shownTitle } from '$lib/utils/piiLabels';
 	import {
 		type OpenPanel,
@@ -229,7 +230,7 @@
 				{/if}
 			</div>
 		{:else if panel.mode === 'preview'}
-			<div class="preview">{@html renderMarkdown(readBody)}</div>
+			<div class="preview" use:outsideLinks>{@html renderMarkdown(readBody)}</div>
 		{:else}
 			{#if bodyHasToken}
 				<p class="marks-line" id={marksLineId}>
@@ -318,7 +319,7 @@
 	}
 
 	.dirty-dot {
-		color: var(--accent, #f59e0b);
+		color: var(--text-primary, #e6e8eb);
 		font-size: 0.55rem;
 	}
 
@@ -386,7 +387,7 @@
 	.preview :global(pre)  { background: rgba(0,0,0,0.3); padding: 10px 12px; border-radius: 6px; overflow-x: auto; margin: 8px 0; }
 	.preview :global(pre code) { background: none; padding: 0; }
 	.preview :global(ul), .preview :global(ol) { padding-left: 20px; margin: 6px 0; }
-	.preview :global(a) { color: var(--accent, #f59e0b); }
+	.preview :global(a) { color: var(--link, #86c5fa); }
 
 	/* ── History ─────────────────────────────────────────────── */
 	.history {

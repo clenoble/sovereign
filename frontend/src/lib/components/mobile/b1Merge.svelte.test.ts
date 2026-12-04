@@ -18,7 +18,11 @@
  *  tested in `crates/sovereign-app/src/b1_merge_tests.rs`).
  *
  *  Written before the code by the B1 test author; the implementer does not
- *  edit this file. A test that looks wrong is reported, not worked around. */
+ *  edit this file. A test that looks wrong is reported, not worked around.
+ *
+ *  C-TALK TK2 (2026-11-26, its test author): the « + » no longer asks through
+ *  `window.prompt`, and no test here taps it, so the prompt's stub is gone;
+ *  nothing else changed. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
@@ -84,7 +88,6 @@ beforeEach(() => {
 	mobileCanvas.currentLaneId = null;
 	app.contextMenu = null;
 	app.pendingShare = null;
-	window.prompt = vi.fn(() => 'Minutes');
 	window.alert = vi.fn();
 	mockTauriCommand('list_threads', () => THREADS);
 	mockTauriCommand('canvas_load', () => ({ documents: [], threads: THREADS, relationships: [], milestones: [] }));

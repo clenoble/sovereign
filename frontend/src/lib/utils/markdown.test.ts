@@ -19,21 +19,16 @@ describe('renderMarkdown', () => {
 		expect(html).toContain('escaped-html');
 	});
 
-	it('strips javascript: URLs', () => {
-		const html = renderMarkdown('[click](javascript:alert(1))');
-		expect(html).not.toContain('javascript:');
-	});
+	// Two tests were replaced here by C-PAGE (spec ch. 12, v0.0.14), whose
+	// tests are in `markdown.cpage.test.ts`: « strips javascript: URLs » (PG3
+	// shows a link it does not keep as its text and its address, as plain text:
+	// what must never be is an element carrying that address), and « forces
+	// external links into a new window without opener » (Android ignores the
+	// target: the host's barrier and the question hold it, PG1 and PG2).
 
-	it('forces external links into a new window without opener', () => {
-		const html = renderMarkdown('[site](https://example.com)');
-		expect(html).toContain('target="_blank"');
-		expect(html).toContain('rel="noopener noreferrer"');
-	});
-
-	it('leaves relative/anchor links without target', () => {
+	it('leaves anchor links as links to the anchor', () => {
 		const html = renderMarkdown('[head](#section)');
 		expect(html).toContain('href="#section"');
-		expect(html).not.toContain('target="_blank"');
 	});
 });
 

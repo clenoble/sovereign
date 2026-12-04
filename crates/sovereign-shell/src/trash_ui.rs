@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use accesskit::{Action, Node, NodeId, Role, Tree, TreeId, TreeUpdate};
 use vello::kurbo::{Affine, Point, Rect, RoundedRect, Stroke};
-use vello::peniko::{Color, Fill};
+use vello::peniko::Fill;
 use vello::Scene;
 use winit::keyboard::{Key, NamedKey};
 
@@ -375,7 +375,7 @@ pub(crate) fn modal_hit(modal: &TrashModal, w: f64, h: f64, p: Point) -> ModalHi
 
 pub(crate) fn draw_modal(scene: &mut Scene, shaper: &mut TextShaper, modal: &TrashModal, w: f64, h: f64, cursor: Point) {
     let (panel, rows, confirm, cancel) = modal_geom(modal, w, h);
-    let danger = Color::from_rgb8(205, 92, 80);
+    let danger = crate::theme::meaning::TRASH_EMPTY;
     let accent = match modal {
         TrashModal::ConfirmEmpty { .. } => danger,
         TrashModal::ChooseThread { .. } => pal().accent,

@@ -5,10 +5,13 @@
 //! - **TC1:** text on the accent reaches 4.5:1 (WCAG 1.4.3) in both themes, against the accent as drawn: opaque, or
 //!   at 0.82 to 0.92 over the palette's `input`, `surface`, `panel`, `modal`, `popup` and `base`.
 //! - **TC2:** the gravity word, « Approve » on its gravity colour (opaque, and at 0.82 over the modal), and the trash's
-//!   « Empty » on its red (the same), reach 4.5:1 in both themes.
+//!   « Empty » on its red (the same), reach 4.5:1 in both themes. From v0.0.14 « Approve » is opaque in both states
+//!   (C-PAL), so only its opaque fill is read.
 //! - **One function** gives the text colour for a fill as drawn; each drawing of TC1 and TC2 uses it.
 //! - **TC4:** the lanes' labels, the launcher letters, the bubble's styles and the avatars keep the colour they had,
-//!   and against each of their fills it reads at least what it read in rc1.
+//!   and against each of their fills it reads at least what it read in rc1. From v0.0.14 the lanes' labels and the
+//!   inbox's and the taskbar's contact avatars are held by C-PAL's PL3 instead (spec ch. 12, *The palette*); the
+//!   source test follows it.
 //!
 //! Drawing needs a GPU, so the colours are checked by contrast and the drawings by reading their source.
 //!
@@ -93,13 +96,10 @@ fn tc1_text_on_the_accent_reaches_4_5_to_1_in_both_themes_at_every_transparency(
     assert!(problems.is_empty(), "TC1 (WCAG 1.4.3):\n{}", problems.join("\n"));
 }
 
-/// The trash's « Empty » red, read from `trash_ui::draw_modal` (`let danger = Color::from_rgb8(r, g, b)`).
+/// The trash's « Empty » red. Through v0.0.13 it was a literal in `trash_ui::draw_modal`; C-PAL's PL10 (v0.0.14) puts
+/// the colours of meaning in one named table, and the red is its `TRASH_EMPTY`, its value unchanged.
 fn trash_red() -> Color {
-    let body = body_of(include_str!("trash_ui.rs"), "pub(crate) fn draw_modal(", "trash_ui.rs");
-    let line = body.lines().find(|l| l.contains("let danger = Color::from_rgb8(")).expect("`draw_modal`'s `danger` colour");
-    let inner = line.split("from_rgb8(").nth(1).and_then(|s| s.split(')').next()).expect("its three values");
-    let v: Vec<u8> = inner.split(',').map(|x| x.trim().parse().expect("a byte")).collect();
-    Color::from_rgb8(v[0], v[1], v[2])
+    crate::theme::meaning::TRASH_EMPTY
 }
 
 #[test]
@@ -114,12 +114,14 @@ fn tc2_the_gravity_word_approve_and_empty_reach_4_5_to_1_in_both_themes() {
     let mut problems = vec![];
     for theme in THEMES {
         let p = palette(theme);
-        let mut fills: Vec<(String, Color)> = levels.iter().map(|(n, l)| (format!("the gravity colour {n}"), crate::app::level_color(*l))).collect();
-        fills.push(("the trash's « Empty » red".into(), trash_red()));
-        for (name, fill) in fills {
-            reads(&mut problems, format!("{theme}: {name}, opaque"), fill);
-            reads(&mut problems, format!("{theme}: {name} at 0.82 over `modal`"), over(fill, 0.82, p.modal));
+        // From v0.0.14 « Approve » is opaque on its gravity colour in both states (C-PAL; decision made by Claude
+        // Fable 5.2 on 2026-11-26, based on principles set by the project owner): no transparency to read.
+        for (n, l) in levels {
+            reads(&mut problems, format!("{theme}: the gravity colour {n}, opaque"), crate::app::level_color(l));
         }
+        let red = trash_red();
+        reads(&mut problems, format!("{theme}: the trash's « Empty » red, opaque"), red);
+        reads(&mut problems, format!("{theme}: the trash's « Empty » red at 0.82 over `modal`"), over(red, 0.82, p.modal));
     }
     assert!(problems.is_empty(), "TC2 (WCAG 1.4.3):\n{}", problems.join("\n"));
 }
@@ -194,28 +196,28 @@ fn tc1_tc2_each_drawing_takes_its_text_from_the_one_function_and_tc4s_keep_their
             problems.push(format!("{file} `{signature}…)`: its text is not taken from `text_on_fill`"));
         }
         let left: Vec<&str> = body.lines().filter(|l| l.contains("on_accent")).map(str::trim).collect();
-        // build_scene keeps one: the lanes' labels (TC4).
-        let allowed = if *signature == "pub(crate) fn build_scene(" { 1 } else { 0 };
-        if left.len() != allowed || (allowed == 1 && !left[0].contains("&label")) {
+        // From v0.0.14 the lanes' labels are PL3's (C-PAL), on TC1's function: none is left.
+        if !left.is_empty() {
             problems.push(format!("{file} `{signature}…)`: `on_accent` left on TC1's or TC2's fills: {left:?}"));
         }
     }
-    // TC4's drawings keep the colour they had.
-    let kept: [(&str, &str, &str); 5] = [
-        ("app.rs", app, "fn draw_taskbar("),
+    // TC4's drawings keep the colour they had. From v0.0.14 the lanes' labels and the inbox's avatars are held by
+    // C-PAL's PL3 instead (spec ch. 12, *The palette*), and leave this list.
+    let kept: [(&str, &str, &str); 2] = [
         ("app.rs", app, "fn draw_bubble("),
         ("panels.rs", panels, "pub(crate) fn draw_bubble_picker("),
-        ("panels.rs", panels, "pub(crate) fn draw_inbox("),
-        fixed[13],
     ];
+    let kept: Vec<(&str, &str, &str)> = kept.into_iter().chain([fixed[13]]).collect();
+    // Every contact's avatar is PL3's, the taskbar's as the inbox's (the contract's author, 2026-11-26): on TC1's
+    // function, with no `on_accent` left. The launcher letters are drawn in `text`.
+    let taskbar = body_of(app, "fn draw_taskbar(", "app.rs");
+    if taskbar.contains("on_accent") || !taskbar.contains("text_on_fill(") {
+        problems.push("app.rs `fn draw_taskbar(…)`: the contacts' avatars take their text from `text_on_fill` (PL3)".into());
+    }
     for (file, src, signature) in kept {
         if !body_of(src, signature, file).contains("on_accent") {
             problems.push(format!("{file} `{signature}…)`: TC4 leaves its text as it was (`on_accent`), for the palette's design"));
         }
-    }
-    let lane_label_kept = body_of(app, "pub(crate) fn build_scene(", "app.rs").lines().any(|l| l.contains("&label") && l.contains("on_accent"));
-    if !lane_label_kept {
-        problems.push("app.rs `build_scene`: the lanes' labels keep `on_accent` (TC4)".into());
     }
     assert!(problems.is_empty(), "TC1, TC2, TC4, in the source:\n{}", problems.join("\n"));
 }

@@ -1,4 +1,4 @@
-//! Spec ch. 08, AT13 (v2.0.142): one question with a deadline at a time.
+//! Spec ch. 08, AT13 (v2.0.142): one assistant's question at a time (until C-WAIT, v0.0.14: one question with a deadline).
 //!
 //! - **Céline, 2026-11-19:** « toute fenêtre avec auto-résolution après délai doit être au-dessus. Si jamais deux de
 //!   ces fenêtres sont déclenchées en même temps, la 2eme attend la fin de la première pour apparaître ».
@@ -12,12 +12,14 @@
 //!
 //! **What the tests hold:**
 //! - the second question's event is not sent before the first has ended, in both orders;
-//! - the confirmation's deadline is counted from its own sending;
 //! - a question that waits its turn is withdrawn, unsent, if the session ends, of either kind;
 //! - a question being shown when the session ends stops waiting and fails closed, of either kind.
 //!
-//! **Not held here:** the injection's 120 s counted from its sending. Its clock is tokio's own timeout, and this
-//! crate's tests cannot pause tokio's time. It is read in the code at the second run.
+//! **Retired with C-WAIT (spec ch. 08, v0.0.14; decided by the project owner, 2026-11-25), by its test author:** the
+//! confirmation's deadline counted from its own sending
+//! (`at13_a_confirmation_that_waited_its_turn_counts_its_deadline_from_its_sending`). Neither question has a deadline
+//! now. AT13's order stays held here; that it holds while the first question waits an hour is
+//! `c_wait_tests::a_second_question_behind_one_that_waits_an_hour_is_sent_when_the_first_ends_and_not_before`.
 //!
 //! **Protected:** this file. Whoever codes the lot does not change it; a test that looks wrong is reported on the
 //! channel.
@@ -166,32 +168,6 @@ async fn at13_a_confirmation_waits_while_an_injection_question_is_shown() {
     assert!(next_event(&w.events, is_proposal, SOON).await.is_some(), "once it is answered, the confirmation is sent");
     w.decisions.send(ActionDecision::Approve).await.unwrap();
     assert_eq!(second.await.unwrap(), ActionDecision::Approve, "and it takes its own answer");
-}
-
-/// The confirmation that waited its turn carries a deadline counted from its own sending, not from its asking.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn at13_a_confirmation_that_waited_its_turn_counts_its_deadline_from_its_sending() {
-    let w = wired("deadline_from_sending").await;
-    let first = ask_injection(&w);
-    assert!(next_event(&w.events, is_injection, SOON).await.is_some(), "precondition: the injection question is asked");
-    let second = ask_confirmation(&w);
-    // It waits its turn for a while.
-    tokio::time::sleep(Duration::from_secs(2)).await;
-    let answered_at = chrono::Utc::now();
-    w.injections.send(InjectionDecision::Redact).await.unwrap();
-    first.await.unwrap();
-
-    let sent = next_event(&w.events, is_proposal, SOON).await.expect("the confirmation is sent once its turn comes");
-    let OrchestratorEvent::ActionProposed { proposal } = sent else { unreachable!() };
-    let full = chrono::Duration::seconds(super::c_host::PROPOSAL_SECONDS);
-    assert!(
-        proposal.deadline >= answered_at + full - chrono::Duration::milliseconds(500),
-        "its deadline runs from its sending: {} is less than the full time after the first question ended ({})",
-        proposal.deadline,
-        answered_at + full
-    );
-    w.decisions.send(ActionDecision::Reject("no".into())).await.unwrap();
-    second.await.unwrap();
 }
 
 // ── the session ends ───────────────────────────────────────────────────────────────────────────

@@ -17,7 +17,9 @@
 //!   document's own thread: no write, no stamp, no rename/move event; the
 //!   write's outcome is no change, with the reason the contract gives. A
 //!   case-only rename is a real rename (item 11 compares the names exactly).
-//! - **C3** — a real rename and a real move still read "✓ Done: <tool>";
+//! - **C3** — a real rename and a real move still read "Done: <tool>" (in
+//!   words, without the ✓ before them, since 2026-11-26: a default font may
+//!   lack the sign);
 //!   failures and declines read as before; a turn with no write still says
 //!   "Answered (no changes made)".
 //! - **C4** — the turn's trace records a no-change write as executed without
@@ -161,7 +163,7 @@ async fn c2_chat_case_only_rename_is_a_real_change() {
     assert!(w.docs.thread_stamp(&plans).await.unwrap() > stamp, "a new stamp: the rename travels");
     assert_eq!(renamed_events(&evs), 1, "{evs:?}");
     assert_eq!(the_write(&o, "rename case").outcome, WriteOutcome::Succeeded);
-    assert_eq!(o.summary_line(), "✓ Done: rename_thread");
+    assert_eq!(o.summary_line(), "Done: rename_thread");
 }
 
 /// C2: `move_document` into the thread the document is already in — no
@@ -198,7 +200,7 @@ async fn c2_chat_move_into_its_own_thread_is_no_change() {
 
 // ----------------------------------------------------------------- C3 --
 
-/// C3: a real rename still reads "✓ Done: rename_thread".
+/// C3: a real rename still reads "Done: rename_thread".
 #[tokio::test]
 async fn c3_chat_real_rename_still_says_done() {
     let mut w = world("c3-rename", 4096, first_then_answer(rename("Plans", "Roadmap"))).await;
@@ -212,10 +214,10 @@ async fn c3_chat_real_rename_still_says_done() {
     assert!(w.docs.thread_stamp(&plans).await.unwrap() > stamp);
     assert_eq!(renamed_events(&evs), 1, "{evs:?}");
     assert_eq!(the_write(&o, "rename").outcome, WriteOutcome::Succeeded);
-    assert_eq!(o.summary_line(), "✓ Done: rename_thread");
+    assert_eq!(o.summary_line(), "Done: rename_thread");
 }
 
-/// C3: a real move still reads "✓ Done: move_document".
+/// C3: a real move still reads "Done: move_document".
 #[tokio::test]
 async fn c3_chat_real_move_still_says_done() {
     let mut w = world("c3-move", 4096, first_then_answer(move_doc("Pans", "Garden"))).await;
@@ -230,10 +232,10 @@ async fn c3_chat_real_move_still_says_done() {
     assert!(w.docs.stored_state(&pans).await.unwrap().meta.stamp > stamp);
     assert_eq!(moved_events(&evs), 1, "{evs:?}");
     assert_eq!(the_write(&o, "move").outcome, WriteOutcome::Succeeded);
-    assert_eq!(o.summary_line(), "✓ Done: move_document");
+    assert_eq!(o.summary_line(), "Done: move_document");
 }
 
-/// C3: a failed write still reads "✗ Failed: <tool> (<reason>)", and is not
+/// C3: a failed write still reads "Failed: <tool> (<reason>)", and is not
 /// taken for a no-change.
 #[tokio::test]
 async fn c3_chat_failure_reads_as_before() {
@@ -247,7 +249,7 @@ async fn c3_chat_failure_reads_as_before() {
     let wr = the_write(&o, "fail");
     assert!(matches!(wr.outcome, WriteOutcome::Failed(_)), "{wr:?}");
     let line = o.summary_line();
-    assert!(line.starts_with("✗ Failed: rename_thread ("), "{line}");
+    assert!(line.starts_with("Failed: rename_thread ("), "{line}");
     assert!(!says_done(&line), "{line}");
 }
 

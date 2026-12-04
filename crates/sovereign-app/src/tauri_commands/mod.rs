@@ -9,6 +9,7 @@ pub mod access_recovery;
 pub mod documents;
 pub mod guardian;
 pub mod mobile;
+pub mod outside_link;
 #[cfg(feature = "encryption")]
 pub mod pairing;
 pub mod sync_alerts;
@@ -21,6 +22,9 @@ pub mod threads;
 pub mod voice;
 #[cfg(test)]
 mod keystroke_dto_tests;
+// SW10 (lot F, v0.0.14): written before the code by its test author.
+#[cfg(test)]
+mod sw10_outcome_dto_tests;
 
 use std::collections::HashSet;
 
@@ -207,6 +211,9 @@ pub struct CanvasDocDto {
     pub spatial_y: f32,
     pub created_at: String,
     pub modified_at: String,
+    /// C-DOC G32 (spec ch. 03): the time the card is shown at — the last
+    /// edit, held to its thread's end date when the thread has ended (MG2).
+    pub shown_at: String,
     pub reliability_classification: Option<String>,
     pub reliability_score: Option<f32>,
     pub source_url: Option<String>,

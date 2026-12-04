@@ -225,6 +225,10 @@ file. Because its text quotes tool results, which can carry external content:
 - it reads in this order: the user's request; for each round, the tool called and its arguments,
   the result as the model saw it (personal data as type labels, previews truncated), and what came
   of it (proposed, approved, declined, executed, failed); then why the turn stopped.
+- **A round of one of the assistant's mail tools** (ch. 13, C-COMMS CM11: `search_messages`, `list_contacts`) keeps
+  its tool, its arguments and what came of it, and in the place of its result a line of Sovereign's own saying that
+  mail was read and is not kept: nothing of a message's text or of an address. Every other round is kept as above.
+  Decided by the project owner (2026-11-27).
 
 If the trace cannot be saved, the outcome says so, with the reason, and names no document.
 
@@ -285,14 +289,18 @@ user nor the model can lower it.
   `pair_device` needs a P2P capability that the native shell does not wire, so it does not
   execute there.
 - A proposal waits **120 s** for a decision. Timeout, a closed channel, or no channel wired all
-  **reject** (fail-closed); the rejection is recorded against trust like any other.
+  **reject** (fail-closed); the rejection is recorded against trust like any other. *As built through v0.0.13. From
+  v0.0.14 a proposal waits with no time limit while its session is open, and a question withdrawn is not a rejection
+  (C-WAIT, below, QW1 and QW2).*
 - **An action reports what happened** (v0.0.12 item 11). Every action ends with one outcome:
-  *changed* (the store changed; the only one that may say "Done" or ✓, and it names what was
-  done: "Renamed 'Plans' to 'Plans 2026'"), *reported* (a read: what was found or produced),
-  *no change* ("No change: …", e.g. a rename to the same name), or *failed* ("✗ Not carried
+  *changed* (the store changed; the only one that may say "Done", and it names what was
+  done: "Done: Renamed 'Plans' to 'Plans 2026'"), *reported* (a read: what was found or produced),
+  *no change* ("No change: …", e.g. a rename to the same name), or *failed* ("Not carried
   out: …", with the reason: no handler, a target not found or ambiguous, a capability the host
   has not wired). The hosts show that one line and compose none of their own; a failure is said
-  once, not also as a separate warning message. **In a conversation too** (v0.0.12 item 11b;
+  once, not also as a separate warning message. *From v0.0.14 no outcome line starts with a sign,
+  on any host: through v0.0.13 a change's line started with ✓ and a failure's with ✗, which the
+  desktop's font cannot draw (C-SHOW, SH5, ch. 12).* **In a conversation too** (v0.0.12 item 11b;
   Céline, 2026-10-28): a write tool that changes nothing (a rename to the same name, a move into the
   thread the document is in) ends as "No change: <tool> (<reason>)", never "Done", and the turn's
   trace records it as executed without change ("Executed without change: <reason>"). Nothing is
@@ -306,7 +314,7 @@ user nor the model can lower it.
 - **A split creates an empty thread and moves nothing** (v0.0.12 item 11, B3, 2026-10-24: the
   laptop maille's choice, in the item Céline scoped that day). `split_thread` proposes "Create an
   empty thread '<new>' to split '<thread>' (documents can then be moved into it)" and, once done,
-  says "✓ Created an empty thread '<new>' to split '<thread>'; documents can be moved into it".
+  says "Done: Created an empty thread '<new>' to split '<thread>'; documents can be moved into it".
   The new name is the one given after " to ", or else "<thread> (split)"; the person moves the
   documents.
 - The native shell does not yet display the results of several Observe actions (search, open,
@@ -397,7 +405,8 @@ maille from the 2026-10-16 review; decided with Céline the same day.
 - **AT6 — Decisions are bound to their proposal.** Each proposal has a request id; a decision
   applies only to the proposal with that id. The deadline runs from when the proposal was
   issued, not from when a host displays it: **the proposal carries its deadline,** and a host
-  counts down to it.
+  counts down to it. *From v0.0.14 there is no deadline (C-WAIT, QW1): the request id stays, and the proposal carries
+  no deadline.*
 - **AT7 — Undo uses the same identity.** Where an action's undo exists (the condition for
   silence as consent), it addresses the same id.
   - **The actions that have an undo** (Céline, 2026-11-13: « Renommer, Déplacer, Fusionner »):
@@ -434,7 +443,7 @@ names, for the direct-request path and the chat tools:
     "no thread is named exactly 'X'. Close names: 'A', 'B'. Which one do you mean?" (for a
     document: "no document is titled exactly 'X'. Close titles: … Which one do you mean?"). With
     no close name: "no thread is named 'X'" ("no document has the title 'X'"). On the
-    direct-request path the outcome line ("✗ Not carried out: …") adds what to do: "Give its
+    direct-request path the outcome line ("Not carried out: …") adds what to do: "Give its
     name." after the question, "; check the name." without one ("title" for a document). For
     rename, move and merge, whose names are read from the person's words (below), it ends with
     "…, or put the exact name in quotes." ("title" for a document); the other actions take their
@@ -610,6 +619,10 @@ To that:
   session ends while it is shown.
   - **The questions with a deadline** are the action confirmation (AT6) and the injection gate's choice
     (*The user-decided injection gate*). They are the only windows of the shell that end by themselves (the app is to be read).
+  - *From v0.0.14 neither has a deadline (C-WAIT, QW1). AT13 still holds for both: one at a time, the next sent
+    when the one before has ended (answered or withdrawn), and a question waiting its turn withdrawn at its
+    session's end. Wherever this chapter and ch. 12 say « the question with a deadline » or « the window with a
+    deadline », read « the assistant's question »: it keeps its place above every other window.*
   - **At most one is asked at a time.** While one waits for its answer, the next is not sent, of either
     kind, from any turn: two turns can run at once, and each may ask. The next is sent when the one
     before has ended: answered, expired, or withdrawn.
@@ -622,6 +635,33 @@ To that:
     the action's already does: the confirmation is rejected, the injection's content redacted (the Fable
     maille, by delegation of Céline (2026-11-14), on 2026-11-19, on WSL's reading of the injection path).
   - The hosts need no queue of their own: at most one such window reaches them (ch. 12, SQ11a).
+- **AT14 — « Open X » opens it, on the desktop** (v0.0.14; ● built 2026-12-01, read in the shell at a second run:
+  `open` and `navigate` send an event of their own that the shell answers through the click's function; a restore
+  and a find-and-replace do not send it; while locked, the shell drops it). Decision made by
+  Claude Fable 5.2 (2026-12-01), based on principles set by the project owner (2026-11-14). Through v0.0.13 the
+  assistant's `open` (and `navigate`) found the live document by its exact title and replied « Opened '…' », and
+  the shell, which never listened for it, opened nothing: the reply said something false.
+  - **It opens as a click on its card does,** through the same function, the one every opening of a document
+    window goes through (AT8): its window opens on top, or, already open, comes to the front. The Chat stays open
+    under it, as under a window opened by a click.
+  - **What the click's path carries, unchanged:** a document no longer on the canvas (put in the trash since it
+    was named) opens no window, and the click's notice says so (« Not on the canvas »); a document the editor
+    cannot open opens no window, and its notice says why (ch. 12, E3). Opening closes nothing, so no unsaved-edits
+    prompt is asked.
+  - **While the screen is locked, nothing opens:** an `open` that arrives after the lock is dropped, as a click
+    cannot happen then.
+  - **Only `open` and `navigate` open a window.** A restore or a find-and-replace asked by a sentence changes the
+    document and opens no window, nor brings one to the front: she asked for a change, not for a window, and the
+    reply says what was done, as before. Decision made by Claude Fable 5.2 (2026-12-01), based on principles set by
+    the project owner (2026-11-14).
+  - **The reply says « Opening '…' »,** for `open` and `navigate`, on every host: it is written when the action
+    runs, before any host has opened anything, so it is true when it is said, and what follows, the window or the
+    notice, is the answer. « Opened » was false where no window opens; the device actions already speak this way
+    (« Asked the device service to … »). Decision made by Claude Fable 5.2 (2026-12-01), based on principles set by
+    the project owner (2026-11-14). « Opened the {panel} panel » is another action, not touched.
+  - **Its tests** go through the orchestrator's event, as the assistant sends it, never by calling the shell's
+    function: the fault was that nothing listened. They hold the window on top, a window already open brought to
+    the front, a document in the trash (no window, the notice), and nothing while locked.
 
 **Why it matters beyond the bugs it closes.** Silence as consent (K7) is safe only for an object
 the user could have seen; an injected instruction naming a target can only reach the object the
@@ -691,7 +731,9 @@ native shell lists trust entries but has no reset control (ch. 12) (code:
   (proposals from the agent loop). Approvals earned in one never unlock the other.
 - **Threshold:** 5 consecutive approvals auto-approve that key — **Modify (3) only**. Transmit
   and Destruct never auto-approve, whatever their history. Observe and Annotate need no trust.
-- **Reset by rejection:** a single rejection (including a timeout) resets the counter to zero.
+- **Reset by rejection:** a single rejection (including a timeout) resets the counter to zero. *From v0.0.14 there
+  is no timeout, and a question withdrawn (its session ended, or the lock once it exists) records nothing (C-WAIT,
+  QW2).*
 - **Decay:** an approval older than **30 days** no longer auto-approves; the user re-confirms.
 - **Forced confirmation:** in the agent loop, once a turn has ingested workspace content — the
   initial workspace context or any read-tool result, owned or external — every write in that
@@ -820,12 +862,134 @@ a preview of the content) and the user chooses:
 | **Abort** | The turn stops; the content never reaches the model |
 
 No answer within **120 s**, a closed channel, or no channel wired → **Redact** (fail-closed).
+*From v0.0.14 the choice waits with no time limit while its session is open, the flagged content held meanwhile;
+its session's end, a closed channel or no channel wired still redact (C-WAIT, below).*
 The choice uses its own channel, separate from write approvals, so neither can answer the
 other. Low-severity matches are surfaced (an `InjectionDetected` event) and not gated. Owned
 content is surfaced only on high-severity matches.
 
 *Replaces Appendix B §7:* "This was blocked … [Dismiss] [Report source] [Details]" — the built
 treatment is the three-way choice above; there is no report-to-source or community blocklist.
+
+### The assistant's questions wait for the person — contract (C-WAIT)
+
+**Status:** ◐ Built (2026-11-26) in the orchestrator and the desktop shell, each line held by its tests and the
+hosts read at a second run; the lines on what a screen reader says are in the tree, not heard, until someone hears
+them with Narrator on a build of v0.0.14. For v0.0.14, with the accessibility lot. Decided by the project
+owner (2026-11-25): the action confirmation (*Action Gravity*, AT6) and the injection gate's choice (above) wait with
+no time limit while their session is open, in every interface, and the decision holds for both questions. It replaces
+their 120 s.
+
+**Why:** a time limit that ends a question by itself fails a person who reads slowly, listens to the description
+read aloud, answers by a switch or by the phone, or tires (WCAG 2.2.1, *Timing Adjustable*, level A). Today it also
+counts that silence as a « no », so earned trust falls for whoever answers slowly, and more questions come. The
+project owner met it in her own pass: a thread's deletion was not carried out, « Timeout waiting for user
+decision ». It is the rule she set for silence on 2026-10-10 (*Conversational confirmation*): nothing happens while
+the person is away.
+
+- **QW1 — No time limit while the session is open.** The action confirmation and the injection choice wait for
+  their answer for as long as their session is open. Neither the orchestrator nor any host ends them on a timer.
+  The proposal carries no deadline, and no host counts down or closes the question by itself. What still ends a
+  question:
+  - **an answer**, through the gates that hold today: the request id (AT6), the prompt shown and uncovered for its
+    minimum time (ch. 12, SQ5), and QW4 below;
+  - **the end of its session** (C-AREA AR4, AT13): the action confirmation is withdrawn; the injection choice
+    redacts, failing closed, as today;
+  - **the lock,** once it exists (ch. 07, *The lock at the device's sleep*, not built): what both questions do at
+    the lock is for the lock's contract to say, failing closed. No test of C-WAIT holds it;
+  - **a closed channel, or no channel wired:** the action is refused and the content redacted, failing closed, as
+    today.
+- **QW2 — Trust moves only on the person's own answer.** An explicit Reject, or Escape when it answers (QW4), is a
+  rejection and resets the count, as today. Every other ending refuses the action, failing closed, and records
+  nothing against trust (*Trust calibration*): the session's end, the lock once it exists, a closed channel, no
+  channel wired. The count of consecutive approvals stays where it was, as a session's end already leaves it. Through
+  v0.0.13 a closed channel and a missing channel reset the count as a rejection would. Decision made by Claude Fable
+  5.2 (2026-11-26), based on principles set by the project owner (2026-11-14), on the project owner's own point that a
+  timeout is no rejection: the same holds for the two endings that point did not name.
+  - **What is said of an ending nobody answered,** never as her refusal:
+    - **the record keeps it where the path already records it,** and adds none: on the direct path, the session log's
+      line and the rejection event, each with its reason; in a conversation, the turn's trace, which says « Proposed
+      to you; no decision was recorded. », never « declined », since a saved trace is something she reads;
+    - **the model is told** « [tool] Not carried out: no answer (<reason>) », never that the person rejected it;
+    - **the Chat's line** is a failure with its reason: « Failed: rename_thread (no answer: the decision channel
+      closed) ». « Declined » stays for a write the person declined herself.
+    Decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project owner (2026-11-14): what
+    nobody answered is not the person's « no », for trust, for the model, or on her screen.
+- **QW3 — While the injection choice waits, the flagged content reaches nothing.** The tool's output is held until
+  the choice comes back: the model does not receive it, and the turn does not go on. Waiting is as closed as Redact,
+  and closes more: under the 120 s, the turn went on with the content filtered and could propose actions while the
+  person was away. What stays, with or without a limit, is the preview of the flagged text on the screen, and the
+  document that carries it in the store, to be flagged again at its next reading.
+- **QW4 — On the person's return, the question is given again before an answer counts.**
+  - **An absence:** while a question is shown, Sovereign's window loses the focus or is hidden, or no input of any
+    kind reaches it for **five minutes**, counted in real time, the device's sleep included. The five minutes leave
+    room for a person who reads the question with a screen reader's own keys, or listens to it whole, since that
+    reading sends Sovereign no input. Decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the
+    project owner (2026-11-14).
+  - **What counts as an input:** a key, a press of the pointer, the wheel, or a screen reader's action. A pointer that
+    only moves is not one: it gives no question again, and five minutes of pointer moves alone are still an absence.
+    A pointer moves without anyone, and a question given again to an empty room would be answered by the first key of
+    whoever comes back. The five minutes run from the later of the last input and the moment the question was shown.
+    A question that arrives while the window is unfocused or hidden is asked during an absence. Decision made by
+    Claude Fable 5.2 (2026-11-26), based on principles set by the project owner (2026-11-14).
+  - **On the first input after an absence, the question is given again,** and that input answers nothing, whatever
+    it is: a click on « Approve », Enter, or Escape. So after an absence, ending the question takes two inputs, and a
+    stray key cannot reset trust.
+  - **Given again as it was first given:**
+    - **for the eye,** the dialog closes and opens anew, with a line above its description that says why: « Asked
+      again after a pause. » A click that only gave the question again must not look like a button that failed. The
+      line is part of what the dialog says when it is added to the tree again. Its words are a decision made by
+      Claude Fable 5.2 (2026-11-26), based on principles set by the project owner (2026-11-14);
+    - **for a screen reader,** the dialog is added to the tree again and its focus starts where SQ3 puts it, on the
+      answer that does no harm, so that it is announced whole (its name, its description, its buttons), as when it
+      first opened;
+    - SQ5's minimum time starts again. Only then does an answer count.
+  - **So an answer counts only for a question the person has just been given.** The first Enter of a person coming
+    back an hour later does not answer a question they no longer have in mind. AT4 protects what changed in the
+    store; this protects what changed in the person's mind.
+- **QW5 — By voice, an answer counts only inside the exchange.** Where a question could be answered by voice (a
+  multimodal interface, under its own contract), a spoken answer would count only:
+  - just after the question was said;
+  - or just after the person last spoke to Sovereign about it.
+
+  Otherwise the question would be said again first, as in QW4. A question left open must not be a microphone left open: a
+  « yes » from the room, or from a video, an hour later. The window's length would be that interface's contract's to set.
+- **QW6 — The same in every interface.** QW1 to QW3 live under the interfaces (in the orchestrator), so every host has
+  them. QW4 and QW5 are about how an answer comes in, so each host carries them: the desktop shell now, and a
+  multimodal interface would carry them too. The phone shows no assistant's question in v0.0.14 (it has no
+  orchestrator), so nothing there changes.
+- **QW7 — The rest holds.** One question at a time (AT13) still holds: a question that waits keeps the others behind
+  it. The question still comes above every other window (ch. 12, SQ11a). Escape still rejects the confirmation and
+  redacts the injection choice. What each answer sends does not change. While the confirmation waits, the desktop
+  stays held under it. One key releases it (Escape), two after an absence (QW4).
+- **QW8 — Only the assistant's turn waits.** While a question waits, even for hours, what does not go through the
+  assistant goes on: the person's own edits and saves through the document service, sync with the other devices,
+  and every window and key the question does not cover. Under the 120 s, whatever a turn held across the wait was
+  released by the clock. Now nothing the turn holds may block anything but the assistant's own next questions (AT13).
+
+**What a screen reader and the keyboard reach:** the two prompts as built (ch. 12, SQ1 to SQ5: an alert dialog named
+by its title, its description as its value, its buttons, its keys). QW4 gives the question again as it was first
+given: the dialog added to the tree anew, its focus where SQ3 puts it, so a screen reader announces it as when it
+first opened. This is « in the tree, not heard » until someone hears it on a build of v0.0.14.
+
+**Its tests** (they assert what must hold, never an outcome):
+- **The orchestrator, with a clock the test drives:**
+  - a confirmation left unanswered for an hour is still pending, and an answer then is applied;
+  - the same for the injection choice, and the flagged output has not reached the model meanwhile;
+  - a session's end withdraws the confirmation and leaves the trust state byte for byte as it was;
+  - a closed channel, and no channel wired, refuse the action and leave the trust state byte for byte as it was;
+  - a session's end redacts the injection choice;
+  - an explicit Reject still resets the count;
+  - a second question, behind one that waits an hour, is sent when the first ends and not before (AT13);
+  - while a question waits an hour, a save through the document service and a sync from a peer complete (QW8).
+- **The shell:**
+  - no prompt of the two closes by itself, at any time;
+  - no prompt carries or draws a countdown;
+  - after an absence (each of its three kinds, the five minutes counted across a sleep of the device), the first
+    key, click, Escape or screen reader's action answers nothing; the dialog is added anew with its line, its focus
+    where SQ3 puts it, and SQ5's minimum time starts again;
+  - an answer after that counts.
+- **A test reads the source:** neither the orchestrator nor the shell keeps a timer that ends these questions.
 
 ---
 
@@ -877,7 +1041,7 @@ The orchestrator's memory of the conversation and its audit trail.
   > without its earlier conversations. Nothing was deleted."
 
   The notice travels as the event both hosts already show for the session log, `ActionRejected`
-  with the action "session log": a line in the chat, which the shell prefixes "✗ session log not
+  with the action "session log": a line in the chat, which the shell prefixes "session log not
   done —" and the Tauri desktop "Rejected: session log —".
 
   If the quarantine itself cannot be done (a file locked, a disk error), logging is off for the
@@ -928,6 +1092,12 @@ replayed at the end passes, and so does a log rolled back to an earlier length.
   update.
   - **What this does not protect against:** a roll-back of the log and its record together, to an
     earlier consistent pair. Nothing on one device holds a counter that only goes up.
+    - After such a roll-back, a log of any length from that pair's own on passes, as a log longer
+      than its record does after a crash. A pair of count 0, which a rotation leaves, passes a log of
+      any length.
+    - Refusing an anchor or a record that lags the log by more than one entry would not close it:
+      whoever can put back both files can also cut the log to the pair's own length. And a failed write of the
+      anchor or the record, which today only logs a warning, would then quarantine a good log.
 - **LG3 — Nothing unsealed is accepted.** No plaintext line is accepted, before or after a
   quarantine, and a plaintext log is never carried. A log written only in plaintext, from before
   encryption, fails the check at the first login of v0.0.13: it is quarantined, kept on disk, with
@@ -940,9 +1110,47 @@ replayed at the end passes, and so does a log rolled back to an earlier length.
   application panic. The file cap is above what one session can write before rotation (which
   happens when the log is opened), so the application never quarantines its own log for its size.
 - **LG5 — Checked at login,** on every host, before the assistant is used. A second unlock in one
-  run checks again, under the new persona's key.
+  run checks again, under the new persona's key. **From v0.0.14 the shell opens the log at the unlock** itself, with
+  its key, and keeps its one writer, which the assistant is handed when it is built (ch. 02, the mail gate's account
+  of what left). So the check, a log quarantined and a key that cannot be installed (logging off for the session) are
+  said at the unlock, and LG7's finding below by whoever holds the log. A key that cannot be installed is said in the
+  chat, as the quarantine is, in the words the assistant already used for it: « the encrypted conversation log could
+  not be opened (…). Nothing from this session will be recorded, and earlier conversation history is not used. » The phone's host, which fetches no mail in
+  v0.0.14, keeps opening the log with its assistant. Decision made by Claude Fable 5.2 (2026-11-28), based on
+  principles set by the project owner (2026-11-14).
 - **LG6 — The older format.** A log in the v0.0.12 format that verifies under its own rules and
   holds no plaintext line is carried into the new format once. One that does not is quarantined, as today.
+  - **What this does not protect against:** a crash between the carried log replacing the old file
+    and the anchor's rewrite. The next login finds a log of the new format under an anchor of the
+    older one: the check fails, and the log is quarantined, kept on disk, with the notice. It can
+    happen once, at the login that carries the log.
+- **LG7 — The history read during a session is the session's own** (v0.0.14; raised by an outside
+  review of v0.0.13, scheduled by the project owner, 2026-11-24). *Status:* built (2026-11-24) in the
+  orchestrator, which both hosts use: the history of each turn is read through the session's checked read, and the
+  sentence below is sent once on the orchestrator's channel, which the desktop shows; held by its tests and the host
+  read at a second run.
+  - **As built in v0.0.13:** the history the assistant reads at each turn is checked without the record
+    (LG2). A roll-back of the log and its anchor together, while a session is open, gives the model an
+    older history; the next login then finds the break and quarantines.
+  - **The session holds the count and the head of the last entry it wrote or verified,** and the read
+    checks the log against them: a log shorter than that count, or whose entry at that count is not
+    that head, gives the model no history from it. That is stronger than the record, which can lag the
+    session by one entry.
+  - **The session then stops logging, and says so** (decision made by Claude Fable 5.2 (2026-11-24), based
+    on principles set by the project owner (2026-11-14)). No history is read from that log
+    and no line is written to it until the next login; the assistant stays usable; the next login
+    quarantines the log, as today. A session that went on writing to a log it knows altered would mix its
+    entries with what was put back. It is the rule the log already follows when it does not verify at the start of a session.
+    - **It says, once,** by the event the login's notice travels as: « Your assistant's conversation log
+      could not be verified: it may have been changed while Sovereign was open, or a write was cut short (a
+      full disk). The assistant goes on without its earlier messages and writes nothing more to this log,
+      which is checked at your next login. Nothing was deleted. »
+    - **A full disk can look the same:** a write whose flush failed is still counted by the session, so
+      the read then finds the log shorter than the session's count. The sentence covers both causes.
+  - **The tests:** during a session, the log and its anchor are replaced by an earlier copy of both: the
+    next turn's history holds nothing from the log, the sentence is said once, no line is written to the
+    log after it, and the login after it quarantines, as today. A log that the session has only grown
+    passes, entry by entry.
 
 **The diagnosis (the sandbox).** The assistant answers « what happened to my log? » from facts the
 code computes. It never reads the altered log, which is exactly the text that may carry planted

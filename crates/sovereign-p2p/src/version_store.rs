@@ -127,7 +127,8 @@ impl VersionStore {
             }
         }
         // Local write not yet stamped → mint the next counter.
-        self.data.own_counter += 1;
+        // Ch. 05: the clock never wraps; at its maximum it stays there.
+        self.data.own_counter = self.data.own_counter.saturating_add(1);
         let v = RowVersion {
             counter: self.data.own_counter,
             device_id: own_device_id.to_string(),

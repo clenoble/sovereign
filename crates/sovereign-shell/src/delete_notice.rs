@@ -17,6 +17,8 @@ pub(crate) const UNDO_WINDOW: Duration = Duration::from_secs(10);
 /// The notice for one document just moved to the trash.
 pub(crate) struct DeleteNotice {
     doc_id: String,
+    /// C-COMMS CM28: the toast is for a message hidden on this device, by its identity.
+    message: Option<Vec<u8>>,
     shown_at: Instant,
     /// Undo already ran (successfully): there is nothing left to undo.
     undone: bool,
@@ -25,7 +27,18 @@ pub(crate) struct DeleteNotice {
 impl DeleteNotice {
     /// The notice for `doc_id`, shown at `shown_at`.
     pub(crate) fn new(doc_id: String, shown_at: Instant) -> DeleteNotice {
-        DeleteNotice { doc_id, shown_at, undone: false }
+        DeleteNotice { doc_id, message: None, shown_at, undone: false }
+    }
+
+    /// The toast after a message is hidden on this device (C-COMMS CM28, CM3), as the trash's is.
+    pub(crate) fn hidden_message(identity: Vec<u8>, shown_at: Instant) -> DeleteNotice {
+        let id: String = identity.iter().map(|b| format!("{b:02x}")).collect();
+        DeleteNotice { doc_id: format!("mail:{id}"), message: Some(identity), shown_at, undone: false }
+    }
+
+    /// The message it is about, when it is a hidden message's.
+    pub(crate) fn message(&self) -> Option<&[u8]> {
+        self.message.as_deref()
     }
 
     /// The document it is about (its accessibility nodes are numbered by it,
@@ -36,6 +49,9 @@ impl DeleteNotice {
 
     /// What it says ("Moved to the trash — it can be restored for 30 days").
     pub(crate) fn text(&self) -> String {
+        if self.message.is_some() {
+            return "Message hidden on this device.".to_string();
+        }
         "Moved to the trash \u{2014} it can be restored for 30 days".to_string()
     }
 

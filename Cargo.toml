@@ -18,6 +18,7 @@ members = [
     "crates/sovereign-editor",
     "crates/sovereign-docformat",
     "crates/sovereign-docs",
+    "crates/sovereign-functions-test",
 ]
 
 [workspace.dependencies]

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { app } from '$lib/stores/app.svelte';
+	import { undo } from '$lib/stores/deleteUndo.svelte';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import {
 		piiState,
@@ -277,7 +278,13 @@
 		// Promote-to-vault — opens the vault add dialog with the cookie's
 		// value pre-filled. Implementation lives in 8c polish; for now
 		// the user can copy the value and paste into the New Secret form.
-		alert('Promote-to-vault is a future polish — copy the value and use "+ New secret".');
+		// The page's own notice, never the system's alert (C-TALK TK2).
+		undo.notice = null;
+		undo.error = null;
+		undo.info = {
+			text: 'Moving a value to the vault comes later: copy it, then use "+ New secret".',
+			shownAt: Date.now()
+		};
 	}
 
 	// Drag handlers

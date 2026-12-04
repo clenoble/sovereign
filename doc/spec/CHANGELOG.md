@@ -10,6 +10,1338 @@ v2.0.72, the spec cites a chapter or a decision, never a plan file.*
 
 ---
 
+## 2026-12-04 — v2.0.256: the account form's two dialogs are windows of their own; the focus after the deletion dialog (ch. 13, CM26)
+
+- **CM26:** « Delete {address} on this device? » and the new authority's dialog are each a dialog node of their own
+  for a screen reader, named by their question, given anew each time they open, with the focus inside in the frame
+  that shows them, as the shell's other dialogs are (C-SAY SY5). Until now each was the form's own node renamed, and a
+  screen reader read only the focused button. Decided by the project owner (2026-12-04), after her pass with Narrator
+  on the first candidate.
+- **CM26:** the deletion dialog answered by « Cancel » or Escape gives the focus back to the « Delete on this device »
+  that opened it. Decided by the project owner (2026-12-04).
+- **CM26:** the deletion dialog ends with « Nothing changes on the server. », and the build takes the contract's
+  words, which it did not until now. Decided by the project owner (2026-12-04).
+
+---
+
+## 2026-12-04 — v2.0.255: LG7's status line, as built (ch. 08)
+
+- **LG7:** from « specified, not built » to « built » (2026-11-24): the orchestrator reads each turn's history
+  through the session's checked read, and says once that the log is no longer the session's own on the channel the
+  desktop shows. Written after reading the orchestrator and the desktop's handling of that channel. No guarantee
+  changes.
+
+---
+
+## 2026-12-04 — v2.0.254: the status lines of v0.0.14's contracts, as built at its first candidate (ch. 02, 07, 08, 12, 13)
+
+- **C-PAL, C-WAIT, C-SHOW, C-TALK:** from « specified, not built » to « built », each held by its tests and its hosts
+  read at a second run (2026-11-26). What a screen reader says stays « in the tree, not heard » until someone hears it
+  on a build of v0.0.14; the palette's colours are seen by eye there; C-TALK's TK3 and TK4 were heard with TalkBack on
+  an emulator.
+- **The accessibility paragraph (ch. 12):** C-SAY is built, in the tree, not heard; the three gaps of the pass on
+  v0.0.13's candidate (Shift+F10, the trash's toast, the login field's key) are answered by SY6, SY1 and SY8, to be
+  heard.
+- **C-COMMS (ch. 13) and the native shell (ch. 02):** mail's reading is switched on in v0.0.14, decided by the project
+  owner (2026-12-03); sending stays compiled off. C-COMMS turns to « built » once its screens are heard.
+- **AR5 (ch. 07):** the walk of v0.0.14 reaches mail's stores.
+- No guarantee changes. Status lines are written by the specification's maintainers after reading the code.
+
+---
+
+## 2026-12-03 — v2.0.253: addresses drawn with marks; a long line drawn as several; a screen reader's action in the Alerts window by what its node stood for (ch. 13, CM19b, CM26, CM27; ch. 12, AL2)
+
+- **CM19b, CM27:** an address's control and direction characters are shown as marks wherever the inbox draws it, as
+  a name's are, and in the tree's names; the address kept, compared and opened is unchanged.
+- **CM27:** a line of an opened message longer than 1,000 characters is drawn as several lines, cut at white space
+  when it can be; for the drawing only.
+- **CM26:** deleting an account forgets its failure line, as saving a new password does.
+- **AL2:** a screen reader's action in the Alerts window is resolved by the document or the deleted thread its node
+  stood for in the tree last given, as the mouse's click is; if that row is gone, nothing is done. The keys keep AL7.
+- The tests' bullets gain each case. Found by a security review before the first candidate. Decision made by Claude
+  Fable 5.2 (2026-12-03), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-03 — v2.0.252: only the method `dmarc` is a DMARC result (ch. 13, CM24)
+
+- **CM24:** « exactly one DMARC result » now says what one is: a result of the method `dmarc`, with its optional
+  version. A result of another method whose name holds the word, such as an earlier hop's verdict a provider relays
+  (`x-arc-dmarc`), verifies nobody and is not counted as a second result. Seen in the headers of a received Fastmail
+  message (2026-12-03). The code already compared the method whole; the tests' bullets gain the case. Decision made
+  by Claude Fable 5.2 (2026-12-03), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-03 — v2.0.251: « verified » also accepts the provider's pass for a parent domain; a domain with an empty label is no address (ch. 13, CM24, CM14)
+
+- **CM24:** a sender is verified when the provider's one DMARC result is a pass for the visible `From`'s domain **or
+  for a parent domain of it**. A provider may declare its pass for the organisation's domain while the sender writes
+  from a subdomain (read in one Gmail message, 2026-12-03); such senders were all « not verified » until now. Decided by the project owner (2026-12-03).
+- **What a parent is:** matched at a label's boundary, never within a label, never a sibling or a child; a declared
+  domain of one label is never accepted; the same rule for every provider; no list of public suffixes, so the rule
+  rests on the provider declaring a pass only for the domain whose policy the message passed, said among what
+  « verified » rests on until a survey measures it. A dot at the declared domain's end is ignored, as the code
+  already did. The tests' bullets gain the cases. Decision made by Claude Fable 5.2 (2026-12-03), based on principles
+  set by the project owner (2026-11-14).
+- **CM14:** a domain with an empty label (two dots in a row) is no address, as one that begins or ends with a dot
+  already was not: a `From` that holds one gives no sender, so no pass declared for a parent can verify it. The domain
+  only; the local part is read as written. Decision made by Claude Fable 5.2 (2026-12-03), based on principles set by
+  the project owner (2026-11-14).
+
+---
+
+## 2026-12-02 — v2.0.250: what « verified » rests on, and what it does not cover in v0.0.14 (ch. 13, CM24)
+
+- **CM24:** « Why it opens nothing a sender can use » becomes « What « verified » rests on »: the provider's own line,
+  known by where it stands, each provider keeping what a sender wrote out of that line (not measured), and each known
+  provider's way of writing it, read in one received message each until a survey measures it. A new sentence says
+  what it does not cover in v0.0.14: a message that did not pass the provider's reception (imported, or placed in a
+  folder by another program), on which « verified » is not a guarantee; and a verdict kept from before a change of
+  the rules. These limits are said in the release's notes and are to be mended in v0.0.15. « Anything else, a missing header included, is not verified » now names what « anything else »
+  is, with that limit. Until now both sentences said more than holds. Decided by the project owner (2026-12-02);
+  the wording, decision made by Claude Fable 5.2 (2026-12-02), based on principles set by the project owner
+  (2026-11-14).
+
+---
+
+## 2026-12-02 — v2.0.249: a chapter of functions (ch. 16, new)
+
+- **Ch. 16, new:** every function a person can have Sovereign do, one row each (66), where it lives beneath the
+  interfaces, and how the desktop, the phone and a sentence to the assistant reach it, each cell read in the code on
+  2026-12-01. It says what the code does, « fails » and « by the pointer only » included. It has no column for an
+  interface that is not built: decided by the project owner (2026-12-01). Merged as it reads, its failures named:
+  decided by the project owner (2026-12-02). Linked from the README. Its place, a chapter of its own after the
+  others, since the table crosses the desktop's, the phone's and the assistant's chapters: decision made by Claude
+  Fable 5.2 (2026-12-01), based on principles set by the project owner (2026-11-14).
+- **Its cells** were read on 2026-12-01; the inbox with mail on, changed since, stays off on `main`, so its row is
+  unchanged.
+
+---
+
+## 2026-12-02 — v2.0.248: a failure belongs to its account; the refusal's catch-all made true; a verified sender carries no word; the lot of v2.0.247 built (ch. 13, ch. 12)
+
+- **CM26:**
+  - **A failure belongs to its account,** not to its server, and saving a new password for the account removes its
+    failure line; the form still connects to nothing by itself. Until now the line was kept by server and stayed
+    after the password was corrected, until a fetch succeeded. Decision made by Claude Fable 5.2 (2026-12-02), based
+    on principles set by the project owner (2026-11-14).
+  - **The sentence for a refusal with none of its own** is « This account could not be fetched. »: some of the gate's
+    refusals come before any connection, so « The connection to the server failed. » was not true of them. Decision
+    made by Claude Fable 5.2 (2026-12-02), based on principles set by the project owner (2026-11-14).
+- **CM27:** a verified sender carries no word; in v0.0.14 verification is the default, and only its absence is said,
+  by the sender's place and its sentence. Decided by the project owner (2026-12-02).
+- **Status:** the lines of v2.0.247 and these are built: the inbox scrolls in every view, encoded words up to 1,024
+  bytes, « Inbox » kept in the header during a dialog, a word wider than its line broken (ch. 12), a refusal in
+  words, per account. CM1 to CM28 are again held by their tests. The code is merged after a second run, which read
+  the host.
+
+---
+
+## 2026-12-02 — v2.0.247: after the second check on real mail: the inbox scrolls, encoded words, the header, long words, a refusal in words (ch. 13, ch. 12)
+
+- **CM27, the inbox scrolls in every view** (the list, a contact's messages, an opened message, a dialog), as the
+  shell's other lists do: the wheel, a scrollbar, the focused line drawn whole after every move, Page Up and Page
+  Down; a line outside the view is not drawn. « Fetch mail » and the sentences said under it are held at the top, so
+  a failure said is never scrolled away; in a dialog, its name. Until now the inbox drew every line from its top and
+  did not scroll, so what stood below the window could not be reached.
+- **CM8, an encoded word** (RFC 2047) is decoded up to 1,024 bytes; a longer one stays as written. Until now the
+  reader stopped at the standard's 75, and a longer name was shown encoded.
+- **CM26, a refusal's reason is written for a person,** the gate's or the server's: the sentences are listed; the
+  server's own text may follow, quoted and marked; nothing of a library's notation.
+- **Ch. 12, *Floating multi-window*:** « Inbox » stays in the inbox's header while one of its dialogs is shown.
+- **Ch. 12, the shell's text:** a word wider than its line is broken, in every window; nothing else moves.
+- **Why:** the project owner's second check on real mail (2026-12-02).
+- **Status:** specified, not built.
+- Decision made by Claude Fable 5.2 (2026-12-02), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-02 — v2.0.246: what is said about mail, every sentence of a fetch kept; the mail screens built (ch. 13, CM27)
+
+- **CM27:** what Sovereign says about mail is every sentence said since the last fetch began, or since the last
+  gesture that said one, each on its own line under « Fetch mail » and each its own status, in the order said. One
+  fetch of several accounts may say several, and none replaces another; the next fetch's start, the next gesture
+  that says one, and the inbox's close remove them. A sentence said again by a later fetch is read again. Until now
+  the line said « the last sentence », and a « mail arrived » for one account could have hidden a failure for
+  another. Decision made by Claude Fable 5.2 (2026-12-02), based on principles set by the project owner
+  (2026-11-14).
+- **C-MAIL's status:** the lines of v2.0.245 and these are built; CM1 to CM28 are again held by their tests. The
+  code is merged after a second run, which read the host.
+
+---
+
+## 2026-12-01 — v2.0.245: the mail screens after the first check on real mail (ch. 13, CM26, CM27; ch. 12)
+
+- **CM27:**
+  - **What Sovereign says about mail is drawn in the inbox,** on one line under « Fetch mail », until the next
+    sentence replaces it or the inbox closes, with no timer. Until now it was in the accessibility tree only, so a
+    fetch that failed was said to a screen reader and drawn nowhere.
+  - **Settings › Comms**, with mail on, shows the number of accounts and « Email accounts: press e », and follows a
+    change while open. Until now its rows were computed once and said « not set up » after an account was added.
+- **CM26:**
+  - **« Close »,** drawn and in the tree, closes the form as Escape does, so a pointer can leave it.
+  - **The password field** works as the locked screens' secret fields: Ctrl+V pastes, a « Show password » button
+    and Alt+F8 show or hide it, the hint « Alt+F8 to show » drawn and given as the field's description.
+  - **The authority an account's line names is the true one:** the pinned authority for a provider the gate pins;
+    the first-connection sentence only for a server not pinned, before its first connection. Until now a pinned
+    provider's line kept that sentence.
+  - **Its lines are read again after every fetch** and every account step, also while it is open.
+- **CM24:** the sentence on a DMARC result's spellings names what is held, white space or a comment around its
+  equals sign, and no longer « every spelling the standard allows ». « The structure survey » is said of real
+  mailboxes.
+- **Ch. 12:** the Comms tab of Settings points to CM27. The text fields' paragraph says that the login and first-run
+  forms take a paste (read in the shell's code), and that the email account form now does too.
+- **Why:** the project owner's first check on real mail (2026-12-01).
+- **Status:** specified, not built.
+- Decision made by Claude Fable 5.2 (2026-12-01), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-01 — v2.0.244: an identifier the account names is read as one line; CM24's lines of v2.0.243 built (ch. 13)
+
+- **CM24:** an identifier the account's configuration names, for a provider Sovereign knows nothing else of, is read
+  as one line, the topmost alone. That a provider writes several lines is held of a provider Sovereign names
+  (Fastmail), never read from the identifier's shape. Its test reads four lines under such a name. Decision made by
+  Claude Fable 5.2 (2026-12-01), based on principles set by the project owner (2026-11-14).
+- **C-MAIL's status:** CM24's lines of v2.0.243 and these are built; CM1 to CM28 are again held by their tests. The
+  code is merged after a second run, which read the host: the shell gives a configured identifier as an exact name,
+  read as one line, and only the built-in table's Fastmail reads the run.
+
+---
+
+## 2026-12-01 — v2.0.243: how each known provider writes its results (ch. 13, CM24, CM8); earlier entries reworded
+
+- **CM24:** how a known provider writes its `Authentication-Results` is part of what Sovereign knows of it, beside its
+  identifier. A provider that writes one line (Gmail) is read by its topmost line alone, as before v2.0.241: it puts
+  that line right above what the sender wrote, so a line under it is never read. A provider that writes several
+  lines one after the other (Fastmail) is read by the run of v2.0.241, which rests on its recording the reception
+  between its lines and what the sender wrote; that order was read in one message, and the spec says so until the
+  structure survey measures it. A provider not known verifies nobody, as before. Until now the run applied to every
+  provider. Specified, not built.
+- **CM24, « verified »:** a DMARC result is counted in every spelling the standard allows (white space or a comment
+  around its equals sign); the two domains are compared with the case of ASCII letters ignored, and only theirs.
+  Specified, not built.
+- **CM24's tests** gain a provider's one-line order and these spellings; **CM8** names the run for a provider that
+  writes several lines only.
+- Decision made by Claude Fable 5.2 (2026-12-01), based on principles set by the project owner (2026-11-14).
+- **Earlier entries:** those of 2026-11-26 (v2.0.166, v2.0.169) and the entry above, never published, reworded to
+  the chapters' form: a multimodal interface in the conditional, with no date and no release. Decided by the project
+  owner (2026-12-01).
+
+---
+
+## 2026-12-01 — v2.0.242: a multimodal interface in the conditional (ch. 03, 08, 12); CM24's lines by the provider's identifier (ch. 13)
+
+- **Ch. 03, G32; ch. 08, QW5 and QW6; ch. 12, the palette's status:** the spec names a multimodal interface in the
+  conditional, as one that may call the lane's order or carry the voice's rules, with no date and no release; the
+  palette is for v0.0.14, tied to nothing else. Decided by the project owner (2026-12-01).
+- **Ch. 13, CM24:** each line of the provider's run is known by the provider's identifier as the account names it;
+  for a provider known by its domain, two lines of one run may bear two hosts under that domain. Until now the line
+  said « the same identifier », which could be read as the same host. Decision made by Claude Fable 5.2 (2026-12-01),
+  based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-01 — v2.0.241: the provider's verdict over several lines (ch. 13, CM24, CM8)
+
+- **CM24:** the provider's own `Authentication-Results` lines at the top are read as one: the topmost bearing its
+  identifier and the lines of that field and identifier that follow it with no other field between them. Exactly one
+  DMARC result among them, a pass for the visible `From`'s domain, verifies; none or more than one does not. A line
+  past its bound, or more than eight lines, leave the sender not verified; `ARC-Authentication-Results` and the
+  provider's other fields are not read. Until now the topmost line alone was read, and a provider that writes its
+  results over several lines, the DMARC result last, never verified anyone (found by the project owner's first check
+  on real mail). The tests change with it. Decision made by Claude Fable 5.2 (2026-12-01), based on principles set by
+  the project owner (2026-11-14).
+- **CM8:** the provider's lines, plural, in the two steps and the bounds.
+
+---
+
+## 2026-12-01 — v2.0.240: a window draws inside its own frame, built (ch. 12)
+
+- **Floating multi-window, status:** built; a test over every window kind and every modal finds every limit their
+  drawing opens closed; the mail inbox closes its frame's, draws its border and « Inbox » in its header.
+
+---
+
+## 2026-12-01 — v2.0.239: a window draws inside its own frame (ch. 12)
+
+- **Floating multi-window, new lines (specified):** every window and every modal closes the limit its frame opens,
+  so what is drawn after it is drawn whole; each window draws its title in its header bar and its border, the mail
+  inbox included. Found by the project owner's first check on real mail: with the inbox open, the taskbar, the status
+  line and the bubble showed only inside its rectangle. Decision made by Claude Fable 5.2 (2026-12-01), based on
+  principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-01 — v2.0.237: AT14 built (ch. 08)
+
+- **AT14, status:** built. « Open X » by a sentence opens the document on the desktop through the click's function;
+  the reply says « Opening '…' »; a restore or a find-and-replace opens no window; while locked, nothing opens.
+
+---
+
+## 2026-12-01 — v2.0.236: only « open » opens a window (ch. 08, AT14)
+
+- **AT14:** only `open` and `navigate` open a window on the desktop; a restore or a find-and-replace asked by a
+  sentence changes the document and opens none. Decision made by Claude Fable 5.2 (2026-12-01), based on principles
+  set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-01 — v2.0.235: the reply to « open X » says « Opening » (ch. 08, AT14)
+
+- **AT14:** the assistant's reply to `open` and `navigate` is « Opening '…' », true when it is said, before any host
+  has opened anything; the window or the notice that follows is the answer. Decision made by Claude Fable 5.2
+  (2026-12-01), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-01 — v2.0.234: « Open X » opens it, on the desktop (ch. 08, C-HOST AT14)
+
+- **AT14 (new, specified):** the document the assistant's `open` names opens on the desktop as a click on its card
+  does, through the same function; a document no longer on the canvas or one the editor cannot open opens no
+  window, with the click's notice; nothing while locked. Through v0.0.13 the reply said « Opened » and nothing
+  opened. The reply's words where no window opens are left open. Decision made by Claude Fable 5.2 (2026-12-01),
+  based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-01 — v2.0.233: where FC1's question is asked (ch. 03)
+
+- **Two threads of the name sought, status:** a word on where FC1 is asked, read in the code: the frozen desktop
+  app's browser, document and skills panels, and the import at a terminal. The native shell and the phone make no
+  call by a thread's name, so neither shows the question. No change of behaviour.
+
+---
+
+## 2026-12-01 — v2.0.232: C-ALRT built (ch. 12)
+
+- **C-ALRT, status:** built, in the tree, not heard. The Alerts window's tree is built apart from its old lines; a
+  screen reader's Click on a button goes through the click's function on its own row; one height for the drawing,
+  the click and the keys; a click resolved against what the last frame drew; a refresh keeps the selected row and
+  the scroll. With it, Up from the first document whose thread was deleted selects the last alert, where it passed
+  over it (AL4: Up and Down choose an alert or a document, none skipped). Decision made by Claude Fable 5.2
+  (2026-12-01), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-01 — v2.0.231: C-ALRT, the keys line held first (ch. 12)
+
+- **AL1, AL5, AL6, AL8:** v2.0.230's sentence is reversed, not its purpose. The keys line stays held at the top of the
+  body, first; the list below it scrolls, the sentences on refused changes as its first lines. The keys line moves
+  above the sentences, the one change of order on screen (AL8); AL5's height is the body less the keys line. A
+  sentence on a list that could not be read stays in that list's place; a window with nothing but refused changes
+  draws them, then its empty sentence, and no keys line. Decision made by Claude Fable 5.2 (2026-12-01), based on
+  principles set by the project owner (2026-11-14): the buttons have no Tab stop because each key is said on screen,
+  which holds only while the keys line is in view.
+
+---
+
+## 2026-12-01 — v2.0.230: C-ALRT, the keys line scrolls too (ch. 12)
+
+- **AL5 and AL6:** the keys line scrolls with the sentences on refused changes, after them and above the alerts, so
+  the screen keeps its order (AL8); the keyboard's row is kept inside the window's body, the one scrolled list. A
+  wording: AL5 named a height that AL6 had already changed. Found by the tests' author.
+
+---
+
+## 2026-12-01 — v2.0.229: the Alerts window, by every hand (ch. 12, C-ALRT)
+
+- **C-ALRT, AL1 to AL8 (new, specified):** the Alerts window in the accessibility tree as drawn, top to bottom: each
+  sentence on a refused change and on a list that could not be read a label of its own, the keys line, each alert a
+  list item with its buttons, the section on documents whose thread was deleted with its buttons; a screen reader's
+  Click on a button acts on its own row, Focus selects; the selected row holds the tree's focus; the keys unchanged.
+  The keyboard's row is always drawn whole, against the height the drawing uses; the sentences on refused changes
+  scroll with the list instead of taking its place; a refresh keeps the selected row and the scroll, and a click
+  before the next frame acts on the window as last drawn. Decision made by Claude Fable 5.2 (2026-11-29), based on
+  principles set by the project owner (2026-11-14).
+- **Accessibility, the gaps:** the Alerts window leaves the list of windows waiting for a design.
+
+---
+
+## 2026-12-01 — v2.0.228: the too-large line's formats and its folder's name (ch. 13)
+
+- **CM27:** the size in megabytes of a million bytes with one decimal, the date in the inbox's own format, the
+  account as an opened message names it. Decision made by Claude Fable 5.2 (2026-11-30), based on principles set by
+  the project owner (2026-11-14).
+- **CM27:** the folder's name is the server's text: whole up to 256 characters, past them cut on a character and
+  ended with « … », counted before the marks, then shown with a sender's text's marks. A name outside ASCII is
+  shown as the server writes it; modified UTF-7 is not decoded yet. Decision made by Claude Fable 5.2 (2026-11-30
+  and 2026-12-01), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-11-30 — v2.0.227: where a message too large is shown (ch. 13)
+
+- **CM8 and CM27:** a message past the size bound, which has no identity and so no sender, is shown in an entry of
+  its own after « Not recognized », « Messages too large, {n} », one line per message with its size, the server's date,
+  its folder and its account; the line cannot be opened, hidden or filed; in the accessibility tree as drawn.
+  Decision made by Claude Fable 5.2 (2026-11-30), based on principles set by the project owner (2026-11-14).
+- **Why:** the store kept these lines and no screen drew them, so such a message showed nothing, which CM8 forbids.
+
+---
+
+## 2026-11-30 — v2.0.226: a text part that names no charset (ch. 13)
+
+- **CM8:** a text part that names no charset is read as UTF-8 when its bytes are valid UTF-8, as windows-1252
+  otherwise; a named charset is never overruled. Decision made by Claude Fable 5.2 (2026-11-30), based on principles
+  set by the project owner (2026-11-14).
+- **Why:** many older messages carry Latin text with no label; read as UTF-8 only, their accents showed as replacement
+  marks.
+
+---
+
+## 2026-11-30 — v2.0.225: the provider line's first item within 256 bytes; no sender, no name (ch. 13)
+
+- **CM8:** the first item of a provider's line is read within 256 bytes, since a host's name is at most 253 long; a
+  longer first item makes the line not the provider's. **CM14:** who sent a message is decided once, the name shown and
+  the address both from that decision; where it gives no sender, no name is shown, and nothing of either `From` reaches
+  the assistant as its sender. Decisions made by Claude Fable 5.2 (2026-11-30), based on principles set by the project
+  owner (2026-11-14).
+
+---
+
+## 2026-11-30 — v2.0.224: a field is identified first, then bounded (ch. 13)
+
+- **CM8:** for every listed field, which occurrence is read is decided first, whatever its length, and only then is
+  its bound applied; an occurrence past its bound keeps its place and no other takes it. Past its bound, the
+  provider's line leaves the message not verified, a `From` leaves it with no sender, a recipient field gives no
+  address, an id or the date gives none. It replaces « not read at all, as if absent », which a lower line or a
+  second field could fill. The two steps are the project owner's (2026-11-30); their rule for every listed field,
+  decision made by Claude Fable 5.2 (2026-11-30), based on principles set by the project owner (2026-11-14).
+- **CM24:** the topmost provider's line holds whatever its length; one too long leaves the message not verified.
+
+---
+
+## 2026-11-29 — v2.0.223: the type's file name, and how a body is decoded (ch. 13)
+
+- **CM8:** a part's type is read for its boundary, its charset and the file's name some mail programs write there; a
+  body is decoded with the base64 and charset libraries the project already uses and Sovereign's own quoted-printable
+  reader, a charset no library knows leaving the part said as unreadable, never guessed. No new dependency.
+
+---
+
+## 2026-11-29 — v2.0.222: a value a bound cuts is never interpreted (ch. 13)
+
+- **CM8:** past its bound, a field that says who sent or received a message or gives its verdict, and the message's
+  ids, are not read at all; a list keeps its whole items within the bounds; only the subject is cut, on a character.
+  It replaces v2.0.221's « read to its bound, the rest ignored » for every listed field, which let a sender place a cut
+  so that a value read as one it was not. Decision made by Claude Fable 5.2 (2026-11-29), based on principles set by
+  the project owner (2026-11-14).
+
+---
+
+## 2026-11-29 — v2.0.221: only what is needed is read from a mail's header, every field bounded (ch. 13)
+
+- **CM8:** in a part's header three fields are read (type, transfer encoding, disposition), at a message's top the ten
+  the code uses; any other field is skipped unread; in a value only the needed parameters, first occurrence, one
+  pass; a file's name in pieces read up to ten pieces; the mail parser leaves the reading path but for the date's
+  value. Every field read has a length bound and every list an item bound (2,048 bytes for a part's three fields,
+  4,096 for a listed top field, 256 for the date, 100 addresses per recipient field, 100 ids in `References`); a
+  part's field past its bound makes the message unreadable safely, any other is read to its bound and the rest
+  ignored. The principle is the project owner's (2026-11-29); its bounds' behaviour, decision made by Claude Fable 5.2
+  (2026-11-29), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-11-29 — v2.0.220: the walk decides where a header ends (ch. 13)
+
+- **CM8:** the walk alone decides where a part's header ends and what it says, whatever its line ends, and any parser
+  after it is handed only what the walk read, rebuilt from that reading; a header's reading costs time in proportion
+  to its length.
+- **Why:** with mixed line ends a parser reading the raw part again could end the header elsewhere than the walk did;
+  the tests' author found no rule to hold.
+
+---
+
+## 2026-11-29 — v2.0.219: a message that cannot be read safely, made precise (ch. 13)
+
+- **CM8:** such a message is one whose walk reached a bound before it could finish; a part read to its end and not
+  decodable leaves the message read, that part said as such. Its list line ends « could not be read safely », after
+  « unread » when both apply. Nothing it wrote reaches the assistant: the mail tools give it only Sovereign's line in
+  its place, as CM11 already does for a message whose walk yields no text.
+- **Why:** the tests' author and the coder read « nothing of it reaches the assistant » and the line's end two ways;
+  this keeps the decision of 2026-11-29 and CM11's existing guarantee together.
+
+---
+
+## 2026-11-29 — v2.0.218: a message that cannot be read safely; a change refused for its counter is said (ch. 13, ch. 05)
+
+- **CM8:** a message that cannot be read safely is shown as a damaged original: its place kept, its line ending
+  « could not be read safely », opened as « This message could not be read safely. Its original is kept. »; what was
+  read before the bound shown under the usual rules, its verdict never better than they give; nothing to the
+  assistant, no document from it, her gestures working. Decision made by Claude Fable 5.2 (2026-11-29), based on
+  principles set by the project owner (2026-11-14).
+- **Ch. 05:** the counter's bound covers the append-only tables and a thread row whose stamp would win; a change
+  refused for its counter is said once per device and session among the alerts on changes from her devices, nothing
+  applied. Decision made by Claude Fable 5.2 (2026-11-29), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-11-29 — v2.0.217: what a message may cost, and the counter's bound for a new row (ch. 13, ch. 05)
+
+- **CM8:** every reading of a message (body, text, links, attachments; at fetch, the sweep and opening) goes through
+  the one bounded walk, and a header is read the same way by the walk and by any parser after it; nothing a sender
+  writes can panic or abort, a cut never falling inside a character; a message that cannot be read within the bounds
+  is kept and shown as that, the fetch going on; a fetch that fails is said.
+- **Ch. 05:** the counter's bound holds for a row new on this device as for one it holds, in every table, threads
+  included; no remote row moves the clock past it, and the clock never wraps.
+- **Why:** both guarantees existed in general words; these say precisely what each must hold, before the release's
+  candidate.
+
+---
+
+## 2026-11-28 — v2.0.216: C-COMMS's status, built in the desktop shell and switched off (ch. 13)
+
+- **Ch. 13, C-COMMS's status line:** CM1 to CM28 held by their tests, the desktop shell's host, account form, inbox and
+  gestures included; mail off in every build until a release switches it on (CM23); what a screen reader says « in the
+  tree, not heard »; the check on real mail still to come. It replaces « Partial: in the mail library, no host calls it
+  yet ». A status line read against the code, after the last of the lot's steps was merged; no decision changes.
+
+## 2026-11-28 — v2.0.215: a removed secret's earlier previous values on the device of the gesture; the unlock's words when the log cannot be opened (ch. 05, ch. 08)
+
+- **Ch. 05:** « any device » includes the one where she removes a secret: the previous values it kept earlier of that
+  record are emptied too, their lines kept. Decision made by Claude Fable 5.2 (2026-11-28), based on principles set by
+  the project owner (2026-11-14).
+- **Ch. 08, C-LOG LG5:** a log whose key cannot be installed at the unlock is said in the chat, as the quarantine is, in
+  the words the assistant already used for it.
+
+---
+
+## 2026-11-28 — v2.0.214: the session log opened at the unlock; a secret she removes keeps nothing on any device; an unavailable attachment in the tree (ch. 02, 05, 08, 09, 13)
+
+- **Ch. 02, the mail gate's account, and ch. 08 C-LOG LG5:** in the shell the persona's session log is opened at the
+  unlock, with its key, and keeps its one writer, which the assistant is handed when built; the gate's lines are then
+  written whether or not she opens the chat, and the log's check, quarantine and a key that cannot be installed are
+  said at the unlock. The phone keeps opening it with its assistant. Decision made by Claude Fable 5.2 (2026-11-28),
+  based on principles set by the project owner (2026-11-14).
+- **Ch. 05 and ch. 09, and CM22:** a secret she removes keeps nothing on any device: removing a record empties its
+  value before the removal travels; Previous values on the other devices keeps the line (which device, when) without
+  the value and offers no Restore; a restore never writes a value into a record marked deleted. Dismissing a finding
+  stays another gesture, which keeps its sealed value for later saves to match. Decided by the project owner
+  (2026-11-28): « Un seul geste pour tous les appareils ».
+- **CM28:** an attachment with no text Sovereign can show is marked unavailable in the accessibility tree and takes no
+  Click, the keyboard still reaching it. Decision made by Claude Fable 5.2 (2026-11-28), based on principles set by
+  the project owner (2026-11-14).
+- **Why:** with mail fetched at each unlock, a session with no chat wrote none of the gate's lines, since the log
+  opened only with the assistant; and a removed secret stayed, sealed, in the record and in Previous values on the
+  other devices.
+
+---
+
+## 2026-11-28 — v2.0.213: C-COMMS CM18, favourites first; CM27, when mail is fetched, decided (ch. 13, ch. 01)
+
+- **CM18 and P2:** favourites come first in the inbox, ordered among themselves by their acts, then every other
+  contact by its acts; being a favourite is a place, no longer an act counted. Decided by the project owner
+  (2026-11-28).
+- **CM27:** mail is fetched by « Fetch mail » and once at each unlock, never on a timer in v0.0.14, as written.
+  Decided by the project owner (2026-11-28).
+- **Also decided that day, nothing changing in v0.0.14:** the chat's outcome lines keep their label; two accounts at
+  most (CM20); both kept for a later release.
+- **CM28:** an attachment with no text Sovereign can show is listed with « no text Sovereign can show yet » and cannot
+  be chosen in « Make a document ». Decision made by Claude Fable 5.2 (2026-11-28), based on principles set by the
+  project owner (2026-11-14).
+
+---
+
+## 2026-11-28 — v2.0.212: a document made from a mail, its trust and provenance (ch. 04); CM27 and CM28 made precise (ch. 13)
+
+- **Ch. 04:** a document made from a mail lands external, with a provenance of its own kind, *mail*: the message's
+  identity, whether it was made from the text or an attachment, and the provider's verdict on the sender; no address
+  and no name, which are in its text, where ingest reads them. A build before v0.0.14 keeps such a document and its
+  trust, and records its provenance as received from the sending device, as for any provenance it cannot read (read
+  in the receiving code: an unreadable provenance is taken as the sending device's).
+- **CM27:** « Not recognized » stays listed while it holds mail, hidden messages included, so that its hidden
+  messages can be brought back. **CM28:** a message opened from « Not recognized » keeps its three buttons; the
+  contact's filing dialog is named « File {name}'s mail into a thread ».
+- **CM28, where a filing shows:** in the inbox only in v0.0.14; cards of filed mail in a thread's lane come later.
+  Decided by the project owner (2026-11-28).
+- **Why:** the tests' author found these unsaid; a new provenance kind changes the document's wire form, so its line
+  comes before its code.
+
+---
+
+## 2026-11-28 — v2.0.211: C-COMMS CM28, her gestures in the inbox (ch. 13)
+
+- **CM28, new:** on a message, « Hide on this device » (with an undo toast and « Hidden messages » to bring one back),
+  « Make a document » (from its text or an attachment, into a thread she chooses), « File into a thread » and its
+  undo; on a contact, a favourite added or removed, its nature chosen (none in advance), and a rule filing its mail,
+  stopped at will; « Not recognized » with none of the three; where a filing shows in v0.0.14 (the inbox only, not
+  the canvas); the accessibility tree and the keys.
+- **Why:** the last step of v0.0.14's mail draws, and its contract names what it shows and how a screen reader and
+  the keyboard reach it (accessible from the start, the project owner, 2026-11-19). The decided guarantees it draws
+  are CM3, CM12, CM14, CM15, CM17, CM18 and CM24.
+
+---
+
+## 2026-11-28 — v2.0.210: C-COMMS CM27 made precise; the provider named as a person knows it (ch. 13)
+
+- **CM27:** a message line's account is in its description, after its name; « Not recognized, 1 message » for one; a
+  link is a link the message made (an HTML anchor), and an address written as plain text stays text.
+- **CM27 and CM11:** « Sender not verified by {provider} » names the provider as a person knows it, « Gmail » or
+  « Fastmail » for the providers Sovereign knows, the configured identifier for another, nothing when there is none.
+- **Why:** the tests' author found these unsaid; recognising Fastmail by its domain (v2.0.208) would otherwise have
+  shown her « Sender not verified by messagingengine.com ».
+
+---
+
+## 2026-11-28 — v2.0.209: C-COMMS CM27, the inbox, reading (ch. 13)
+
+- **CM27, new:** with mail on, the inbox lists the mail store's contacts in CM18's order, then « Not recognized »; a
+  contact's messages newest first by the server's date; a message with its sender's provenance, its body as text with
+  tokens by their labels, its attachments and its conversation; a link shown with the address it opens and opened only
+  by her gesture in Sovereign's browser; mail fetched by « Fetch mail » and once at each unlock, never on a timer in
+  v0.0.14; the accessibility tree and the keys.
+- **Why:** the inbox's step of v0.0.14's mail draws, and its contract names what it shows and how a screen reader and
+  the keyboard reach it (accessible from the start, the project owner, 2026-11-19). The decided guarantees it draws
+  are CM2, CM8, CM10, CM13, CM14, CM16, CM18, CM19, CM19b, CM24 and CM25.
+
+---
+
+## 2026-11-28 — v2.0.208: C-COMMS CM24, a provider known by its domain (ch. 13)
+
+- **CM24:** a provider whose receiving servers each sign their own name is recognised by its domain: a line's
+  identifier is the provider's when it is that domain or ends with a dot and that domain, never a part of a name.
+  Known in v0.0.14: Gmail by the name `mx.google.com`, Fastmail by the domain `messagingengine.com`. Decision made by
+  Claude Fable 5.2 (2026-11-28), based on principles set by the project owner (2026-11-14).
+- **Why:** Fastmail's receiving servers write their own names (`phl-mx-05.messagingengine.com`,
+  `ams-mx-02.messagingengine.com`, read in received messages); with a name matched whole, no
+  Fastmail identifier existed, and all its mail would have been « Not recognized ». The topmost-line rule, which is
+  what keeps out a sender writing the provider's name, is unchanged.
+
+---
+
+## 2026-11-28 — v2.0.207: C-COMMS CM26 made precise before its code; LG4's buttons; SW10's plurals (ch. 13, ch. 02, ch. 09)
+
+- **CM26:** « Save password » and « Cancel » confirm or drop a password changed or entered again; the address is the
+  login, so a server whose login is not the address cannot be added in v0.0.14 (a known limit); the identifiers known
+  are the built-in providers'; an authority on another provider is named after the first connection, the form saying
+  before « Add » that it will be; the own network's sentence; where the focus starts; a refusal of the gate said on the
+  account's line; the deletion dialog's name and sentences, Escape cancelling; after « Refuse » a new authority is
+  asked again at the next fetch. The choice of where the password is kept, neither chosen in advance: decision made by
+  Claude Fable 5.2 (2026-11-28), based on principles set by the project owner (2026-11-14).
+- **LG4 (ch. 02):** the dialog's buttons are « Refuse » and « Trust {authority} for {server} », as CM26 names them,
+  so the button says what is trusted and for which server.
+- **SW10 (ch. 09):** each count of the failure sentence takes its own number.
+- **Why:** the tests' author found these unsaid or in two forms, and the code would have guessed them.
+
+---
+
+## 2026-11-28 — v2.0.206: C-COMMS CM26, the account form (ch. 13)
+
+- **CM26, new:** the account form replaces « Email setup »: her accounts (at most two) with where each password is
+  kept and the authority each trusts; adding with three fields and the password's two choices, neither chosen in
+  advance; what the form says before she adds (a provider whose senders cannot be checked, a new authority, a server
+  on her own network); adding as her consent, and nothing else writing one; the line and the notice when a password
+  was removed on another device; the deletion's dialog; the new authority's dialog; the accessibility tree and the
+  keys of all three.
+- **Why:** the form's step of v0.0.14's mail draws, and its contract names what it shows and how a screen reader and
+  the keyboard reach it (accessible from the start, the project owner, 2026-11-19). The decided guarantees it draws
+  are CM20 to CM22, CM24, LG2, LG4 and LG5; the words are proposed here.
+
+---
+
+## 2026-11-28 — v2.0.205: a review of a value found in a message, on every device; a subject's personal data (ch. 09, ch. 13)
+
+- **SW5:** her review of a value found in a message reaches every device that holds it: the state travels with the
+  record, and each such device rewrites its own stored body, since messages do not travel. A device without the
+  message changes the record's state only and counts the message neither rewritten nor left. SW10's failure sentence
+  names messages beside documents.
+- **CM19b:** the subject and the attachments' names are stored tokenised beside the body, a finding in them keyed by
+  its field as well as its span, so two fields never share a record; built with the inbox that shows them.
+- **Why:** the tests' author found these unsaid: a dismissal made on one device left the token in another device's
+  stored body, and the store kept no subject at all.
+
+---
+
+## 2026-11-28 — v2.0.204: C-SWEEP SW5, a value found in a message in the review window (ch. 09)
+
+- **SW5:** a value the sweep finds in a message is a row of the same window as a document's, in the same form, with
+  the same buttons, keys and node in the accessibility tree; nothing of the message is in the row. Dismissing it
+  restores the value in the message's stored body from the encrypted original, which is never changed; a message has
+  no versions, so its stored body is rewritten once. SW10's outcome counts messages with documents.
+- **Why:** the message half of the sweep is the next step of v0.0.14's mail, and its contract names what it shows
+  and how a screen reader reaches it (accessible from the start, the project owner, 2026-11-19).
+
+---
+
+## 2026-11-28 — v2.0.203: C-COMMS, her mail additions in a synced table of their own (CM15); CM16 to CM18 made precise (ch. 13, ch. 03, ch. 05)
+
+- **CM15:** the person's additions to her mail are rows of a new table, `mail_addition`, that device sync carries,
+  keyed by a hash of what each is about, its value sealed at rest, its undoing a tombstone. Decision made by Claude
+  Fable 5.2 (2026-11-28), based on principles set by the project owner (2026-11-14): not entities, which the vault,
+  the personal-data hooks and the assistant's prompt read. Ch. 03 lists the table; ch. 05 adds it to the manifest's
+  rows and to the tables the sync layer restores (eight, of which both UIs offer three: its previous values are listed
+  as « An addition to your mail », without Restore, as for suggested links).
+- **CM16:** a favourite is a contact's, never a message's, so threading has no favourite to pass on.
+- **CM17:** her filing of one message wins over her rule for its contact; a rule files neither her own mail nor « Not
+  recognized ».
+- **CM18:** a message sent counts once for each contact in its `To`, `Cc` or `Bcc`, placed by the server's date of
+  her Sent copy, failing that by the `Date` her client wrote; a document linked is, in v0.0.14, a promotion of one of
+  the contact's messages; every contact stub is an entry, those with no act and no favourite last.
+- **Why:** the tests' author found these unsaid, so no test could hold them. Where a favourite stands in the order
+  is not settled here: it changes what she sees.
+
+---
+
+## 2026-11-28 — v2.0.202: C-COMMS CM25, the marks and the masking of her report; CM23, where the release's decision is read (ch. 13)
+
+- **CM25:** a sender's control and direction characters are marks in every text of the report, the body and the
+  address included, and its line breaks become spaces, one item one line. The report is masked as the model reads
+  it, a contact's address shown; how the inbox shows her own mail's personal data is the inbox's.
+- **CM23:** the release's decision to read mail is a line of the release's checklist; the gate compares it with the
+  switch's value in the source it builds, and fails when they differ. The value alone is not the decision.
+- **Why:** the tests' author found the three unsaid, so no test could hold them (CM23's « because the release decided
+  it » had no place to be read from).
+
+---
+
+## 2026-11-27 — v2.0.201: C-COMMS CM25, the mail commands' report in her chat (ch. 13)
+
+- **CM25, new:** when she asks to see her contacts or her messages, the outcome line lists them newest first, by the
+  date her server received each message (`INTERNALDATE`), never by the `Date` header a sender writes; without the
+  lines that fence mail for the model, what the fence redacts staying redacted; and in the accessibility tree as one
+  first node saying what is listed and how many, then one node per item, announced once by its first node only.
+- **Why:** through v0.0.13 nothing showed mail to her; the library's commands, read before a host calls them, listed
+  five messages in the order of their identities (a hash) and showed the fence written for the model. The lot's
+  contract names what it shows and how a screen reader reaches it (accessible from the start, the project owner,
+  2026-11-19). The prefix such a line is heard with is the chat's, for every outcome line alike.
+
+---
+
+## 2026-11-27 — v2.0.200: C-COMMS's status, partial: in the mail library, no host calls it yet (ch. 13)
+
+- **C-COMMS's status:** from « specified, not built » to « partial »: the engine and its store hold CM1 to CM11, CM14
+  and CM24 in the mail library, and the assistant's two mail tools hold CM11, each by its tests; no host constructs the
+  engine or gives the assistant a mail source, and mail is off in every build until the switch (CM23). What a person
+  sees is not built. « Built » waits for a host (written after reading the host, not the library).
+
+---
+
+## 2026-11-27 — v2.0.199: C-COMMS CM22, an account's account-wide password removed on every device (ch. 13)
+
+- **CM22:** deleting an account on a device removes its account-wide password on every device of the persona. A
+  device that still has the account keeps it and its mail, says in Sovereign's own words that the password is no
+  longer kept, and asks for it again, rather than failing a fetch in silence.
+- **Why:** the password travels by device sync, so keeping it would leave a secret she removed on her other devices.
+- **Decided by the project owner (2026-11-27).**
+
+---
+
+## 2026-11-27 — v2.0.198: the trace of a turn that stops keeps nothing of a mail (ch. 08, ch. 13)
+
+- **Ch. 08, the trace:** a round of one of the assistant's mail tools keeps its tool, its arguments and what came of
+  it, and in the place of its result a line of Sovereign's own saying that mail was read and is not kept. Every other
+  round is kept as before.
+- **C-COMMS CM12:** an assistant's trace is not a way by which mail becomes a document.
+- **Why:** the trace is a document that travels by device sync and outlives a message she hides; a mail's text in it
+  would have become a document by itself, against CM4 and CM12.
+- **Decided by the project owner (2026-11-27).**
+
+---
+
+## 2026-11-27 — v2.0.197: C-COMMS CM11, a contact's address reaches the model masked (ch. 13)
+
+- **CM11:** a contact's address reaches the model masked too, by its label, as a body's personal data does. « Masked
+  and fenced » held of every path; the sentence says it of the contacts the assistant lists, whose addresses the
+  sentence about bodies did not name.
+- **Why:** read on another axis in the assistant's mail tools; a technical precision. The read mask every tool result
+  passes already gives it.
+
+---
+
+## 2026-11-27 — v2.0.196: C-COMMS CM16, one conversation within a persona across its accounts; CM22, what deleting an account removes (ch. 13)
+
+- **CM16:** a conversation is one within a persona, whatever accounts its messages were fetched from; each message is
+  shown with its account, and both copies of a message received on two accounts are in it. Two personas share no
+  conversation. Decision made by Claude Fable 5.2 (2026-11-27), based on principles set by the project owner
+  (2026-11-14).
+- **CM22:** its deletion rules, which it named and did not state. Deleting the persona removes every store.
+  Deleting an account on a device removes, on that device, its configuration entry and per-device password, its
+  messages, originals, cursors and their local hides, and the contact stubs and conversations only its messages
+  name. What the person added stays until the persona goes, since it travels. Whether the account-wide password
+  goes from every device when the account is deleted on one waits for the project owner.
+- **Why:** found by reading the contract while writing its tests. The deletion rules follow from what each store is:
+  derived from a device's own fetch (CM4, CM15), or added by the person and synced.
+
+---
+
+## 2026-11-27 — v2.0.195: C-COMMS CM21, the per-device password outside the synced vault; CM16, an unverified sender in « Not recognized »'s threads only (ch. 13)
+
+- **CM21:** the account-wide password is a record of the personal-data vault, which travels; the per-device one is
+  kept in the device's own encrypted store, under its persona, and never synced. As written, both lived in the vault,
+  whose records are synced, so a per-device password could not have stayed on its device.
+- **CM16:** a message whose sender was not verified (CM24) is threaded only with others in « Not recognized », never
+  into a contact's conversation, as CM24 already keeps it out of a contact's messages.
+- **Why:** found by reading the contract while writing its tests; technical precisions of guarantees already decided.
+
+---
+
+## 2026-11-27 — v2.0.194: C-COMMS CM11, the assistant reads what the inbox shows; its own answers are history (ch. 13)
+
+- **CM11:** each path by which mail reaches the model reads what the inbox shows on that device: a message hidden
+  there, by her or by its place on the server, is not found by the assistant until it is shown again, and the
+  contacts listed are those the inbox lists. Decision made by Claude Fable 5.2 (2026-11-27), based on principles set
+  by the project owner (2026-11-14).
+- **CM11:** « no mail is given as context to a turn that is not about mail » is about what reads mail. The
+  assistant's own answers are the conversation's history, read again by later turns, as its answers about an
+  external document already are.
+- **Why:** one rule for the screen and for the assistant, so that it never quotes a message she deleted, nor reads
+  what the server put in spam; and a clause where the contract's sentence could be read more widely than the code
+  can hold.
+
+---
+
+## 2026-11-27 — v2.0.193: C-COMMS, mail's records and what the model is given (ch. 13)
+
+- **CM10:** one personal-data record per value in a message, keyed by the message's identity and the value's first
+  span, as for a document; both occurrences of a value take its token. A message whose walk yields no text is
+  ingested with nothing and stored as scanned; the model is given the line shown in its place (CM8). Mail's records
+  take ch. 09's review threshold, as a document's do.
+- **CM11:** a count, such as the number of unread conversations, is not mail, and may be in any turn's context. A
+  provenance says « sender not verified by {provider} », or « sender not verified » alone where the provider is not
+  known.
+- **Why:** found by reading the contract while writing its tests; technical precisions of guarantees already decided,
+  following the documents' ingest where the contract was silent.
+
+---
+
+## 2026-11-27 — v2.0.192: C-COMMS, the body is not an attachment; her sent mail by name where unmarked; her hide wins (ch. 13)
+
+- **CM8:** the body shown is the first `text/plain` part that is not an attachment (no `Content-Disposition:
+  attachment`, no file name), failing one the first such `text/html`; an attachment's size is its decoded size. Read
+  literally, an HTML-only message followed by a text attachment would have shown the attachment as its body.
+- **CM24:** where a server marks no folder `\Sent` (or `\Drafts`), the folder named so in English holds her own
+  mail, as CM5 recognises spam and trash. Otherwise her own sent copies, which carry no provider line, would have sat
+  among the senders not recognised.
+- **CM3:** a message she hid stays hidden when the server moves it back into a fetched folder, until she brings it
+  back. CM2's « shown again by itself » is for what the server hid.
+- **Why:** found by reading the contract while writing its tests; technical precisions of guarantees already decided,
+  the English names following CM5's accepted limit.
+
+---
+
+## 2026-11-27 — v2.0.191: C-SAY built, in the tree, not heard; SY10, a screen reader's Focus also when the target held the focus (ch. 12)
+
+- **C-SAY's status:** from « specified » to « built, in the tree, not heard »: SY1 to SY10 are in the shell, each held
+  by its tests and its hosts read at a second run. Every line about what a screen reader says stays « in the tree,
+  not heard » until someone hears it with Narrator on a build of v0.0.14.
+- **SY10:** a screen reader's Focus brings its target into the view also when it already held the focus, since the
+  wheel may have moved it away and the person cannot see that; the wheel keeps the view where it put it until the
+  next Focus or Tab. Its test line says so. Built the same day. Decision made by Claude Fable 5.2 (2026-11-27),
+  based on principles set by the project owner (2026-11-14).
+- **WCAG 1.4.4's row:** says what SY10 now holds (the locked screens at UI scale 2, an open window brought back above
+  the taskbar); a window larger than the view at a large scale is still held by no line.
+
+---
+
+## 2026-11-26 — v2.0.190: C-SAY SY10, a locked screen can be completed at 200 %, an open window stays inside the view; WCAG 1.4.4 partial (ch. 12)
+
+- **SY10 (new):** the setup, the login form and the join form can be completed at UI scale 2 and below, in a view as
+  small as 400 logical pixels high. A card taller than the view starts at its top margin, the view follows the focused
+  field or button and the wheel, so everything the screen draws can be seen and reached. An open window is brought
+  back inside the view when the UI scale changes or the shell's window is resized. Before, at UI scale 2 on a screen
+  800 pixels high, the join form's title, subtitle and hint were drawn outside the window, and the zoom keys could
+  leave an open window outside the view. A window larger than the view at a large scale is not in this line.
+- **SY9:** what is drawn changes also where SY10 places a card or a window that would not fit.
+- **SY4:** a node drawn below the view, on a screen taller than it, carries the rectangle where it is drawn, outside
+  the window (added the same day; what SY4 already said, made explicit).
+- **C-SAY's tests:** SY10's, the join form, the login form and the setup's steps at UI scale 2 in a view 400 high,
+  and a window after `Ctrl +` or after the shell's window is made smaller (the resize added to the test line the same
+  day, as SY10 already named it). « Inside the view » for a window means above the taskbar and the status bar,
+  which are drawn over the windows (added the same day). The test line also names a screen reader's Focus action on
+  a field below the view, as SY10 does (added the same day, after the second run found it reached by no test).
+- **WCAG 1.4.4's row:** from ✅ to ◐, saying what holds and what does not.
+- **Decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project owner (2026-11-14).**
+
+---
+
+## 2026-11-26 — v2.0.189: C-COMMS CM5, the English names' limit accepted (ch. 13)
+
+- **CM5:** spam and trash recognised by English names only, where a server marks neither folder, is a known limit
+  accepted by the project owner (2026-11-26), Sovereign being in English only for now. No names in other languages
+  are added.
+- **Decided by the project owner (2026-11-26).**
+
+---
+
+## 2026-11-26 — v2.0.188: C-COMMS CM6, two words after v2.0.186 (ch. 13)
+
+- **CM6:** what is kept per folder is its `UIDVALIDITY` and its cursor, no longer « the last UID fetched », which
+  v2.0.186 made the cursor only where the server announces no `UIDNEXT`. And « no message older than the month is
+  ever fetched » now holds where the server announces `UIDNEXT`; where it does not, an old message holding the
+  folder's highest UID is fetched by the next sync, a known limit.
+
+---
+
+## 2026-11-26 — v2.0.187: C-COMMS CM8, one damaged original does not close the store; CM5, spam and trash by English names (ch. 13)
+
+- **CM8:** a message whose kept original is missing or cannot be read stays in the list, said unreadable; every other
+  message opens as before, and nothing is deleted for it. Before, one damaged file kept the persona's whole mail from
+  opening. Decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project owner (2026-11-14).
+- **CM5:** where a server marks neither spam nor trash, they are recognised by their English names only in v0.0.14; a
+  folder named in another language is fetched. A known limit, for the notes.
+
+---
+
+## 2026-11-26 — v2.0.186: C-COMMS CM6, the cursor after a folder's first sync (ch. 13)
+
+- **CM6:** after a folder's first sync, its cursor is the highest UID the folder held then (`UIDNEXT` less one, as the
+  server announces it; where it announces none, the last UID fetched). So a later sync never fetches a message older
+  than the month.
+- **Why:** with the cursor at the last UID fetched, an old message given a newer UID (on Gmail, a label added to an
+  old mail) was fetched by the next sync as new, and a folder with nothing in the month never had a cursor, so every
+  sync was a first sync again. Found while coding; a technical precision of the month's bound already decided.
+
+---
+
+## 2026-11-26 — v2.0.185: C-COMMS CM7, the login is sent as typed (ch. 13)
+
+- **CM7:** only the account's name folds the login's case; the login is sent to the server as she typed it, so that a
+  server that tells the case does not refuse it. v2.0.184's claim that every server takes its login in any case is
+  removed: it is known of the two providers in scope, not of every server, and the rule rests on its other reason
+  (two devices must name one account).
+- **What the fold costs, for the record:** on a server that tells the case, two mailboxes whose logins differ only by
+  case, both added, would be one account and share a cursor. Judged too rare to hold the rule back.
+
+---
+
+## 2026-11-26 — v2.0.184: C-COMMS CM7, an account's login in lower case (ch. 13)
+
+- **CM7:** an account's login is read in lower case, and nothing else is folded. v2.0.181 normalised it as a
+  contact's address (CM14), whose local part keeps its case, so that two correspondents are never merged. For her own
+  login the risk is the other way round: the server takes it in any case, and a login typed with a capital on one
+  device and not on another would have named two accounts, each message with two identities, and what she adds to a
+  message would not have travelled between her devices (CM15).
+- **Why:** found by reading the contract while writing its tests. A technical precision of a guarantee already
+  decided (two devices compute the same identity).
+
+---
+
+## 2026-11-26 — v2.0.183: LG7, every refusal while a persona's session is closed is counted; LG6, a server is its name (ch. 02)
+
+- **LG7:** a request refused while its persona's session is not open is counted, whatever the reason it is refused
+  for: no log of that persona is there to hold it. v2.0.182 counted only the refusals whose reason was the closed
+  session, so a sending request for a persona whose session was closed would have been written nowhere.
+- **LG6:** « on that server » is the server's name in LG4's one form, whatever its port.
+- **Decided:** a decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project owner
+  (2026-11-14), on reading the tests written for v2.0.182.
+
+---
+
+## 2026-11-26 — v2.0.182: LG, three cases decided after the gate was read, and its status (ch. 02); CM7's server name in the gate's form (ch. 13)
+
+- **LG4:** a server's name is read in one form, in lower case and without a final dot, for the list of providers, the
+  consents, the authorities kept and TLS. Before, a listed provider's name written with a final dot was pinned anew,
+  as another provider's.
+- **LG6:** an authority kept for a server is deleted with an account only when no other account of that persona is on
+  that server. Before, deleting one of two accounts on one server left the other to be pinned again, without a word.
+- **LG7:** a request refused because its persona's session is not open is written to no session log and counted by
+  the gate, apart from the requests with no persona.
+- **Its tests** gain one line for each.
+- **LG's status:** partial. The gate is built in the mail library, and the mail engine reaches the network only
+  through it. No host calls it yet, so LG4's dialog, the account form's authority, the session log's lines and the
+  inbox's line are not built. The three cases above are specified, not built.
+- **CM7:** an account's server name is in the one form the gate reads (LG4), so that a name written with a final dot
+  names one account, as it names one server.
+- **Decided:** the three cases, a decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the
+  project owner (2026-11-14), on reading the gate's code. CM7's form is a technical precision.
+
+---
+
+## 2026-11-26 — v2.0.181: C-COMMS, what a later sync fetches, and what an account is (ch. 13)
+
+- **CM6:** a later sync fetches the messages above the folder's cursor only, whatever their date. Re-reading the flags
+  and folders of messages already known, as CM2 asks at each sync, fetches no message. As written, CM6's « asks for
+  UIDs above the cursor only » contradicted CM2.
+- **CM7:** an account is its IMAP server's name, in lower case, and its login, normalised as CM14 normalises an
+  address. Its display name, its port and its sending settings are not part of it, so that changing a display name
+  does not split one account's messages in two.
+- **Why:** both were found by reading the contract before writing its tests. These are technical precisions of
+  guarantees already decided.
+- **A correction to v2.0.180's entry below:** six of the nine pinned roots are in the Mozilla bundle, not seven. The
+  table in ch. 02 was right.
+
+---
+
+## 2026-11-26 — v2.0.180: LG4's pinned roots by their fingerprints (ch. 02)
+
+- **LG4:** each pinned root is held by its SHA-256 fingerprint, in a table: the five roots Google Trust Services
+  operates and four of the Internet Security Research Group's. Each was read from its authority's own list on
+  2026-11-26 and compared with the Mozilla bundle in the build where it is there: seven are, and agree; GTS Root R2
+  and ISRG Root YR and YE rest on their authority's list alone. The test holds the shipped sets by fingerprint.
+- **Why:** these certificates decide which server a mail password is sent to, and an error there is silent; a name
+  alone would let a root of the same name pass. Asked by the Fable maille on reading LG4; a technical precision.
+
+---
+
+## 2026-11-26 — v2.0.179: LG7, a request with no persona is written to no persona's log (ch. 02)
+
+- **LG7:** a request with no persona, refused by LG2, is written to no session log and counted by the gate; a line
+  naming its server in a log another persona can read would tell that persona of an account.
+- **Why:** writing LG's tests found that LG7 did not say where such a refusal goes. A technical precision of the
+  contract's author.
+
+---
+
+## 2026-11-26 — v2.0.178: LG4's Google set, the five roots Google Trust Services operates, read from its own list (ch. 02)
+
+- **LG4:** Google's pinned set is the five roots Google Trust Services operates (GTS Root R1 to R4, and GlobalSign
+  R4), read from Google's own published list, never from a browser's bundle.
+- **Why:** writing LG's tests found GTS Root R2 missing from the Mozilla bundle the build carries, while Google's own
+  list (read on 2026-11-26) holds it, with GlobalSign R4 under Google Trust Services as its operator. A technical
+  precision of the contract's author.
+
+---
+
+## 2026-11-26 — v2.0.177: C-COMMS after its whole reading: her own sent mail, her undo, a message too large, an unknown provider, a normalised address (ch. 13)
+
+- **CM24:** her own mail is known by the server's `\Sent` folder, never by its `From`: it carries no verdict, sits in
+  its conversation and counts; a received mail naming her address is verified like any other. The provider's
+  identifier is matched whole; an account whose provider's identifier is unknown sends all its mail to « Not
+  recognized », as its form says.
+- **CM2:** a message she brings back stays shown until it moves again on the server.
+- **CM8:** a message past the size bound has no identity and is not stored; one line says it was too large.
+- **CM14:** a normalised address is the domain in lower case and the local part as written.
+- **Why:** a whole reading before the tests found a hole (her sent mail would have been « not verified ») and four
+  places where the code would have guessed. Technical choices; the rule for her own mail follows her decision that
+  provenances are never mixed (the project owner, 2026-11-26).
+
+---
+
+## 2026-11-26 — v2.0.176: email, read-only (C-COMMS, ch. 13) and the gate's first part (LG, ch. 02)
+
+- **Ch. 13, a new contract, C-COMMS (CM1-CM24):** email in v0.0.14, read-only.
+  - **Read-only by structure:** nothing is written to a mail server; the server's read flag and a message's folders
+    are read, never set, and a message no longer in any fetched folder is hidden on the device; a deletion is a local
+    hide.
+  - **Senders:** a sender the provider did not verify, by its own authentication result, is never mixed with a
+    contact; a message received on both accounts is two messages; filing is by contact in this release.
+  - **Fetching:** each device fetches its own mail by IMAP; every folder but spam and trash; a cursor per folder on
+    UIDs; the first sync one month back.
+  - **Identity:** a message is identified by a hash of its raw bytes within its account, never by what its sender
+    chooses.
+  - **Content:** each message fetched and kept whole, shown as text only by a MIME walk, within bounds a sender
+    cannot exceed; a fetch saves its keys once.
+  - **The message as received:** immutable and encrypted; its body tokenised at ingest, converging across devices;
+    every path to the model masked and fenced; a gesture promotes a message or an attachment into a document; no
+    link visited automatically.
+  - **Contacts and the inbox:** contacts by address, with a nature; the person's additions synced by identity, the
+    rest derived on each device; conversations by `References`; filing by the person's choice only; the inbox ordered
+    by deliberate acts over 30 days, with favourites, computed outside the interface.
+  - **Accounts and stores:** two accounts; the password per device or account-wide, as the person chooses; every
+    store named with its persona; reading switched on by the release's decision, sending compiled off.
+- **Ch. 02, a new contract, LG (LG1-LG7):** the network egress gate's first part, for mail.
+  - Mail reaches the network only through it, each request with a persona, a purpose and a consent.
+  - Sending is refused.
+  - The providers' authorities are pinned as sets of roots, on top of normal validation; a change is the person's
+    consent.
+  - Public addresses only.
+  - The consents are kept by persona, and what left is logged without content.
+- **Decided by the project owner** (2026-10-30, 2026-11-13, 2026-11-26), as ch. 01 (P1, P2, P3, P14, P15, P17b, D3,
+  D16) and ch. 13 quote her; on 2026-11-26 also the four questions the contract had left to her (a message on both
+  accounts, following a message's place, the unverified sender, filing by contact). Specified, not built.
+- **Three particular cases, decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project
+  owner (2026-11-14):** a message is fetched and kept whole, attachments included, so that the original as received
+  is whole; a provider not read in advance is pinned at its first connection, after normal validation, and the form
+  names its authority; « verified » is the provider's DMARC pass alone in this release.
+- **The inbox's entry « Not recognized »** holds the unverified senders' mail in v0.0.14 (decided by the project
+  owner, 2026-11-26); every unclassed mail there, and creating a contact or an institution from it, come later.
+
+---
+
+## 2026-11-26 — v2.0.175: text in a colour of meaning, one value per theme (C-PAL, PL11, ch. 12)
+
+- **Ch. 12, C-PAL, PL11:** each text drawn in a colour of meaning has a value per theme and reads at 4.5:1 on every
+  fill it is drawn on. One error colour, one warning colour and one success colour; the card menu's destructive row
+  in a darker red in the light theme and a pink in the dark one, near-white under the pointer; the Chat's and
+  Models' colours darkened in the light theme only. The inbox's unread count moves from red to the brand orange,
+  with a dark number.
+- **Why:** through v0.0.13 these colours had one value each, chosen on the dark theme; in the light theme 18 of 22
+  such texts read under 4.5:1. Decided by the project owner (2026-11-26), after seeing each drawn on its fills in both
+  themes.
+
+---
+
+## 2026-11-26 — v2.0.174: what a conversation records when nobody answered (C-WAIT, QW2, ch. 08)
+
+- **QW2:** the record of an ending nobody answered is kept where the path already records one, and none is added: the
+  direct path's log line and event; in a conversation, the turn's trace, which says « Proposed to you; no decision was
+  recorded. » and not « declined ».
+- **Why:** the sentence described the direct path only, and a saved trace is something the person reads. Decision made
+  by Claude Fable 5.2 (2026-11-26), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-11-26 — v2.0.173: TK3 and TK4's cause, heard, and what follows (C-TALK, ch. 12)
+
+- **TK3:** the setup's page never said a new step appeared (its title the same on every step, no focus moved, no live
+  region). A step now says « Step N of 8 » and its title through a live region, and the page's title changes with it;
+  a focus on a heading, which TalkBack does not follow, does not count.
+- **TK4:** the last step changed the words of the focused « Next » button to « Get Started », and TalkBack does not
+  say a focused node's new words. The focus now moves onto « Get Started » when the last step appears.
+- **The system's yes-or-no questions:** one tried on the emulator was read whole, its buttons named, and Back
+  cancelled; they stay as they are, for now.
+- **Why:** the causes were heard on an emulator with TalkBack before the code, as C-TALK asked. The mechanisms are the
+  ones heard to work there.
+
+---
+
+## 2026-11-26 — v2.0.172: the phone's suggestions badge, and TK1's four close buttons (C-TALK, ch. 12)
+
+- **TK1:** the phone reaches four close buttons, not five: the suggestions panel is mounted on the desktop only.
+- **The suggestions badge** in the phone's Chat sheet gives the number of suggestions as text, and is no longer a
+  button that opens nothing. Mounting the panel on the phone is a new function, left for later.
+- **Why:** found by reading the phone's layout for C-TALK's tests. Decision made by Claude Fable 5.2 (2026-11-26),
+  based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-11-26 — v2.0.171: what is said when nobody answered, and what counts as an input (C-WAIT, ch. 08)
+
+- **QW2:** its sentence names trust alone. When nobody answered (no channel wired, a channel closed), the session
+  log's line and the rejection event stay, with their reason; the model is told « Not carried out: no answer », never
+  that the person rejected; the Chat's line is « Failed: <tool> (no answer: <reason>) », and « Declined » stays for a
+  write the person declined herself.
+- **QW4:** an input is a key, a press of the pointer, the wheel or a screen reader's action; a pointer that only moves
+  is not one. The five minutes run from the later of the last input and the moment the question was shown; a
+  question that arrives while the window is unfocused or hidden is asked during an absence.
+- **Why:** met while coding C-WAIT. Decisions made by Claude Fable 5.2 (2026-11-26), based on principles set by the
+  project owner (2026-11-14).
+
+---
+
+## 2026-11-26 — v2.0.170: what the desktop shows, as it says it (C-SHOW), and the phone for TalkBack (C-TALK) (ch. 12)
+
+- **Ch. 12, Accessibility, two new contracts, specified for v0.0.14:**
+  - **C-SHOW (SH1-SH9):** on the desktop, the password's strength covers no label; a fresh install starts in the
+    configuration's theme; the window's title is « Sovereign GE »; the Chat opens without a developer's text; its own
+    texts say in words what a sign said, where a font lacks the sign; the status bar never cuts an item; a notice's hint names Escape; Enter in Search asks
+    the assistant to search; the guardian enrolment says what it draws.
+  - **C-TALK (TK1-TK4):** on the phone, the close buttons say « Close »; « New document » and « New lane » ask in
+    the page's own dialog; the setup's screens say their title; « Get Started » is said when selected.
+- **Ch. 12, C-SHOW, SH5's reach:** every text Sovereign writes itself and the shell draws, the core's outcome lines
+  among them. « Reload » in words; an unreadable lane is « Locked: » and four characters of its id; on every host, a
+  change's outcome line reads « Done: » and what was done, a failure's « Not carried out: », « Failed: » or « Reply
+  failed: ». **Ch. 08, *An action reports what happened*:** its quoted lines follow, without their signs. Decisions
+  made by Claude Fable 5.2 (2026-11-26), based on principles set by the project owner (2026-11-14).
+- **Ch. 12, C-TALK, after reading the phone's code:** TK1 names every close button the phone reaches, five; TK2's
+  scan reads every file the layout mounts on the phone; the system's five yes-or-no questions stay out of TK2, one
+  tried first on an emulator with TalkBack. Decision made by Claude Fable 5.2 (2026-11-26), based on principles set
+  by the project owner (2026-11-14).
+- **Why:** the project owner's passes with Narrator and TalkBack on v0.0.13's release candidate (2026-11-21 and 22).
+  Decided by the project owner (2026-11-25), as the accessibility lot's parts C and D, with her answers on the fresh
+  install's theme, Enter in Search, and the setup's two themes.
+
+---
+
+## 2026-11-26 — v2.0.169: a lane in time order, partly built (C-DOC G32, ch. 03)
+
+- **Ch. 03, G32's status:** ◐ partial. The order is built in the document service and taken by both hosts: the desktop
+  shell sorts and places its cards by it, and the phone receives each lane in it with each card's shown time.
+  `in_time`, `in_unfiled`, `earlier` and `later` are built in the service and called by no host yet: a multimodal
+  interface may call them. The list of the service's operations says the same.
+- **Why:** the code is merged, after a second run that read both hosts.
+
+---
+
+## 2026-11-26 — v2.0.168: the palette's dark theme made stronger (C-PAL, ch. 12)
+
+- **Ch. 12, C-PAL:** in the dark theme, the prompts', menus' and setup's card is lighter (`#3a3d46`), its edge
+  stronger (6.51:1 against the backdrop), a window's outline reaches 3:1 against the canvas, and the lane bands are
+  tinted at 0.34 instead of 0.24. Every other guarantee still holds with these values.
+- **The release's check by eye** is made on two screens of different kinds, an OLED and an LCD.
+- **Why:** on a second screen of another kind, the dark theme's card, a window's outline and the lanes could hardly be
+  told apart. Decided by the project owner (2026-11-26), after seeing the stronger values on both screens.
+- **Mended the same day:** in the dark theme a field's outline (`input_border`) is `#9498a2`, so that TC5 holds on
+  every fill (3.16:1 at worst). With `#828690` it read 2.50:1 on a card and 2.98:1 on the stronger modal, while C-PAL
+  said TC5 keeps holding. Found by the code's author when the older test failed; no decision, a guarantee kept.
+- **And PL8's words:** the taskbar's open-window mark washes in the accent, as the session's page drew it, not in « the
+  window's own category accent », which read as giving each launcher a colour. No decision: the words brought to what
+  was chosen.
+- **And TC2's « Approve »:** opaque on its gravity colour in both states, its hover shown by a shape that is not the
+  focus outline. At 0.82 over the stronger dark modal, « Approve » on Destruct read 4.48:1. Decision made by Claude
+  Fable 5.2 (2026-11-26), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-11-26 — v2.0.167: the palette, a contract (C-PAL, ch. 12)
+
+- **Ch. 12, *Theme*, a new contract, C-PAL (PL1-PL10):**
+  - both palettes' values;
+  - twelve lane hues 30° apart, in an order that spreads them, each carrying a readable label;
+  - stronger lane bands in the dark theme, and in the light theme each lane in its hue's own light colour;
+  - text levels set by contrast;
+  - one brand orange, `#F59E0B`, in both themes, never as text, with a darker orange for the "now" line and the caret
+    in the light theme;
+  - marks that show a state at 3:1;
+  - the phone's shared colours.
+
+  Decided by the project owner (2026-11-25), choosing by eye among candidates drawn on the same screens in both
+  themes; the one orange confirmed for both themes after comparing the two shades side by side (2026-11-26).
+  Specified, not built.
+- **A particular case, decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project owner
+  (2026-11-14):** in the light theme, a mark that shows a state takes the text colour, as the focused field and the
+  chosen row already do. The brand orange reads under 3:1 there, and a darker orange would not hold on a hovered row.
+- **A second, decided on the same terms:** every colour the shell draws comes from the palette, or from one named table
+  of colours that carry meaning (PL10). The fills and greys that followed no theme take a palette entry.
+- **Ch. 12, the table of colours that carry meaning, and *Card encoding*'s lane background:** each points to the new
+  contract for v0.0.14. No decision beyond C-PAL's.
+
+---
+
+## 2026-11-26 — v2.0.166: a lane in time order (C-DOC G32, ch. 03 and 12)
+
+- **Ch. 03, C-DOC, a new guarantee, G32:** the document service gives a thread's live documents in one total order
+  (last edit at full precision, then creation, then id), each with the time it is shown at (held to the end date of
+  an ended thread), and each document's neighbours, with nothing past either end. Both hosts take their order from
+  it. A multimodal interface may call it for the next and the previous document. Decided by the project owner
+  (2026-11-25); the order's details are technical.
+- **Ch. 03, MG2:** through v0.0.13 the phone did not hold an ended lane's cards to its end date; G32 mends it.
+  Decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project owner (2026-11-14).
+- **Ch. 12, decks:** the front card is the latest in G32's order.
+- **Mended the same day:** the phone's canvas is filled by the app's `canvas_load` command, not `list_documents`;
+  G32 names it. A wrong name, read in the code by the tests' author; no decision.
+
+---
+
+## 2026-11-26 — v2.0.165: the assistant's questions wait for the person, a contract (C-WAIT, ch. 08 and 12)
+
+- **Ch. 08, a new contract, C-WAIT (QW1-QW8):**
+  - the action confirmation and the injection gate's choice wait with no time limit while their session is open, in
+    every interface, in place of their 120 s;
+  - trust moves only on the person's own answer;
+  - while the injection choice waits, the flagged content reaches nothing;
+  - on the person's return, the question is given again, seen and heard, before an answer counts;
+  - by voice, an answer counts only inside the exchange;
+  - one question at a time, its place above every window, and Escape all keep holding;
+  - only the assistant's turn waits.
+
+  Decided by the project owner (2026-11-25), for both questions and every interface, with the two additions above
+  (the question given again on return; by voice, an answer only inside the exchange). Specified, not built.
+- **Three particular cases, decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project
+  owner (2026-11-14):**
+  - an absence without a sign is five minutes with no input, the device's sleep counted, so that a person reading
+    with a screen reader's own keys is not declared absent;
+  - a closed or missing channel refuses the action and records nothing for trust, as a session's end already does;
+  - a question given again says « Asked again after a pause. », drawn and in the tree.
+- **Ch. 08 (*Action Gravity*, AT6, AT13, *Trust calibration*, the injection gate) and ch. 12 (*Confirmation UX*,
+  SQ5):** each line that states the 120 s or a deadline points to C-WAIT for v0.0.14. No decision beyond C-WAIT's.
+
+---
+
+## 2026-11-26 — v2.0.164: C-SAY, what appears is said and the keyboard's last gaps (ch. 12)
+
+- **Ch. 12, Accessibility, a new contract (C-SAY, SY1 to SY9), specified for v0.0.14:** what appears without taking
+  the focus is announced to a screen reader (the trash's toast, the assistant in the Chat window, the locked screens'
+  errors, the password's strength, Next pressed while it cannot advance, Search's results, the status line's notice),
+  once; every Alert or Status node has a live setting; a checkbox says its state; every drawn node carries its bounds;
+  a window says its title once and where its focus starts; a modifier pressed alone changes nothing, so Shift+F10
+  opens a lane's menu; the login's « Recover with guardians » is reached by Tab and Enter; the login field's key is
+  said at the focus.
+- **Three particular cases, decision made by Claude Fable 5.2 (2026-11-26), based on principles set by the project
+  owner (2026-11-14):** Next pressed on the setup's password step while it cannot advance sets the step's error line,
+  drawn and said, and the duress step's sentence takes the same words; Search's number is said once typing has
+  paused for half a second; the login field's key is in the field's name (« Password, Alt+F8 to show »); the bounds
+  (SY4) stay whole, built last, the screens the project owner passed with Narrator first.
+- **Why:** the project owner's passes with Narrator on v0.0.13's release candidate (2026-11-21) heard these silent
+  or out of reach. Decided by the project owner (2026-11-25), as the accessibility lot's parts A and B.
+- **The accessibility section's status line** names the contract as specified.
+
+---
+
+## 2026-11-24 — v2.0.163: C-PAGE as built (ch. 12)
+
+- **Ch. 12, C-PAGE's status:** built in v0.0.14, on the phone and in the desktop Tauri app, with the code it lives
+  in; PG1 and PG5 measured on the lot's own build on an Android emulator, to be measured again on the release
+  candidate with what a screen reader says of the question (in the tree, not heard yet); not measured, a skill's
+  file downloaded by the desktop Tauri app through a `blob:` address under PG1's barrier.
+- **Ch. 12, PG2's question as built:** it reads « Open this address in your browser? », then the host on its own
+  line, then the address whole; its name for a screen reader is « Open {address} in your browser? »; the host
+  checks again that the address is a web address before it hands it to the system's browser. Decision made by
+  Claude Fable 5.2 (2026-11-24), based on principles set by the project owner (2026-11-14): with the address
+  inside the sentence the host could not come first, and the question mark would land after an address of any
+  length.
+- **Ch. 07, AR1's as-built line:** the phone walk names 94 commands it cannot drive, not 93: C-PAGE's command that
+  hands an address to the system's browser joined the list with this lot. No decision: the count brought to what
+  is built.
+
+---
+
+## 2026-11-24 — v2.0.162: C-AREA's AR1 says what the phone's walk does not drive (ch. 07)
+
+- **Ch. 07, AR1, an « As built » line:** on the phone app the walk names the commands it cannot drive yet (93 on
+  2026-11-24), and a command enters that list only with its reason. AR1 holds there for what the walk drives, not for
+  every feature, which the status line already sends to such a line. Nothing in the code changes.
+- **Why now:** the status read « Built » with no such line, while the list existed since v0.0.13. How many of the
+  named commands are separated from the web view is a question of scope, not answered yet.
+
+---
+
+## 2026-11-24 — v2.0.161: four contracts for v0.0.14, from an outside review of v0.0.13 (ch. 03, 08, 09, 10)
+
+- **Ch. 09, SW10:** a review of personal data that stops half-way (a document changed since it was read) no longer
+  stops the other documents, says how many were left and which button to press again, in a sentence a screen
+  reader is given; on the phone the rows left stay selected, and the button is offered again on both hosts.
+- **Ch. 03, ME5:** the media pass's report reaches the notice and the completion record whichever path runs the
+  pass first, at unlock or before a received state; the pass runs to completion once per store.
+- **Ch. 08, LG7:** the history read at each turn is checked against the session's own count and head; a
+  roll-back during a session gives the model nothing from the log, and the session stops logging and says so
+  once.
+- **Ch. 10, WB1:** « Save page » goes into the first thread's live end when the first thread was merged, its
+  notice carrying the redirect's clause.
+- **Specified, not built.** Scheduled for v0.0.14 by the project owner (2026-11-24), on an outside review of
+  v0.0.13 read against the code. What LG7 does on a roll-back, and SW10's sentence: decision made by Claude
+  Fable 5.2 (2026-11-24), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-11-24 — v2.0.160: C-PAGE, links in what the app shows (ch. 12)
+
+- **Ch. 12, a new contract after the document reader:** PG1, the app's window stays on the app, held by the
+  host; PG2, a tapped link to a web address asks « Open {address} in your browser? », « Open » or
+  « Cancel », showing the address « Open » would open, whole, its host first; PG3, what is shown as a link
+  acts, and no link moves the app's own page: a link that is neither a web address nor a fragment is shown
+  as its text with its address after it; PG4, the question as an alert dialog in the accessibility tree,
+  its focus and its keys; PG5, the page's policy names only what the host serves. It holds on the phone and
+  in the desktop Tauri app, which share the code.
+- **Decided by the project owner (2026-11-24):** an outside link asks before anything opens; a mail address or a
+  phone number in the shown text acts on nothing in v0.0.14. Its particular cases (the second button's word, an
+  address without its scheme, the other schemes, a long address, the question's role): decision made by Claude
+  Fable 5.2 (2026-11-24), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-11-24 — v2.0.159: the session log's stated limits say their whole extent (ch. 08, C-LOG)
+
+- **Ch. 08, LG2's limit** (« a roll-back of the log and its record together »): after such a roll-back, a log
+  of any length from the earlier pair's own on passes; a pair of count 0, which a rotation leaves, passes a log
+  of any length. Why a refusal of an anchor or a record lagging by more than one entry is not taken: it would
+  not close the roll-back, and a failed write of the anchor or the record would quarantine a good log.
+- **Ch. 08, LG6 gains its limit:** a crash between the carried log replacing the old file and the anchor's
+  rewrite fails the next login's check; the log is quarantined, kept on disk, with the notice. Once, at the
+  login that carries the log.
+- **No guarantee changes, and the check stays as built.** Raised by an outside review of v0.0.13. Decision made
+  by Claude Fable 5.2 (2026-11-24), based on principles set by the project owner (2026-11-14): robustness and
+  simplicity over perfection.
+
+---
+
+## 2026-11-22 — v2.0.158: Accessibility's status line and two rows of its table, as v0.0.13 left them (ch. 12)
+
+- **Ch. 12, Accessibility, the status line:** it said a screen reader « can press only a locked screen's "show"
+  and a lane's label », which was true before v0.0.13. It now names what a screen reader presses and the
+  keyboard answers (SQ1 to SQ10), what Céline's pass with Narrator on v0.0.13's release candidate heard
+  (2026-11-21), the two windows held by their tests only, and the three things that pass found not met yet
+  (Shift+F10, the toast's announcement, the login field's key at the focus).
+- **The table, 2.1.1 Keyboard:** the windows that answer the keyboard (SQ4, SQ10), the lane's menu by the menu
+  key, and the three windows opened by the mouse only.
+- **The table, 2.4.7 Focus visible:** the focused field's border in the text's colour (TC3), held by its test, and
+  the focus outline of the windows above, seen in both themes in that pass. It said « Accent border ».
+- **No guarantee changes:** these are readings of what is built and heard. Asked of the spec's contract author
+  by the Fable maille, by delegation of Céline (2026-11-14), for the first change after the release.
+
 ## 2026-11-21 — v2.0.157: L6's status, partial (ch. 12)
 
 - **Ch. 12, L6 (« The key is said with the field »):** the guarantee keeps its words; its status goes from built to

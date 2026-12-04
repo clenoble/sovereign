@@ -141,7 +141,7 @@
 		font-size: 0.7rem;
 		font-weight: 600;
 		text-transform: uppercase;
-		color: var(--accent, #f59e0b);
+		color: var(--text-primary, #e6e8eb);
 		background: color-mix(in srgb, var(--accent, #f59e0b) 12%, transparent);
 		padding: 2px 6px;
 		border-radius: 4px;

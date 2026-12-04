@@ -134,7 +134,7 @@
 				<div class="contact-avatar">{contact.name.charAt(0).toUpperCase()}</div>
 				<span class="contact-name">{contact.name}</span>
 			</div>
-			<button class="close-btn" onclick={close} onpointerdown={(e) => e.stopPropagation()}>&times;</button>
+			<button class="close-btn" onclick={close} onpointerdown={(e) => e.stopPropagation()} aria-label="Close">&times;</button>
 		</div>
 
 		<!-- Addresses -->

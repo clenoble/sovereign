@@ -290,6 +290,26 @@ enum Break {
 
 /// Checks the log in `files` under `key`. Reads only; keeps the last `keep` readable entries.
 pub fn check(files: &LogFiles, key: &[u8; 32], keep: usize) -> Checked {
+    check_inner(files, key, keep, None)
+}
+
+/// Where a session stands in its log: the file it writes, and the count and head of the last
+/// entry it wrote or verified (C-LOG LG7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SessionPlace {
+    pub file_id: String,
+    pub count: u64,
+    pub head: String,
+}
+
+/// [`check`], and the log against where the session stands in it (C-LOG LG7): a log of another
+/// file, shorter than the session's count, or whose entry at that count is not the session's
+/// head, is not the session's own, and does not pass.
+pub fn check_session(files: &LogFiles, key: &[u8; 32], keep: usize, session: &SessionPlace) -> Checked {
+    check_inner(files, key, keep, Some(session))
+}
+
+fn check_inner(files: &LogFiles, key: &[u8; 32], keep: usize, session: Option<&SessionPlace>) -> Checked {
     let mut found = Vec::new();
     let anchor = read_anchor(&files.anchor, key);
     let record = files.beacon.as_ref().map(|p| read_record(p, key));
@@ -414,7 +434,7 @@ pub fn check(files: &LogFiles, key: &[u8; 32], keep: usize) -> Checked {
                 }
                 _ => {}
             }
-            if i == anchored_at || i == recorded_at {
+            if i == anchored_at || i == recorded_at || session.is_some_and(|s| s.count == i) {
                 hash_at.push((i, line_hash.clone()));
             }
             expected_prev = line_hash;
@@ -490,6 +510,14 @@ pub fn check(files: &LogFiles, key: &[u8; 32], keep: usize) -> Checked {
                     tail_against(&mut found, n, r.count, &r.head, head_at(r.count));
                     file_id.get_or_insert_with(|| r.f.clone());
                 }
+            }
+        }
+        // LG7: the session's own place, which no put-back of the directory can lag behind.
+        if let Some(s) = session {
+            if file_id.as_ref().is_some_and(|f| f != &s.file_id) {
+                add(&mut found, Finding::ChainBreaks { at: 1, of: n });
+            } else {
+                tail_against(&mut found, n, s.count, &s.head, head_at(s.count));
             }
         }
         // A wipe: no entry, the log or its anchor gone, while the beacon, the record or the

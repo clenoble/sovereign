@@ -1,0 +1,34 @@
+[package]
+name = "sovereign-functions-test"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The functions' test: what Sovereign does to a person's data, through the functions every interface calls, with no window, over a real encrypted store on disk that is closed and opened again."
+
+# A test-only member: no product code depends on it, and it holds no product
+# code. Its manifest names every library it calls, so what it cannot reach is
+# what is missing here: the two hosts (the desktop shell, the phone's backend).
+#
+# The store's engine: SurrealKV by default (the phone's), RocksDB with the
+# `rocksdb` feature (the desktop's). Never both in one build: RocksDB wins when
+# both are compiled in. The store is reopened in a child process, because
+# RocksDB keeps its lock inside the process after the last handle is dropped.
+
+[features]
+default = ["surrealkv"]
+surrealkv = ["sovereign-db/surrealkv"]
+rocksdb = ["sovereign-db/rocksdb"]
+
+[dependencies]
+sovereign-core = { workspace = true }
+sovereign-crypto = { workspace = true }
+sovereign-db = { workspace = true, features = ["encryption"] }
+sovereign-docs = { path = "../sovereign-docs" }
+sovereign-ai = { workspace = true, features = ["encrypted-log"] }
+anyhow = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+chrono = { workspace = true }
+tempfile = "3"

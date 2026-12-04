@@ -307,6 +307,26 @@ Specified 2026-11-13, revised 2026-11-17 against the code and Céline's answers 
     by delegation, 2026-11-17). An editor on the phone that shows labels comes later.
   - **The test:** she dismisses a value, edits another paragraph and saves, here and on a second
     device. The value is not back in the queue, and it reaches the model as written.
+  - **A value found in a message (v0.0.14, the message half)** is a row of the same window, in the same form as a
+    document's: its label, its state in words, its line of details, its sources counting the message as a document
+    is counted, and the same buttons and keys. Its node in the accessibility tree is named as a document's row is,
+    so a screen reader cannot tell them apart by their form. Nothing of the message is in the row (not its subject,
+    not its sender), as nothing of a document's text is. **Dismissing it** restores the value as written in the
+    message's stored body, from the encrypted original, which is never changed (ch. 13, CM10); a message has no
+    versions, so the stored body is rewritten once. **Taking the dismissal back** puts its token back, confirmed;
+    **confirming** keeps the token. SW10's outcome counts messages with documents: « rewritten » and « could not be
+    rewritten » name both.
+    - **Her review reaches every device that holds the message.** Messages do not travel (ch. 13, CM4), so each
+      device keeps its own stored body. The review state travels with the record, as above; a device that holds the
+      message applies it to its stored body when the state arrives: a dismissal restores the value as written, a
+      dismissal taken back puts the token back. So a value she dismissed reaches the model as written on every device.
+    - **A device that does not hold the message** (the phone, where mail is out of v0.0.14) changes the record's
+      state only, and counts the message neither rewritten nor left: nothing there could be rewritten, and an outcome
+      that could never clear would be false.
+    - **SW10's sentence names what was left:** « 2 documents and 1 message could not be changed. Press « {button} »
+      again to try them again. », « 1 message could not be changed. Press « {button} » again to try it again. »;
+      documents alone read as before. Each count takes its own number: « 1 document and 1 message », « 2 documents
+      and 3 messages », « 2 messages »; « them » for more than one in all, « it » for one.
 - **SW6 — A discreet signal, on both hosts** (Céline: « Un signal discret »). A count in the status
   bar shows when suspected values wait, and a notice at login says if the queue has grown since the
   last login. No window opens by itself.
@@ -317,6 +337,40 @@ Specified 2026-11-13, revised 2026-11-17 against the code and Céline's answers 
   ingest or in the sweep.
 - **SW9 — One routine, in the crate both hosts link.** It is built on `sovereign-ai`'s ingest and run
   by the shell and the phone app (Céline, 2026-11-17). The app's `pii_sweep.rs` is retired.
+- **SW10 — A review that stops half-way can be done again** (v0.0.14; raised by an outside review of
+  v0.0.13, scheduled by the project owner, 2026-11-24). *Status:* specified, not built.
+  - **As built in v0.0.13:** dismissing marks the selected records dismissed, then rewrites their
+    documents, and the first document that cannot be rewritten (changed elsewhere since it was read,
+    or unreadable) stops the rest. The records then say dismissed while some documents still hold the
+    token, and dismissing them again does nothing, since a record already dismissed is left out.
+    Taking back a dismissal has the same shape, in the other direction.
+  - **The order stays:** the records' state is set first, since the review's own save runs ingest, which
+    must find a value dismissed to leave it as written (SW5).
+  - **A document that cannot be rewritten does not stop the others.** Each selected document is tried.
+  - **The outcome says what was left:** how many documents were rewritten, and how many could not be.
+    The host says it, on both hosts, with no title and no value, and **names the button she pressed, by
+    its word on that host** (decision made by Claude Fable 5.2 (2026-11-24), based on principles set by
+    the project owner (2026-11-14)): « {n} documents could not be changed. Press « {button} » again to
+    try them again. », and for one, « 1 document could not be changed. Press « {button} » again to try it
+    again. » On the phone the button is « Dismiss selected », « Take back dismissal », or « Confirm
+    selected » when a confirmation took a dismissal back; in the shell, « Dismiss » or « Keep ». « Try »,
+    not « complete »: a document that cannot be read is not completed by pressing again.
+    - **A screen reader gets it** as a failure is announced: on the app, an alert (`role="alert"`); in the
+      shell, by its notice.
+  - **One press is the whole gesture.** On the phone, the rows whose documents were left stay selected
+    after such an outcome. On both hosts, the button is offered on a row already in the state the
+    gesture reached, so that it can be pressed again.
+  - **Pressed again, the gesture completes what was left.** Dismissing a record already dismissed
+    rewrites any document that still holds its token; taking back a dismissal already taken back replaces
+    any value still written as it was. A document already in the target form is not touched and gets no
+    new version.
+  - **The tests:** two documents hold the same value; one of them changes between the review's read and
+    its save. Dismissing rewrites the other and says one was left, naming the button; on the phone the
+    left row is still selected; pressing the same button again rewrites the first, and the value is back
+    as written in both, each with one new version for each rewrite. The same for taking back. A gesture
+    over records whose documents are all already in the target form changes nothing and writes no
+    version. On each host, the button is offered on a row already in the target state, and the sentence
+    is shown and reaches the accessibility tree as an alert (the app) or as the shell's notice.
 
 ### Message, contact and share hooks
 
@@ -382,8 +436,12 @@ No new levels; new action kinds mapped to the existing five (ch. 08):
 Any PII operation originating from Data-plane content is refused at level 3 and above, as for every
 other action.
 
-*Note:* **redact** is designed as an irreversible purge (level 5). As built it is a recoverable
-soft-delete.
+*Note:* **redact** is designed as an irreversible purge (level 5). Through v0.0.13 it was a recoverable
+soft-delete, its sealed value kept. **From v0.0.14 removing a record, a secret she stored or a value found in her
+content, empties its value and its nonce before the removal travels**, so no device keeps it, and Previous values on
+the others keeps the line without the value (ch. 05). Decided by the project owner (2026-11-28): « Un seul geste pour
+tous les appareils ». Dismissing a finding is another gesture: it keeps the record and its sealed value, which later
+saves are matched against (C-SWEEP SW5).
 
 ## Vault
 

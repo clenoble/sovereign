@@ -19,6 +19,14 @@ pub const QUARANTINE_NOTICE: &str = "Your assistant's conversation log could not
      disk). The assistant starts without its earlier conversations. Nothing was deleted. Ask the \
      assistant 'what happened to my log?'";
 
+/// What the person is told, once, when the log the session reads is no longer the one it wrote
+/// (C-LOG LG7, spec ch. 08, decided 2026-11-24). Both hosts show it as the session log's
+/// rejection, as [`QUARANTINE_NOTICE`].
+pub const ALTERED_DURING_SESSION_NOTICE: &str = "Your assistant's conversation log could not be \
+     verified: it may have been changed while Sovereign was open, or a write was cut short (a full \
+     disk). The assistant goes on without its earlier messages and writes nothing more to this log, \
+     which is checked at your next login. Nothing was deleted.";
+
 /// C-LOG LG4: the largest line the check reads. A line the log would write above it is dropped
 /// instead (the application never quarantines its own log for a line's size).
 pub const MAX_LINE_BYTES: u64 = 4 * 1024 * 1024;
@@ -246,6 +254,17 @@ impl SessionLog {
         &self.path
     }
 
+    /// C-LOG LG7: where this session stands in its encrypted log, the file it writes and the count
+    /// and head of the last entry it wrote or verified at the open. `None` for a plaintext log.
+    #[cfg(feature = "encrypted-log")]
+    pub fn place(&self) -> Option<crate::log_format::SessionPlace> {
+        self.encryption_key.as_ref().map(|_| crate::log_format::SessionPlace {
+            file_id: self.file_id.clone(),
+            count: self.chain_count,
+            head: self.prev_hash.clone(),
+        })
+    }
+
     fn write_line(&mut self, entry: &serde_json::Value) {
         #[cfg(feature = "encrypted-log")]
         if let Some(ref key) = self.encryption_key {
@@ -383,6 +402,34 @@ impl SessionLog {
             .filter_map(|json| serde_json::from_str::<SessionEntry>(json).ok())
             .collect()
     }
+
+    /// C-LOG LG7: [`load_recent_encrypted`](Self::load_recent_encrypted), with the log checked
+    /// against where the session stands in it. `None` when the log is not the session's own (or
+    /// does not verify): the caller gives the model nothing from it.
+    #[cfg(feature = "encrypted-log")]
+    pub fn load_recent_session(
+        dir: &Path,
+        max_entries: usize,
+        key: &[u8; 32],
+        place: &crate::log_format::SessionPlace,
+    ) -> Option<Vec<SessionEntry>> {
+        let files = crate::log_format::LogFiles::in_dir(dir, None);
+        let checked = crate::log_format::check_session(&files, key, max_entries, place);
+        if !checked.passes() {
+            tracing::error!(
+                "Session log is no longer the session's own ({:?}); no history, logging stops (LG7)",
+                checked.found
+            );
+            return None;
+        }
+        Some(
+            checked
+                .readable
+                .iter()
+                .filter_map(|json| serde_json::from_str::<SessionEntry>(json).ok())
+                .collect(),
+        )
+    }
 }
 
 /// The orchestrator's session log and its fail-closed state (lot 0.6).
@@ -405,6 +452,9 @@ pub struct SessionLogSlot {
     /// ([`point_at`](Self::point_at)): a read that straddles the move returns
     /// nothing rather than one persona's history to the next.
     generation: std::sync::atomic::AtomicU64,
+    /// C-LOG LG7: set when a read found the log no longer the session's own and turned logging
+    /// off; taken once by [`take_altered`](Self::take_altered), so the person is told once.
+    altered: std::sync::atomic::AtomicBool,
 }
 
 /// The slot's directory and key.
@@ -441,6 +491,7 @@ impl SessionLogSlot {
             log: std::sync::Mutex::new(log),
             disabled: std::sync::atomic::AtomicBool::new(false),
             generation: std::sync::atomic::AtomicU64::new(0),
+            altered: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -513,6 +564,7 @@ impl SessionLogSlot {
                 *guard = Some(log);
                 at.key = Some(key);
                 self.disabled.store(false, std::sync::atomic::Ordering::SeqCst);
+                self.altered.store(false, std::sync::atomic::Ordering::SeqCst);
                 Ok(())
             }
             Err(e) => {
@@ -539,6 +591,12 @@ impl SessionLogSlot {
         }
     }
 
+    /// C-LOG LG7: true once after a read found the log no longer the session's own, and turned
+    /// logging off; the caller says so then, and never again for that finding.
+    pub fn take_altered(&self) -> bool {
+        self.altered.swap(false, std::sync::atomic::Ordering::SeqCst)
+    }
+
     /// The most recent entries to feed back as conversation history: none
     /// while logging is off (the file failed verification, so its content
     /// is not trusted); decrypted and verified once a key is installed.
@@ -547,6 +605,13 @@ impl SessionLogSlot {
             return Vec::new();
         }
         let generation = self.generation.load(std::sync::atomic::Ordering::SeqCst);
+        // C-LOG LG7: where the session stands in its log, read first (lock order: `log`, then
+        // `at`). An entry written after it only lengthens the log, which still holds it.
+        #[cfg(feature = "encrypted-log")]
+        let place = match self.log.lock() {
+            Ok(guard) => guard.as_ref().and_then(SessionLog::place),
+            Err(_) => return Vec::new(),
+        };
         let Ok(at) = self.at.lock() else {
             return Vec::new();
         };
@@ -557,9 +622,22 @@ impl SessionLogSlot {
         // C-LOG LG3: with the encrypted log, no key, no history (a plaintext
         // log is never read back).
         #[cfg(feature = "encrypted-log")]
-        let entries = match key {
-            Some(key) => SessionLog::load_recent_encrypted(&dir, max_entries, &key),
-            None => Vec::new(),
+        let entries = match (key, place) {
+            (Some(key), Some(place)) => match SessionLog::load_recent_session(&dir, max_entries, &key, &place) {
+                Some(entries) => entries,
+                None => {
+                    // LG7: the log is not the session's own. Logging stops until the next login,
+                    // which quarantines it; the move of a slot during the read is not that.
+                    if self.generation.load(std::sync::atomic::Ordering::SeqCst) == generation
+                        && !self.is_disabled()
+                    {
+                        self.turn_off();
+                        self.altered.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
+                    return Vec::new();
+                }
+            },
+            _ => Vec::new(),
         };
         #[cfg(not(feature = "encrypted-log"))]
         let entries = SessionLog::load_recent(&dir, max_entries);
@@ -1326,3 +1404,9 @@ mod tests {
     }
 }
 
+
+// v0.0.14 lot F, LG7 (spec ch. 08, C-LOG): the history read during a session is the session's own.
+// Tests written before the code by the LG7 test author; the implementer does not edit that file.
+#[cfg(all(test, feature = "encrypted-log"))]
+#[path = "lg7_history_read_tests.rs"]
+mod lg7_history_read_tests;

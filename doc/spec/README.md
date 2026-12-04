@@ -24,6 +24,7 @@ disagree, the specification wins and the plan is wrong (see `CLAUDE.md`).
 | 13 | [Communications](13-comms.md) | Email, Signal, WhatsApp (dormant) |
 | 14 | [Hardware](14-hardware.md) | Requirements and model candidates |
 | 15 | [Open questions](15-open-questions.md) | Decisions not yet taken |
+| 16 | [Functions](16-functions.md) | Every function, where it lives, and how the desktop, the phone and a sentence reach it |
 | — | [Changelog](CHANGELOG.md) | Every change, newest first; open conflicts |
 
 **Appendices**

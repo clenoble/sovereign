@@ -399,6 +399,7 @@ pub fn compute_all_row_diffs(
         (SyncTable::Milestone, &local.milestones, &remote.milestones),
         (SyncTable::Relationship, &local.relationships, &remote.relationships),
         (SyncTable::SuggestedLink, &local.suggested_links, &remote.suggested_links),
+        (SyncTable::MailAddition, &local.mail_additions, &remote.mail_additions),
     ] {
         let d = compute_generic_row_diff(locals, remotes);
         if d.has_work() {

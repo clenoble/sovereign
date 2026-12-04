@@ -19,6 +19,7 @@
 //! - **Revisions** (G11) are the row's write counter and a hash of title and
 //!   content: stable across reads, moved by every write of either.
 
+use crate::{MailPart, MailVerdict};
 use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Duration, Utc};
@@ -54,6 +55,19 @@ pub(crate) const TRASH_SINCE_KEY: &str = "trash_since";
 /// The one door to documents. Cheap to share (`Arc`); every operation is
 /// `&self` and safe to call concurrently. Writes are serialised (one write
 /// lock for the service); reads are not.
+/// C-MEDIA and ME5: the media pass on this service's store, since the service
+/// was built.
+#[derive(Default)]
+pub(crate) struct MediaPassDone {
+    /// The pass has run here, by any path, or the store's record said it had
+    /// completed.
+    pub(crate) ran: bool,
+    /// The report of a pass a received state ran (`ensure_media_pass`), with
+    /// whether its completion record was written: kept for the pass at
+    /// unlock, which says it instead of running the pass again (ME5).
+    pub(crate) unreported: Option<(crate::media::MediaMigrationReport, bool)>,
+}
+
 pub struct DocumentService {
     pub(crate) deps: ServiceDeps,
     pub(crate) write_lock: Mutex<()>,
@@ -80,7 +94,7 @@ pub struct DocumentService {
     /// C-MEDIA: whether the media migration pass has run on this store since
     /// the service was built (or its completion record said so). Every entry
     /// of a received state waits for it (`ensure_media_pass`).
-    pub(crate) media_pass_done: Mutex<bool>,
+    pub(crate) media_pass_done: Mutex<MediaPassDone>,
     /// HR3 (spec ch. 03, *History, in v0.0.13*): the documents whose history
     /// this service could not read, whole or one version, since it was built.
     /// A document leaves at its next good read. Kept in memory only: a new
@@ -129,6 +143,18 @@ fn trust_of(d: &Document) -> Trust {
     d.trust.as_deref().and_then(parse_trust).unwrap_or(if d.is_owned { Trust::Owned } else { Trust::External })
 }
 
+/// One line of a document list, from its store row.
+pub(crate) fn summary_of(d: Document) -> DocumentSummary {
+    DocumentSummary {
+        id: d.id_string().unwrap_or_default(),
+        trust: trust_of(&d),
+        created_at: d.created_at,
+        modified_at: d.modified_at,
+        thread_id: d.thread_id,
+        title: d.title,
+    }
+}
+
 fn provenance_of(d: &Document) -> Provenance {
     let detail = || d.provenance_detail.clone().unwrap_or_default();
     match d.provenance_kind.as_deref() {
@@ -137,7 +163,7 @@ fn provenance_of(d: &Document) -> Provenance {
         Some("web") => Provenance::Web { url: detail() },
         Some("import") => Provenance::Import { source_path: detail() },
         Some("peer") => Provenance::Peer { device: detail() },
-        Some("copy") => decode_copy(&detail()).unwrap_or(Provenance::Unrecorded),
+        Some("copy") | Some("mail") => decode_copy(&detail()).unwrap_or(Provenance::Unrecorded),
         _ => Provenance::Unrecorded,
     }
 }
@@ -153,6 +179,8 @@ pub(crate) fn provenance_fields(p: &Provenance) -> (Option<String>, Option<Strin
         // A copy nests the source's provenance (G20): the whole chain goes in
         // the detail, as length-prefixed tokens (see `provenance_tokens`).
         Provenance::Copy { .. } => (Some("copy".into()), Some(provenance_token_string(p))),
+        // A mail's provenance is its tokens, as a copy's chain is.
+        Provenance::Mail { .. } => (Some("mail".into()), Some(provenance_token_string(p))),
     }
 }
 
@@ -183,6 +211,19 @@ fn provenance_tokens(p: &Provenance) -> Vec<String> {
             let mut v = vec!["copy".to_string(), of.clone()];
             v.extend(provenance_tokens(from));
             v
+        }
+        // Always four tokens after its kind: the message, the part, the verdict, the provider ("" when none).
+        Provenance::Mail { message, part, verdict } => {
+            let part = match part {
+                MailPart::Text => "text".to_string(),
+                MailPart::Attachment(i) => i.to_string(),
+            };
+            let (verdict, provider) = match verdict {
+                MailVerdict::Verified => ("verified", String::new()),
+                MailVerdict::Hers => ("hers", String::new()),
+                MailVerdict::NotVerified { provider } => ("not-verified", provider.clone().unwrap_or_default()),
+            };
+            vec!["mail".into(), message.clone(), part, verdict.into(), provider]
         }
     }
 }
@@ -220,6 +261,22 @@ fn parse_tokens(it: &mut impl Iterator<Item = String>) -> Option<Provenance> {
         "copy" => {
             let of = it.next()?;
             Provenance::Copy { of, from: Box::new(parse_tokens(it)?) }
+        }
+        "mail" => {
+            let message = it.next()?;
+            let part = match it.next()?.as_str() {
+                "text" => MailPart::Text,
+                n => MailPart::Attachment(n.parse().ok()?),
+            };
+            let verdict = it.next()?;
+            let provider = it.next()?;
+            let verdict = match verdict.as_str() {
+                "verified" => MailVerdict::Verified,
+                "hers" => MailVerdict::Hers,
+                "not-verified" => MailVerdict::NotVerified { provider: (!provider.is_empty()).then_some(provider) },
+                _ => return None,
+            };
+            Provenance::Mail { message, part, verdict }
         }
         _ => return None,
     })
@@ -272,6 +329,7 @@ fn writer_tag(origin: &Origin) -> String {
         // window (the Fable maille, by delegation of Céline, 2026-11-17).
         Origin::PiiSweep => "pii-sweep".into(),
         Origin::PiiReview => "pii-review".into(),
+        Origin::Mail => "mail".into(),
     }
 }
 
@@ -368,9 +426,9 @@ fn token_fields<'a>(title: &'a str, doc: Option<&'a DocumentV2>) -> Vec<(TextFie
     out
 }
 
-/// Content from outside Sovereign (G23): the web or an import.
+/// Content from outside Sovereign (G23): the web, an import, or a mail.
 fn is_from_outside(p: &Provenance) -> bool {
-    matches!(p, Provenance::Web { .. } | Provenance::Import { .. })
+    matches!(p, Provenance::Web { .. } | Provenance::Import { .. } | Provenance::Mail { .. })
 }
 
 /// An import path as components, after `\` → `/` and dropping a trailing
@@ -611,7 +669,7 @@ impl DocumentService {
             hlc: std::sync::Mutex::new(None),
             wall_floor: std::sync::atomic::AtomicI64::new(started),
             build_version: None,
-            media_pass_done: Mutex::new(false),
+            media_pass_done: Mutex::new(MediaPassDone::default()),
             histories_not_read: std::sync::Mutex::new(std::collections::BTreeSet::new()),
         }
     }
@@ -1192,7 +1250,7 @@ impl DocumentService {
     pub async fn migrate_media_into_store(&self) -> Result<crate::media::MediaMigrationReport, DocError> {
         let mut done = self.media_pass_done.lock().await;
         let report = self.media_pass().await?;
-        *done = true;
+        done.ran = true;
         Ok(report)
     }
 
@@ -1202,9 +1260,14 @@ impl DocumentService {
     /// this service was built, and the store's completion record does not say
     /// one completed, the pass runs here first. A pass that fails holds the
     /// received state back: nothing is stored.
+    ///
+    /// ME5: a pass run here is the pass, as at unlock: it writes the completion
+    /// record under the same condition, and its report is kept until the pass
+    /// at unlock takes it to say it (`run_media_pass_at_unlock`), which then
+    /// does not run the pass again.
     pub(crate) async fn ensure_media_pass(&self) -> Result<(), DocError> {
         let mut done = self.media_pass_done.lock().await;
-        if *done {
+        if done.ran {
             return Ok(());
         }
         let recorded = self
@@ -1214,9 +1277,11 @@ impl DocumentService {
             .map_err(store_err)?
             .is_some();
         if !recorded {
-            self.media_pass().await?;
+            let report = self.media_pass().await?;
+            let recorded = crate::media_pass::record_media_pass(self, &report).await?;
+            done.unreported = Some((report, recorded));
         }
-        *done = true;
+        done.ran = true;
         Ok(())
     }
 
@@ -1495,18 +1560,7 @@ impl DocumentService {
     /// Documents not in the trash, optionally of one thread.
     pub async fn list(&self, thread_id: Option<&str>) -> Result<Vec<DocumentSummary>, DocError> {
         let docs = self.store().list_documents(thread_id).await.map_err(store_err)?;
-        Ok(docs
-            .into_iter()
-            .filter(|d| d.deleted_at.is_none())
-            .map(|d| DocumentSummary {
-                id: d.id_string().unwrap_or_default(),
-                trust: trust_of(&d),
-                created_at: d.created_at,
-                modified_at: d.modified_at,
-                thread_id: d.thread_id,
-                title: d.title,
-            })
-            .collect())
+        Ok(docs.into_iter().filter(|d| d.deleted_at.is_none()).map(summary_of).collect())
     }
 
     /// What text in token form `[pii:<record_id>]` is in document `doc_id`
@@ -1695,7 +1749,7 @@ impl DocumentService {
         }
 
         let path = match &edit.origin {
-            Origin::Skill { .. } => WritePath::Skill,
+            Origin::Skill { .. } | Origin::Mail => WritePath::Skill,
             Origin::Import => WritePath::Import,
             // C-SWEEP: her review writes as a save does (SW5).
             Origin::Editor { .. } | Origin::Assistant | Origin::PiiSweep | Origin::PiiReview => WritePath::Save,
@@ -1721,6 +1775,7 @@ impl DocumentService {
             // review » (the Fable maille, by delegation of Céline, 2026-11-17).
             Origin::PiiSweep => (false, ResultVersion::Always(SWEEP_VERSION.into())),
             Origin::PiiReview => (false, ResultVersion::Always(REVIEW_VERSION.into())),
+            Origin::Mail => (false, ResultVersion::Always("Made from a mail".into())),
         };
         let writer = writer_tag(&edit.origin);
         let w = Write {

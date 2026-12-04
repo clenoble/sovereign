@@ -12,6 +12,10 @@ use crate::security::{BubbleVisualState, ProposedAction};
 #[derive(Debug, Clone)]
 pub enum OrchestratorEvent {
     DocumentOpened { doc_id: String },
+    /// She asked the assistant to open this document (`open`, `navigate`): a host shows its window.
+    /// Sent after `DocumentOpened`, which a restore and a find-and-replace also send and which opens
+    /// nothing by itself.
+    OpenRequested { doc_id: String },
     SearchResults { query: String, doc_ids: Vec<String> },
     ActionProposed { proposal: ProposedAction },
     /// An action of the action path ran (or was refused). `outcome` says what
@@ -151,19 +155,20 @@ pub enum ActionOutcome {
 }
 
 impl ActionOutcome {
-    /// The one line every UI shows for the action. Never empty; only a change
-    /// carries the outcome mark (✓), a no-change starts "No change", a failure
-    /// gives its reason.
+    /// The one line every UI shows for the action. Never empty; it says its
+    /// outcome by its first words, never by a sign a default font may lack
+    /// (decided 2026-11-26): only a change starts "Done", a no-change starts
+    /// "No change", a failure starts "Not carried out" and gives its reason.
     pub fn summary_line(&self) -> String {
         match self {
-            ActionOutcome::Changed { summary } if summary.trim().is_empty() => "\u{2713} Changed".to_string(),
-            ActionOutcome::Changed { summary } => format!("\u{2713} {summary}"),
+            ActionOutcome::Changed { summary } if summary.trim().is_empty() => "Done".to_string(),
+            ActionOutcome::Changed { summary } => format!("Done: {summary}"),
             ActionOutcome::Reported { summary } if summary.trim().is_empty() => "Nothing to report".to_string(),
             ActionOutcome::Reported { summary } => summary.clone(),
             ActionOutcome::NoChange { reason } if reason.trim().is_empty() => "No change".to_string(),
             ActionOutcome::NoChange { reason } => format!("No change: {reason}"),
-            ActionOutcome::Failed { reason } if reason.trim().is_empty() => "\u{2717} Not carried out".to_string(),
-            ActionOutcome::Failed { reason } => format!("\u{2717} Not carried out: {reason}"),
+            ActionOutcome::Failed { reason } if reason.trim().is_empty() => "Not carried out".to_string(),
+            ActionOutcome::Failed { reason } => format!("Not carried out: {reason}"),
         }
     }
 
@@ -230,7 +235,8 @@ pub enum WriteOutcome {
 }
 
 impl ChatOutcome {
-    /// The one line every UI shows for the turn. Never empty; says "Done" only of a
+    /// The one line every UI shows for the turn, in words (decided 2026-11-26:
+    /// no ✓ or ✗, which a default font may lack). Never empty; says "Done" only of a
     /// write that succeeded, names every write, gives each failure's reason, and says
     /// "No change" with its reason for a write that had nothing to change.
     pub fn summary_line(&self) -> String {
@@ -238,8 +244,8 @@ impl ChatOutcome {
             .writes
             .iter()
             .map(|w| match &w.outcome {
-                WriteOutcome::Succeeded => format!("✓ Done: {}", w.tool),
-                WriteOutcome::Failed(reason) => format!("✗ Failed: {} ({reason})", w.tool),
+                WriteOutcome::Succeeded => format!("Done: {}", w.tool),
+                WriteOutcome::Failed(reason) => format!("Failed: {} ({reason})", w.tool),
                 WriteOutcome::Declined => format!("Declined: {}", w.tool),
                 WriteOutcome::NoChange(reason) if reason.trim().is_empty() => {
                     format!("No change: {}", w.tool)
@@ -254,7 +260,7 @@ impl ChatOutcome {
                 }
             }
             ChatEnd::GenerationFailed(reason) => {
-                parts.push(format!("✗ Reply failed: {reason}"));
+                parts.push(format!("Reply failed: {reason}"));
             }
             ChatEnd::StoppedForInjection => {
                 parts.push("Stopped: flagged content in tool output".to_string());

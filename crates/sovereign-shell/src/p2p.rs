@@ -96,6 +96,17 @@ pub(crate) struct P2pHandle {
     /// C-SUP: the node's supervisor (SU1), and where it reports an end the
     /// session did not ask for. `None` for a handle with no node behind it.
     supervision: Option<(NodeSupervisor, std::sync::mpsc::Receiver<NodeEnd>)>,
+    /// Ch. 05: the devices whose change the row sync refused for its counter, for the App to say.
+    pub(crate) refused: Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+/// Ch. 05 (v2.0.218): the row sync's refusal, handed to the App (it is said once per device).
+struct RefusedToApp(Arc<std::sync::Mutex<Vec<String>>>);
+
+impl sovereign_p2p::RowsRefused for RefusedToApp {
+    fn rows_refused(&self, device: &str) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).push(device.to_string());
+    }
 }
 
 impl P2pHandle {
@@ -173,6 +184,7 @@ impl P2pHandle {
                 store_key,
                 device_name: device_name.to_string(),
                 supervision: None,
+                refused: Arc::new(std::sync::Mutex::new(Vec::new())),
             },
             command_rx,
         )
@@ -683,6 +695,29 @@ pub(crate) fn p2p_config_from_app(app_p2p: &sovereign_core::config::P2pConfig) -
 /// Synchronous: all setup runs inside `rt.block_on`, and the swarm event loop +
 /// translator are detached onto the runtime (they outlive this call as long as
 /// `rt` lives — it's owned by the App).
+/// C-SWEEP SW5: what this device does when reviews of personal data arrive by sync.
+struct ReviewArrives(sovereign_ai::pii::review::PiiReview);
+
+impl sovereign_p2p::PiiReviewArrived for ReviewArrives {
+    // The lifetimes the trait's `async_trait` declares, written out (the shell has no `async-trait`).
+    #[allow(clippy::extra_unused_lifetimes)]
+    fn review_arrived<'a, 'b>(
+        &'a self,
+        record_ids: Vec<String>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'b>>
+    where
+        'a: 'b,
+        Self: 'b,
+    {
+        Box::pin(async move {
+            if let Err(e) = self.0.apply_received_review(&record_ids).await {
+                tracing::warn!("a review received by sync could not be applied to this device's messages: {e}");
+            }
+        })
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn start_p2p_node(
     rt: &tokio::runtime::Runtime,
     db: Arc<dyn GraphDB>,
@@ -693,6 +728,7 @@ pub(crate) fn start_p2p_node(
     docs: Option<Arc<sovereign_docs::DocumentService>>,
     orch: Arc<tokio::sync::Mutex<Option<Arc<sovereign_ai::Orchestrator>>>>,
     persona: Option<sovereign_core::auth::PersonaKind>,
+    mail: Option<Arc<dyn sovereign_comms::pii_hook::MailBodies>>,
 ) -> Result<P2pHandle, String> {
     rt.block_on(async move {
         // Derive the libp2p keypair from the per-device identity key. The same
@@ -752,6 +788,11 @@ pub(crate) fn start_p2p_node(
             None => eprintln!("no document service: documents will not sync (rows only)"),
         }
         let sync_service = Arc::new(sync_service);
+        // C-SWEEP SW5 (v2.0.205): a review that arrives reaches this device's message bodies.
+        if let (Some(docs), Some(mail)) = (sweep_docs.clone(), mail) {
+            let review = sovereign_ai::pii::review::PiiReview::new(docs, account_key.clone()).with_mail(mail);
+            sync_service.on_pii_review_arrived(Arc::new(ReviewArrives(review)));
+        }
         // The model's verdict on every received change, in the background
         // (spec v2.0.22): the queue waits until the orchestrator exists
         // (built on first chat), and sync never waits on it.
@@ -767,6 +808,9 @@ pub(crate) fn start_p2p_node(
             sync_service.set_model_verdicts(verdicts);
         }
         sync_service.set_pair_keys(manager.pair_key_map());
+        // Ch. 05: a change refused for its counter reaches the App, which says it.
+        let refused = Arc::new(std::sync::Mutex::new(Vec::new()));
+        sync_service.on_rows_refused(Arc::new(RefusedToApp(refused.clone())));
 
         // Channels.
         let (command_tx, command_rx) = mpsc::channel::<P2pCommand>(COMMAND_BUFFER);
@@ -838,6 +882,7 @@ pub(crate) fn start_p2p_node(
             store_key,
             device_name: cfg.device_name,
             supervision: Some((supervisor, stop_rx)),
+            refused,
         })
     })
 }

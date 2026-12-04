@@ -394,10 +394,16 @@ fn n4_the_arrow_keys_and_zoom_keys_are_unchanged() {
 /// `canvas_wheel` with the modifiers held, and the canvas branch no longer
 /// zooms by itself; the canvas keys go to `canvas_key`; a resize to
 /// `view_resized`; a drag of the canvas to `canvas_drag`.
+///
+/// Adapted for C-WAIT (spec ch. 08, v2.0.171, QW4) by its test author, 2026-11-26: the wheel
+/// and the pointer may reach the app through the seams `App::wheel_turned` and
+/// `App::pointer_moved`, which the arms then call. The wheel's and the drag's checks follow
+/// them there, wherever in the shell's source they are, the way the keys follow `key_pressed`;
+/// an arm that still handles them itself is read as before.
 #[test]
 fn n4_the_event_loop_routes_the_wheel_keys_and_resize_through_the_seams() {
     let prod = app_production();
-    let wheel = arm(&prod, "WindowEvent::MouseWheel");
+    let wheel = handled_in(arm(&prod, "WindowEvent::MouseWheel"), "wheel_turned");
     assert!(wheel.contains("canvas_wheel("), "the wheel over the canvas goes to canvas_wheel:\n{wheel}");
     assert!(wheel.contains("self.mods"), "with the modifiers held (Shift, Ctrl)");
     assert!(!wheel.contains("zoom_toward("), "the wheel arm no longer zooms on its own (Ctrl+wheel is canvas_wheel's)");
@@ -409,7 +415,7 @@ fn n4_the_event_loop_routes_the_wheel_keys_and_resize_through_the_seams() {
     assert!(pressed.contains("canvas_key("), "the canvas keys go to canvas_key");
     let resized = arm(&prod, "WindowEvent::Resized");
     assert!(resized.contains("view_resized("), "a resize calls view_resized");
-    let moved = arm(&prod, "WindowEvent::CursorMoved");
+    let moved = handled_in(arm(&prod, "WindowEvent::CursorMoved"), "pointer_moved");
     assert!(moved.contains("canvas_drag("), "a drag of the canvas goes to canvas_drag (the stop applies to it)");
     assert!(
         !moved.contains("self.cam.offset_y +="),
@@ -579,6 +585,22 @@ fn app_production() -> String {
         .find(|(f, _)| f == "app.rs")
         .expect("app.rs")
         .1
+}
+
+/// What handles a winit event: the arm itself, or, when the arm hands the event to the seam
+/// `self.<seam>(`, that seam's body, read in whichever production file of the shell holds it
+/// (C-WAIT, QW4; added by its test author, 2026-11-26).
+fn handled_in(arm: &str, seam: &str) -> String {
+    if !arm.contains(&format!("self.{seam}(")) {
+        return arm.to_string();
+    }
+    let sig = format!("fn {seam}(");
+    let files = super::lanes_tests::shell_production();
+    let (_, src) = files
+        .iter()
+        .find(|(_, src)| src.contains(&sig))
+        .unwrap_or_else(|| panic!("the arm calls self.{seam}(, and no production file holds fn {seam}("));
+    fn_body(src, seam).to_string()
 }
 
 /// The body of `fn <name>(` up to the next method.

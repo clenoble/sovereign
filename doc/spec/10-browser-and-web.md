@@ -66,6 +66,15 @@ length) to Sovereign over the webview's IPC channel. That text feeds two user ac
   C-DOC); the URL is also prepended to the body. It goes into the first thread rather than a *Web*
   thread, and no reliability result is attached. (code: `crates/sovereign-shell/src/app.rs`,
   `crates/sovereign-docs/src/service.rs`)
+  - **WB1 — A saved page goes into a live thread** (v0.0.14; raised by an outside review of v0.0.13,
+    scheduled by the project owner, 2026-11-24). *Status:* specified, not built. Since v0.0.13 a
+    merged thread takes no new document (ch. 03, C-MERGE, MG3), and the first thread may be one:
+    then every « Save page » on the desktop fails, though live threads exist. The page goes into the
+    first thread's live end, as a drop does. Where the save's notice names the thread, it carries the
+    redirect's clause, as every redirect to a live end does (2026-11-17): « ('{name}' was merged into
+    it) ». If no live end can be found, the save says why and stores nothing, as today. **The test:** the
+    first thread was merged into another: the page is saved, into that other thread, and a notice that
+    names it carries the clause.
 
 The IPC channel is reachable by any script on the page, with no origin check. Its payload is
 therefore trusted for title and text only, never for identity or location.

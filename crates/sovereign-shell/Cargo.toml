@@ -1,6 +1,6 @@
 [package]
 name = "sovereign-shell"
-version = "0.0.13"
+version = "0.0.14"
 edition = "2021"
 publish = false
 
@@ -23,6 +23,9 @@ path = "src/main.rs"
 # for fast headless renders (`cargo run -p sovereign-shell --release --features
 # dev-switches` with SHELL_SHOT=out.png). Never enable it in a shipped build.
 dev-switches = []
+# C-COMMS CM23: compose and send stay compiled off and unreachable. Their code is kept under this
+# NON-default feature, which no build or release script turns on.
+mail-compose = []
 
 [dependencies]
 # Surface backend/P2P logs (sync engine, mDNS, pairing) for debugging — the node
@@ -133,3 +136,9 @@ async-trait = { workspace = true }
 # with no model) for the fail-closed test. A dev-dependency feature: with
 # resolver 2 it is on for the shell's tests only, never in its builds.
 sovereign-ai = { workspace = true, features = ["test-support"] }
+# Step L4d (C-COMMS CM27): the inbox's tests fetch from the mail engine's own recording IMAP server
+# (`sovereign-comms/tests/mail_engine/imap_server.rs`) behind the gate, with test roots made in the
+# test (`sovereign-comms/tests/mail_gate/support.rs`), both read by path, as the engine's tests do.
+rcgen = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }

@@ -241,6 +241,8 @@ impl ChatField {
     /// and its border are the panel's): its text, caret, selection and
     /// pre-edit, clipped to the box (K2).
     pub(crate) fn draw(&mut self, scene: &mut Scene, bx: Rect, background: Color) {
+        // SY4: the field is where its box is.
+        crate::a11y_bounds::field(self.mode.label(), bx);
         let r = self.layout(bx);
         let mut ep = editor_palette(&pal());
         ep.background = background;

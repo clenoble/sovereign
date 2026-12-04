@@ -4,7 +4,7 @@ use libp2p::identity::{Keypair, PublicKey};
 use libp2p::PeerId;
 use sha2::{Digest, Sha256};
 use sovereign_db::schema::{
-    Contact, Conversation, Entity, Message, Milestone, PiiRecord, RelatedTo,
+    Contact, Conversation, Entity, MailAddition, Message, Milestone, PiiRecord, RelatedTo,
     ShareRecord, SuggestedLink, Thread,
 };
 #[cfg(test)]
@@ -41,6 +41,18 @@ const MAX_FUTURE_SKEW: chrono::Duration = chrono::Duration::hours(24);
 /// the non-destructive apply path (preserve prior version + LLM audit +
 /// surface) covers the residual bounded-overwrite case.
 const MAX_COUNTER_ADVANCE: u64 = 1_000_000;
+
+/// Whether a line of Previous values offers « Restore » (ch. 05, v2.0.214): a thread's, a contact's
+/// and a live PII record's do; a PII record she removed does not, nor a table restore is not wired
+/// for. Both hosts take their « Restore » from here.
+pub async fn previous_value_offers_restore(db: &dyn GraphDB, recovery_id: &str) -> bool {
+    let Ok(rec) = db.get_row_recovery(recovery_id).await else { return false };
+    match rec.table.as_str() {
+        "thread" | "contact" => true,
+        "pii_record" => db.get_pii_record(&rec.row_id).await.is_ok_and(|r| r.deleted_at.is_none()),
+        _ => false,
+    }
+}
 
 /// What a restore from Previous values did, for the host that offered it
 /// (spec ch. 05, *A restore that fails is said*).
@@ -154,6 +166,7 @@ async fn row_name(db: &dyn GraphDB, table: &str, row_id: &str) -> String {
         "message" => "a message".into(),
         "conversation" => "a conversation".into(),
         "suggested_link" => "a suggested link".into(),
+        "mail_addition" => "an addition to your mail".into(),
         _ => "an item".into(),
     }
 }
@@ -195,9 +208,62 @@ pub struct SyncService {
     pub(crate) analysis: Option<Arc<dyn crate::wire::IncomingAnalysis>>,
     /// The model's verdict, run in the background (C-WIRE 13, v2.0.22).
     pub(crate) model_verdicts: std::sync::RwLock<Option<Arc<crate::wire::ModelVerdicts>>>,
+    /// What this device does when reviews of personal data arrive (C-SWEEP SW5, v2.0.205).
+    pii_review_hook: std::sync::RwLock<Option<Arc<dyn PiiReviewArrived>>>,
+    /// What this device does when a change is refused for its counter (ch. 05, v2.0.218).
+    rows_refused_hook: std::sync::RwLock<Option<Arc<dyn RowsRefused>>>,
+    /// The devices already told of, this service's life (once per device and per session).
+    refused_told: Mutex<std::collections::HashSet<String>>,
+}
+
+/// What a device does when a paired device's change is refused for its counter (spec ch. 05,
+/// v2.0.218): said to her once per device and per session, nothing applied.
+pub trait RowsRefused: Send + Sync {
+    /// Called at the first row of `device` (its peer id) refused for its counter this session.
+    fn rows_refused(&self, device: &str);
+}
+
+/// What a device does when reviews of personal data arrive by sync (spec ch. 09, C-SWEEP SW5,
+/// v2.0.205): a device that holds a message applies the review to its stored body.
+#[async_trait::async_trait]
+pub trait PiiReviewArrived: Send + Sync {
+    /// Called after a sync applied rows of the personal-data records, with the ids of the records
+    /// whose review state a received row changed on this device (or created here).
+    async fn review_arrived(&self, record_ids: Vec<String>);
 }
 
 impl SyncService {
+    /// The hook called after a sync applies personal-data records whose review state changed.
+    /// The hook told when a change is refused for its counter, once per device (ch. 05).
+    pub fn on_rows_refused(&self, hook: Arc<dyn RowsRefused>) {
+        if let Ok(mut g) = self.rows_refused_hook.write() {
+            *g = Some(hook);
+        }
+    }
+
+    /// Ch. 05: whether a counter is implausibly far beyond what this device has seen. Checked for
+    /// every row, in every table, new here or held, before it is applied.
+    fn counter_past_bound(&self, counter: u64) -> bool {
+        let high_water = self.versions.lock().unwrap_or_else(|e| e.into_inner()).own_counter();
+        counter > high_water.saturating_add(MAX_COUNTER_ADVANCE)
+    }
+
+    /// A row of `device` refused for its counter: told once per device in this service's life.
+    fn tell_refused(&self, device: &str) {
+        let first = self.refused_told.lock().unwrap_or_else(|e| e.into_inner()).insert(device.to_string());
+        if first {
+            if let Some(h) = self.rows_refused_hook.read().ok().and_then(|g| g.clone()) {
+                h.rows_refused(device);
+            }
+        }
+    }
+
+    pub fn on_pii_review_arrived(&self, hook: Arc<dyn PiiReviewArrived>) {
+        if let Ok(mut g) = self.pii_review_hook.write() {
+            *g = Some(hook);
+        }
+    }
+
     pub fn new(
         db: Arc<dyn GraphDB>,
         device_id: String,
@@ -214,6 +280,9 @@ impl SyncService {
             pair_keys: std::sync::RwLock::new(std::collections::HashMap::new()),
             documents: None,
             analysis: None,
+            pii_review_hook: std::sync::RwLock::new(None),
+            rows_refused_hook: std::sync::RwLock::new(None),
+            refused_told: Mutex::new(std::collections::HashSet::new()),
             model_verdicts: std::sync::RwLock::new(None),
         }
     }
@@ -515,6 +584,22 @@ impl SyncService {
             });
         }
 
+        // The person's mail additions (C-COMMS CM15), her undoing as a tombstone.
+        let additions = self
+            .db
+            .list_mail_additions_including_deleted()
+            .await
+            .map_err(|e| P2pError::SyncError(format!("failed to list mail additions: {e}")))?;
+        for a in &additions {
+            let Some(id) = a.id_string() else { continue };
+            manifest.mail_additions.push(RowManifestEntry {
+                id,
+                modified_at: lww_ts(a.modified_at.to_rfc3339(), &a.deleted_at),
+                content_hash: hash_mail_addition(a),
+                deleted_at: a.deleted_at.clone(),
+            });
+        }
+
         Ok(manifest)
     }
 
@@ -749,6 +834,10 @@ impl SyncService {
                     Ok(l) => (row_from_suggested_link(&l, &key)?, hash_suggested_link(&l)),
                     Err(_) => continue,
                 },
+                SyncTable::MailAddition => match self.db.get_mail_addition(id).await {
+                    Ok(a) => (row_from_mail_addition(&a, &key)?, hash_mail_addition(&a)),
+                    Err(_) => continue,
+                },
             };
             let version = self
                 .versions
@@ -798,6 +887,7 @@ impl SyncService {
         let mut written = 0u32;
         let mut skipped = 0u32;
         let mut review_flagged = 0u32;
+        let mut reviews_changed: Vec<String> = Vec::new();
         for row in rows {
             if !verify_row(&row, table, &sender_key) {
                 tracing::warn!(
@@ -827,12 +917,32 @@ impl SyncService {
                 skipped += 1;
                 continue;
             }
+            // Ch. 05 (v2.0.218): the counter's bound, for a row new here as for one held, in every
+            // table: a row numbered past it is refused before anything of it is applied, so it
+            // never moves this device's clock; she is told once per device.
+            if self.counter_past_bound(row.version_counter) {
+                tracing::warn!(
+                    "rejecting row {} from {}: version_counter {} past the bound (forged-counter attempt)",
+                    row.id,
+                    sender,
+                    row.version_counter
+                );
+                skipped += 1;
+                self.tell_refused(&sender_id);
+                continue;
+            }
             // p2p-no-per-doc-authz: rows have no commit history, so before a
             // peer overwrite REPLACES an existing row we capture its prior
             // serialized state. We only stash it (sealed) if the apply actually
             // overwrote (Ok(true) AND the row pre-existed) — a fresh create has
             // nothing to recover, and a lost LWW race never touched the row.
             let prior = self.capture_prior_row(table, &row.id).await;
+            // C-SWEEP SW5: a review state this row changes here is told to the device's hook.
+            let state_before = match table {
+                SyncTable::PiiRecord => Some(self.db.get_pii_record(&row.id).await.ok().map(|r| r.review_state)),
+                _ => None,
+            };
+            let row_id = row.id.clone();
             let result = match table {
                 SyncTable::Thread => self.apply_thread_row(&row, &key).await,
                 SyncTable::Entity => self.apply_entity_row(&row, &key).await,
@@ -844,7 +954,14 @@ impl SyncService {
                 SyncTable::Milestone => self.apply_milestone_row(&row, &key).await,
                 SyncTable::Relationship => self.apply_relationship_row(&row, &key).await,
                 SyncTable::SuggestedLink => self.apply_suggested_link_row(&row, &key).await,
+                SyncTable::MailAddition => self.apply_mail_addition_row(&row, &key).await,
             };
+            if let (Ok(true), Some(before)) = (&result, &state_before) {
+                let after = self.db.get_pii_record(&row_id).await.ok().map(|r| r.review_state);
+                if after != *before {
+                    reviews_changed.push(row_id.clone());
+                }
+            }
             match result {
                 Ok(true) => {
                     written += 1;
@@ -875,6 +992,12 @@ impl SyncService {
             .save()
         {
             tracing::warn!("version store save after apply_rows failed: {e}");
+        }
+        if !reviews_changed.is_empty() {
+            let hook = self.pii_review_hook.read().ok().and_then(|g| g.clone());
+            if let Some(hook) = hook {
+                hook.review_arrived(reviews_changed).await;
+            }
         }
         Ok(RowApplyReport {
             written,
@@ -960,6 +1083,7 @@ impl SyncService {
             SyncTable::Message => self.db.get_message(row_id).await.ok().and_then(|r| serde_json::to_vec(&r).ok()),
             SyncTable::Conversation => self.db.get_conversation(row_id).await.ok().and_then(|r| serde_json::to_vec(&r).ok()),
             SyncTable::SuggestedLink => self.db.get_suggested_link(row_id).await.ok().and_then(|r| serde_json::to_vec(&r).ok()),
+            SyncTable::MailAddition => self.db.get_mail_addition(row_id).await.ok().and_then(|r| serde_json::to_vec(&r).ok()),
             SyncTable::ShareRecord
             | SyncTable::Milestone
             | SyncTable::Relationship => None,
@@ -972,6 +1096,14 @@ impl SyncService {
     /// losing the shadow only forfeits one-click restore, never correctness.
     async fn stash_prior_row(&self, row_id: &str, table: SyncTable, prior_json: &[u8], peer: &str) {
         use base64::Engine;
+        // Ch. 05 (v2.0.214): the copy that arrived is a PII record she removed on another device: the
+        // line is kept, which device and when, without the value it replaced.
+        if table == SyncTable::PiiRecord && self.db.get_pii_record(row_id).await.is_ok_and(|r| r.deleted_at.is_some()) {
+            if let Err(e) = self.db.stash_row_recovery(row_id, table.as_str(), "", "", peer).await {
+                tracing::warn!("row-recovery stash {row_id} failed: {e}");
+            }
+            return;
+        }
         let (ct, nonce) = match sovereign_crypto::aead::encrypt(prior_json, &self.transport_key) {
             Ok(v) => v,
             Err(e) => {
@@ -1090,6 +1222,10 @@ impl SyncService {
                     .map_err(|e| RestoreFailure::refused(format!("restore contact: {e}")))?;
             }
             "pii_record" => {
+                // A restore never writes a value into a record she removed (ch. 05, v2.0.214).
+                if self.db.get_pii_record(&rec.row_id).await.is_ok_and(|r| r.deleted_at.is_some()) {
+                    return Err(RestoreFailure::refused(format!("restore pii value: {} was removed", rec.row_id)));
+                }
                 let p: PiiRecord = serde_json::from_slice(&prior_json)
                     .map_err(|e| RestoreFailure::unreadable(format!("recovery decode pii: {e}")))?;
                 self.db
@@ -1162,6 +1298,17 @@ impl SyncService {
                     .set_suggested_link_status(&rec.row_id, l.status.clone(), l.resolved_at)
                     .await
                     .map_err(|e| RestoreFailure::refused(format!("restore suggested_link: {e}")))?;
+            }
+            "mail_addition" => {
+                let a: MailAddition = serde_json::from_slice(&prior_json)
+                    .map_err(|e| RestoreFailure::unreadable(format!("recovery decode mail_addition: {e}")))?;
+                // Putting her earlier addition back is a new act here: its time is now, so it wins
+                // over the overwrite it undoes.
+                let back = MailAddition { modified_at: chrono::Utc::now(), ..a };
+                self.db
+                    .put_mail_addition(&rec.row_id, back)
+                    .await
+                    .map_err(|e| RestoreFailure::refused(format!("restore mail_addition: {e}")))?;
             }
             other => {
                 return Err(RestoreFailure::refused(format!(
@@ -1318,22 +1465,20 @@ impl SyncService {
                     version.counter,
                     version.device_id
                 );
-                self.db
-                    .update_pii_record_value(
-                        &row.id,
-                        &remote.value_encrypted,
-                        &remote.value_nonce,
-                    )
-                    .await
-                    .map_err(|e| {
-                        P2pError::SyncError(format!("update_pii_record_value: {e}"))
-                    })?;
+                // A removed record takes no value, from either side (ch. 05, ch. 09, v2.0.214).
+                if remote.deleted_at.is_none() && local.deleted_at.is_none() {
+                    self.db
+                        .update_pii_record_value(&row.id, &remote.value_encrypted, &remote.value_nonce)
+                        .await
+                        .map_err(|e| P2pError::SyncError(format!("update_pii_record_value: {e}")))?;
+                }
                 // H-p2p1: a redacted (soft-deleted) PII record must not stay
                 // live on other devices — the review's headline resurrection
                 // case. Forward-only: PiiRecord has no restore method, so an
                 // un-delete does not propagate (the redact action is L5 and
-                // deliberate; resurrecting PII by sync would be worse).
-                if remote.deleted_at.is_some() && local.deleted_at.is_none() {
+                // deliberate; resurrecting PII by sync would be worse). The
+                // removal empties the value and every previous value of it.
+                if remote.deleted_at.is_some() || local.deleted_at.is_some() {
                     self.db
                         .soft_delete_pii_record(&row.id)
                         .await
@@ -1350,6 +1495,11 @@ impl SyncService {
                 };
                 let mut remote = remote;
                 remote.id = Some(envelope_thing(&row.id)?);
+                // A removed record arrives with no value, whatever sent it (ch. 09, v2.0.214).
+                if remote.deleted_at.is_some() {
+                    remote.value_encrypted.clear();
+                    remote.value_nonce.clear();
+                }
                 // SW5: a review whose stamp is not taken is not kept on a
                 // new record either; the record arrives unreviewed, for her
                 // to review on this device.
@@ -1673,6 +1823,48 @@ impl SyncService {
         Ok(inserted)
     }
 
+    /// A mail addition from a peer (C-COMMS CM15): last writer wins by the row's version, her undoing
+    /// included; the row is written whole, as the peer holds it.
+    async fn apply_mail_addition_row(&self, row: &EncryptedRow, key: &[u8; 32]) -> P2pResult<bool> {
+        let mut remote: MailAddition = decode_row_inner(row, key)?;
+        if !row.id.starts_with("mail_addition:") {
+            tracing::warn!("rejecting mail addition row {}: not a mail addition's id", row.id);
+            return Ok(false);
+        }
+        if remote.modified_at > chrono::Utc::now() + MAX_FUTURE_SKEW {
+            tracing::warn!("rejecting mail addition row {}: modified_at beyond max future skew", row.id);
+            return Ok(false);
+        }
+        // The value travels readable inside the sealed row; it is sealed again here at rest.
+        remote.value_nonce = None;
+        let version = match self.db.get_mail_addition(&row.id).await {
+            Ok(local) => {
+                let winner = self.resolve_row_version(
+                    &row.id,
+                    row.version_counter,
+                    &row.version_device,
+                    hash_mail_addition(&remote),
+                    &hash_mail_addition(&local),
+                );
+                let Some(version) = winner else {
+                    return Ok(false);
+                };
+                version
+            }
+            Err(_) => RowVersion {
+                counter: row.version_counter,
+                device_id: row.version_device.clone(),
+                content_hash: hash_mail_addition(&remote),
+            },
+        };
+        self.db
+            .put_mail_addition(&row.id, remote)
+            .await
+            .map_err(|e| P2pError::SyncError(format!("put_mail_addition: {e}")))?;
+        self.record_row_applied(&row.id, version);
+        Ok(true)
+    }
+
     async fn apply_suggested_link_row(&self, row: &EncryptedRow, key: &[u8; 32]) -> P2pResult<bool> {
         let remote: SuggestedLink = decode_row_inner(row, key)?;
 
@@ -1785,6 +1977,10 @@ fn row_from_milestone(ms: &Milestone, key: &[u8; 32]) -> P2pResult<EncryptedRow>
 
 fn row_from_relationship(r: &RelatedTo, key: &[u8; 32]) -> P2pResult<EncryptedRow> {
     encode_row(r.id_string().unwrap_or_default(), r, r.created_at.to_rfc3339(), None, key)
+}
+
+fn row_from_mail_addition(a: &MailAddition, key: &[u8; 32]) -> P2pResult<EncryptedRow> {
+    encode_row(a.id_string().unwrap_or_default(), a, a.modified_at.to_rfc3339(), a.deleted_at.clone(), key)
 }
 
 fn row_from_suggested_link(l: &SuggestedLink, key: &[u8; 32]) -> P2pResult<EncryptedRow> {
@@ -2168,6 +2364,16 @@ fn hash_share_record(s: &ShareRecord) -> String {
 
 // ----- P2 table hashes. Same convention as above: cover the synced
 // fields, exclude the table's LWW timestamp. -----
+
+/// A mail addition's content: its value and its deleted state (its time decides nothing here: two
+/// devices holding the same addition hold the same content).
+fn hash_mail_addition(a: &MailAddition) -> String {
+    let mut h = Sha256::new();
+    h.update(a.value.as_bytes());
+    h.update(b"|deleted:");
+    h.update(if a.deleted_at.is_some() { b"1" as &[u8] } else { b"0" });
+    format!("{:x}", h.finalize())
+}
 
 fn hash_contact(c: &Contact) -> String {
     let mut h = Sha256::new();
@@ -3410,6 +3616,7 @@ mod tests {
             (SyncTable::Milestone, m.milestones.iter().map(|e| e.id.clone()).collect()),
             (SyncTable::Relationship, m.relationships.iter().map(|e| e.id.clone()).collect()),
             (SyncTable::SuggestedLink, m.suggested_links.iter().map(|e| e.id.clone()).collect()),
+            (SyncTable::MailAddition, m.mail_additions.iter().map(|e| e.id.clone()).collect()),
         ]
     }
 

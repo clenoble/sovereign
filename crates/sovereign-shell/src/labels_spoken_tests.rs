@@ -968,23 +968,25 @@ fn l5_the_forms_hints_keep_their_other_segments() {
 
 /// L5: nothing is added when the workspace is unlocked — as many nodes of
 /// each role as today (the canvas alone; the chat with a reply awaited), and
-/// none speaks of the show key or of show/hide.
+/// none speaks of the show key or of show/hide. "Today" counts the status
+/// bar's Label, which C-SHOW's SH6 puts in the tree.
 #[test]
 fn l5_nothing_is_added_when_unlocked() {
     let mut problems = Vec::new();
-    // Today: the canvas alone is the window and its summary.
+    // Today: the canvas alone is the window, its summary and the status bar.
     let mut app = unlocked();
     let t = frame_and_read(&mut app);
     let lanes = t.count_role(AkRole::Button);
-    if t.up.nodes.len() != 2 + lanes || t.count_role(AkRole::Label) != 1 {
-        problems.push(format!("the canvas alone: {} nodes, {} Labels (today: 2 + {lanes} lane buttons, 1 Label)\n{}", t.up.nodes.len(), t.count_role(AkRole::Label), t.dump()));
+    if t.up.nodes.len() != 3 + lanes || t.count_role(AkRole::Label) != 2 {
+        problems.push(format!("the canvas alone: {} nodes, {} Labels (today: 3 + {lanes} lane buttons, 2 Labels: the summary and the status bar)\n{}", t.up.nodes.len(), t.count_role(AkRole::Label), t.dump()));
     }
     done(app);
-    // Today: the chat is its name, one Label per message, the reply awaited.
+    // Today: the chat is its name, one Label per message, the reply awaited;
+    // and the status bar.
     let mut app = chat_open(true);
     let t = frame_and_read(&mut app);
-    if t.count_role(AkRole::Label) != 4 {
-        problems.push(format!("the chat: {} Labels (today: Chat, 2 messages, thinking)\n{}", t.count_role(AkRole::Label), t.dump()));
+    if t.count_role(AkRole::Label) != 5 {
+        problems.push(format!("the chat: {} Labels (today: Chat, 2 messages, thinking, the status bar)\n{}", t.count_role(AkRole::Label), t.dump()));
     }
     for h in t.heard() {
         let l = h.to_lowercase();

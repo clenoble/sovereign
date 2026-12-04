@@ -267,8 +267,9 @@ impl OrphansSection {
         };
     }
 
-    /// Readable lines for the accessibility tree: the heading, each document's
-    /// notice with its three actions, each group action.
+    /// Readable lines: the heading, each document's notice with its three actions, each group
+    /// action. The Alerts window's tree is built apart since C-ALRT; these lines stay for the tests.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn a11y_lines(&self) -> Vec<String> {
         if self.lines.is_empty() {
             return Vec::new();
@@ -359,34 +360,6 @@ impl OrphansSection {
         self.layout().into_iter().find(|(r, _, _)| *r == SectionRow::Line(i)).map(|(_, y, _)| y)
     }
 
-    /// What a click at `(x, y)` lands on, the section's top at `top` and its
-    /// rows spanning `x0..x1`.
-    pub(crate) fn hit(&self, top: f64, x0: f64, x1: f64, p: vello::kurbo::Point) -> Option<OrphanHit> {
-        for (row, y, h) in self.layout() {
-            let r = Rect::new(x0, top + y, x1, top + y + h);
-            if !r.contains(p) {
-                continue;
-            }
-            return match row {
-                SectionRow::Heading => None,
-                SectionRow::Group(g) => {
-                    let n = self.groups().get(g).map_or(0, |g| g.ids.len());
-                    if n < 2 {
-                        return None;
-                    }
-                    group_buttons(r).into_iter().find(|(b, _)| b.contains(p)).map(|(_, a)| OrphanHit::Group(g, a))
-                }
-                SectionRow::Line(i) => Some(
-                    line_buttons(r)
-                        .into_iter()
-                        .find(|(b, _)| b.contains(p))
-                        .map_or(OrphanHit::Select(i), |(_, a)| OrphanHit::Line(i, a)),
-                ),
-            };
-        }
-        None
-    }
-
     /// Moves the keyboard's line; `false` when it would leave the section at
     /// the top (the keyboard goes back to the alerts).
     pub(crate) fn move_selection(&mut self, down: bool) -> bool {
@@ -443,6 +416,7 @@ fn group_label(old_name: &str) -> String {
     }
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 fn action_words(a: OrphanAction, all: bool) -> String {
     match (a, all) {
         (OrphanAction::MoveTo, false) => "Move to a thread".into(),

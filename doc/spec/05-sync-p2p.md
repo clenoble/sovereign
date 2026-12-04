@@ -476,7 +476,8 @@ Peers exchange a **manifest** listing every syncable record, table by table:
   v0.0.11 sent (head commit, commit count, content hash, last modification, deletion marker) is
   no longer sent.
 - **Rows:** threads, entities, PII records, share records, contacts, messages, conversations,
-  milestones, relationships and suggested links — each with id, the table's last-writer-wins
+  milestones, relationships, suggested links and mail additions (from v0.0.14; a manifest from an older build has
+  none) — each with id, the table's last-writer-wins
   timestamp, content hash and deletion marker; each stamped thread also with its stamp (*Rows*,
   below). Share records, milestones and relationships are append-only.
 - The manifest is AEAD-sealed under the account-wide **transport key** (derived from the
@@ -532,6 +533,19 @@ crates/sovereign-p2p/src/sync_service.rs, version_store.rs, protocol/sync.rs)
 - A row is rejected when unsigned or badly signed, when its author is not the verified sender,
   when its counter advances implausibly far beyond what this device has seen, or when its
   timestamp exceeds the future-skew bound. Replayed and stale rows lose the comparison.
+  - **The counter's bound holds for a row new on this device as for a row it already holds,** in every table,
+    threads included: no remote row, created or overwritten, moves this device's clock past the bound, and the clock
+    never wraps. « Every table » includes the append-only ones (share records, milestones, relationships), whose
+    rows are never overwritten but whose counters still reach the clock; and a thread row past the bound is refused
+    even where its thread stamp would win, since no honest device numbers a row so.
+  - **A change refused for its counter is said to her,** once per device and per session, among the alerts on
+    changes from her devices, with nothing applied: « A change from {device} was refused: it was numbered far beyond
+    anything your devices have made. Nothing was applied. » Never for a row applied or refused for another reason. In
+    the accessibility tree as on screen. Decision made by Claude Fable 5.2 (2026-11-29), based on principles set by
+    the project owner (2026-11-14).
+  - **Its tests:** a new row, in each table, whose counter is past the bound is rejected and leaves the clock
+    unchanged; after it, her next edit still wins; a clock at its maximum does not wrap; the refusal said once per
+    device.
 - Stamps and per-row versions persist in a non-secret file (counters and hashes only).
 - Applying a winning row goes through per-table setters. A conversation's title is applied when
   it changes, and a contact's addresses are applied as a set, removals included, so both copies'
@@ -600,7 +614,7 @@ on a detection; what an overwrite replaced stays recoverable (History, previous 
 **Status:** ◐ Partial — built in C-DOC adoption step 4 and released in v0.0.11: preservation, the
 analysis on every received document change in the shell and the app, the alerts and the lists of
 previous values in both UIs. Both UIs offer to restore only threads, contacts and PII records, of
-the seven tables the sync layer can restore. (code: crates/sovereign-p2p/src/sync_service.rs,
+the eight tables the sync layer can restore (mail additions the eighth, from v0.0.14). (code: crates/sovereign-p2p/src/sync_service.rs,
 wire.rs; crates/sovereign-ai/src/peer_audit.rs; crates/sovereign-app/src/tauri_commands/sync_alerts.rs;
 crates/sovereign-shell/src/panels.rs)
 
@@ -613,8 +627,16 @@ preserves what it replaced:
   key, and stored as a `RowRecovery`, listed under **Previous values** (`v` in the shell; under the
   alerts in the app) with the device and the time, and the buttons "Restore" and "Remove from
   list"; nothing there is pending and no badge appears. Restore is wired in the sync layer for
-  threads, entities, PII records, contacts, messages, conversations and suggested links; both UIs
+  threads, entities, PII records, contacts, messages, conversations, suggested links and mail additions (listed as
+  « An addition to your mail »; a restore is written again as a new act, so it travels); both UIs
   offer it only for threads, contacts and PII records. Append-only tables are never overwritten.
+  **A secret she removes keeps nothing on any device** (decided by the project owner, 2026-11-28: « Un seul geste
+  pour tous les appareils »). When the copy that arrives is a PII record removed on another device, Previous values
+  keeps the line, which device and when, without the value it replaced, and offers no « Restore » for it; and a
+  restore of a PII record never writes a value into a record marked deleted. « Any device » includes the one where she
+  removes it: the previous values it kept earlier of that record are emptied too, their lines kept (decision made by
+  Claude Fable 5.2 (2026-11-28), based on principles set by the project owner (2026-11-14)). A paired device can therefore remove a
+  secret for good; it does so in plain sight, on that line.
   **A thread a peer deleted** is brought back live, with its name, by a stamped write after the
   deletion it undoes (`DocumentService::thread_restore`), so the restore travels like any thread
   write; its documents
@@ -698,7 +720,7 @@ written first, built in C-DOC adoption step 4 and released in v0.0.11. Amended s
 local (Céline, 2026-10-23; built in v0.0.12, item 3), the stamp bound inside the clock (v0.0.12,
 lot 1), the device in a stamp is the peer id (v0.0.12, item 22), a move is a stamped write
 (v0.0.12, item 15). Not as written: the shell shows no concurrent-edit notice (guarantee 7), and
-both UIs restore 3 of the 7 tables sync can overwrite (guarantee 15). Technical choices marked
+both UIs restore 3 of the 8 tables sync can overwrite (guarantee 15). Technical choices marked
 **[choice]**. (code: crates/sovereign-p2p/src/wire.rs, sync_service.rs;
 crates/sovereign-docs/src/wire.rs; tests `crates/sovereign-p2p/tests/wire_*`,
 `crates/sovereign-docs/tests/g24_*`–`g31_*`)
@@ -1025,7 +1047,7 @@ The row apply (*Rows* above) applies a **conversation's title** when it changes,
 **contact's addresses** as a set, removals included (both hashes then converge), since v0.0.11.
 The contract also requires one shared list of **restorable tables** used by sync and by both
 *previous values* lists, so every table sync can overwrite is one both UIs can restore. As built,
-the sync layer restores seven tables and both UIs offer three of them, each from its own list
+the sync layer restores eight tables and both UIs offer three of them, each from its own list
 (threads, contacts, PII records; guarantee 15, status above). (code:
 crates/sovereign-p2p/src/sync_service.rs; crates/sovereign-shell/src/panels.rs;
 crates/sovereign-app/src/tauri_commands/sync_alerts.rs) Trust of entities and contacts is out of

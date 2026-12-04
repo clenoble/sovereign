@@ -28,6 +28,7 @@ pub struct MockGraphDB {
     milestones: RwLock<HashMap<String, Milestone>>,
     row_recoveries: RwLock<HashMap<String, RowRecovery>>,
     thread_choices: RwLock<HashMap<String, ThreadChoice>>,
+    mail_additions: RwLock<HashMap<String, MailAddition>>,
     next_id: AtomicU64,
 }
 
@@ -48,6 +49,7 @@ impl MockGraphDB {
             milestones: RwLock::new(HashMap::new()),
             row_recoveries: RwLock::new(HashMap::new()),
             thread_choices: RwLock::new(HashMap::new()),
+            mail_additions: RwLock::new(HashMap::new()),
             next_id: AtomicU64::new(1),
         }
     }
@@ -1172,6 +1174,17 @@ impl GraphDB for MockGraphDB {
             .get_mut(id)
             .ok_or_else(|| DbError::NotFound(id.to_string()))?;
         record.deleted_at = Some(Utc::now().to_rfc3339());
+        // Ch. 09, redact; ch. 05 (v2.0.214): a removed secret keeps nothing, here or in what travels,
+        // and no previous value of it keeps the value either (decided by delegation 2026-11-28).
+        record.value_encrypted.clear();
+        record.value_nonce.clear();
+        drop(records);
+        for rec in self.row_recoveries.write().unwrap().values_mut() {
+            if rec.row_id == id && rec.table == "pii_record" {
+                rec.prior_ciphertext.clear();
+                rec.prior_nonce.clear();
+            }
+        }
         Ok(())
     }
 
@@ -1568,6 +1581,21 @@ impl GraphDB for MockGraphDB {
 
     async fn list_pii_records_including_deleted(&self) -> DbResult<Vec<PiiRecord>> {
         Ok(self.pii_records.read().unwrap().values().cloned().collect())
+    }
+
+    async fn put_mail_addition(&self, id: &str, row: MailAddition) -> DbResult<()> {
+        let mut row = row;
+        row.id = Some(raw_to_thing(id).ok_or_else(|| DbError::InvalidId(id.to_string()))?);
+        self.mail_additions.write().unwrap().insert(id.to_string(), row);
+        Ok(())
+    }
+
+    async fn get_mail_addition(&self, id: &str) -> DbResult<MailAddition> {
+        self.mail_additions.read().unwrap().get(id).cloned().ok_or_else(|| DbError::NotFound(id.to_string()))
+    }
+
+    async fn list_mail_additions_including_deleted(&self) -> DbResult<Vec<MailAddition>> {
+        Ok(self.mail_additions.read().unwrap().values().cloned().collect())
     }
 
     async fn list_contacts_including_deleted(&self) -> DbResult<Vec<Contact>> {

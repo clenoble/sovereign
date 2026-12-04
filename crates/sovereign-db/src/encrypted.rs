@@ -18,7 +18,7 @@ use tokio::sync::RwLock;
 use crate::error::{DbError, DbResult};
 use crate::schema::{
     ChannelType, Commit, Contact, Conversation, Document, DocumentPatch, Entity, EntityKind,
-    Message, Milestone, PiiRecord, PurgeMarker, ReadStatus, RelatedTo, RelationType, ReviewState, RowRecovery, ShareRecord,
+    MailAddition, Message, Milestone, PiiRecord, PurgeMarker, ReadStatus, RelatedTo, RelationType, ReviewState, RowRecovery, ShareRecord,
     SourceRef, SuggestedLink, SuggestionSource, SuggestionStatus, Thread,
 };
 use crate::traits::GraphDB;
@@ -145,6 +145,18 @@ impl EncryptedGraphDB {
     /// becomes permanently unreadable. Save failure is logged and falls
     /// through — the row is still encryptable in this session; recovery is
     /// the next time the same entity gets touched (which will re-mint).
+    /// A mail addition as stored, its value opened. A value in clear below this layer was not
+    /// written through it and is not trusted: it reads as empty.
+    async fn open_mail_addition(&self, row: MailAddition) -> DbResult<MailAddition> {
+        let mut row = row;
+        let id = row.id_string().ok_or_else(|| DbError::Query("a mail addition without an id".into()))?;
+        row.value = match row.value_nonce.take() {
+            Some(nonce) => self.decrypt_with(&self.contacts_key_db, &id, &row.value, &nonce).await?,
+            None => String::new(),
+        };
+        Ok(row)
+    }
+
     async fn encrypt_with(
         &self,
         key_db: &Arc<RwLock<KeyDatabase>>,
@@ -2386,6 +2398,35 @@ impl GraphDB for EncryptedGraphDB {
 
     async fn get_store_record_sealed(&self, key: &str) -> DbResult<Option<(String, Option<String>)>> {
         self.inner.get_store_record_sealed(key).await
+    }
+
+    // The person's mail additions (C-COMMS CM15): their value sealed under a key of the contacts'
+    // key database, by the row's id (`mail_addition:<hash>`, which cannot collide with a contact's
+    // `contact:<id>`). A tombstone's value is empty and stays in clear.
+
+    async fn put_mail_addition(&self, id: &str, row: MailAddition) -> DbResult<()> {
+        let mut row = row;
+        if row.value.is_empty() {
+            row.value_nonce = None;
+        } else {
+            let (ct, nonce) = self.encrypt_with(&self.contacts_key_db, id, row.value.as_bytes()).await?;
+            row.value = ct;
+            row.value_nonce = Some(nonce);
+        }
+        self.inner.put_mail_addition(id, row).await
+    }
+
+    async fn get_mail_addition(&self, id: &str) -> DbResult<MailAddition> {
+        let row = self.inner.get_mail_addition(id).await?;
+        self.open_mail_addition(row).await
+    }
+
+    async fn list_mail_additions_including_deleted(&self) -> DbResult<Vec<MailAddition>> {
+        let mut out = Vec::new();
+        for row in self.inner.list_mail_additions_including_deleted().await? {
+            out.push(self.open_mail_addition(row).await?);
+        }
+        Ok(out)
     }
 
     async fn update_conversation_title(&self, id: &str, title: &str) -> DbResult<()> {

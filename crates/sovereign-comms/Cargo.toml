@@ -18,13 +18,22 @@ chrono = { workspace = true }
 toml = { workspace = true }
 zeroize = { version = "1.8", features = ["zeroize_derive"] }
 
-# Email (optional)
-lettre = { version = "0.11", features = ["tokio1", "tokio1-native-tls", "smtp-transport"], optional = true }
+# Email (optional), read-only: the mail engine reaches the network only through the gate (`src/gate/`,
+# spec ch. 02, LG), which validates TLS itself (normal validation, then the provider's pinned roots).
 async-imap = { version = "0.11", default-features = false, features = ["runtime-tokio"], optional = true }
-tokio-native-tls = { version = "0.3", optional = true }
-native-tls = { version = "0.2", optional = true }
 mailparse = { version = "0.16", optional = true }
+encoding_rs = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
 futures = { version = "0.3", optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"], optional = true }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"], optional = true }
+rustls-webpki = { version = "0.103", default-features = false, features = ["std"], optional = true }
+rustls-native-certs = { version = "0.8", optional = true }
+x509-parser = { version = "0.17", optional = true }
+chacha20poly1305 = { version = "0.10", optional = true }
+hmac = { version = "0.12", optional = true }
+sha2 = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
 
 # Signal (optional) — presage is git-only, not on crates.io
 presage = { git = "https://github.com/whisperfish/presage", tag = "0.7.0", optional = true }
@@ -35,6 +44,19 @@ reqwest = { version = "0.13", features = ["json"], optional = true }
 
 [features]
 default = []
-email = ["lettre", "async-imap", "tokio-native-tls", "native-tls", "mailparse", "futures"]
+email = ["async-imap", "mailparse", "encoding_rs", "base64", "futures", "rustls", "tokio-rustls", "rustls-webpki", "rustls-native-certs", "x509-parser", "chacha20poly1305", "uuid", "hmac", "sha2"]
 signal = ["presage", "presage-store-sqlite", "futures"]
 whatsapp = ["reqwest"]
+
+[dev-dependencies]
+# The mail gate's tests (ch. 02, LG): a local TLS server with test roots, and a reader of the pinned roots.
+rcgen = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+x509-parser = "0.17"
+# LG4's table holds each pinned root by its SHA-256 fingerprint.
+sha2 = { workspace = true }
+# The mail engine driven through a refusing gate needs a store: the in-memory one.
+sovereign-db = { workspace = true, features = ["test-utils"] }
+# The mailbox survey's example reads her password at a prompt that does not echo it (SV3).
+rpassword = "7.3"

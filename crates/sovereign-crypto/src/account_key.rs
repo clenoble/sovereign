@@ -84,6 +84,27 @@ impl AccountKey {
         out
     }
 
+    /// The key of the persona's mail store (spec ch. 13, C-COMMS): its messages, cursors and the
+    /// keyed identities of messages and contacts, which her paired devices compute alike. Keyed off
+    /// the AccountKey, which her devices share.
+    pub fn derive_mail_store_key(&self) -> [u8; KEY_SIZE] {
+        let hk = Hkdf::<Sha256>::new(None, &self.bytes);
+        let mut out = [0u8; KEY_SIZE];
+        hk.expand(b"sovereign-mail-store", &mut out)
+            .expect("32 bytes is within HKDF output limit");
+        out
+    }
+
+    /// The key of the persona's consents to the mail gate (spec ch. 02, LG): one per account she
+    /// added. Distinct from the mail store's key.
+    pub fn derive_mail_consent_key(&self) -> [u8; KEY_SIZE] {
+        let hk = Hkdf::<Sha256>::new(None, &self.bytes);
+        let mut out = [0u8; KEY_SIZE];
+        hk.expand(b"sovereign-mail-consents", &mut out)
+            .expect("32 bytes is within HKDF output limit");
+        out
+    }
+
     /// Derive the sealing key for one device **pair** (P1.4 / P2P-005).
     ///
     /// Replaces the single account-wide transport key for row/commit

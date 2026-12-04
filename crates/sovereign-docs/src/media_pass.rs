@@ -79,22 +79,35 @@ impl MediaPassRun {
 /// completion record says it has completed. A host runs it in the background
 /// at unlock ([`media_pass_task`]); no sync is applied before it, because the
 /// service runs the pass itself before it applies any received state.
+///
+/// ME5: when a received state came first and its entry ran the pass
+/// (`ensure_media_pass`), that pass is the one: its report is returned here, to
+/// be said, and the pass does not run again.
 pub async fn run_media_pass_at_unlock(docs: &DocumentService) -> Result<MediaPassRun, DocError> {
     let mut done = docs.media_pass_done.lock().await;
+    if let Some((report, recorded)) = done.unreported.take() {
+        return Ok(MediaPassRun::Ran { report, recorded });
+    }
     if docs.store().get_store_record(MEDIA_PASS_RECORD_KEY).await.map_err(store_err)?.is_some() {
-        *done = true;
+        done.ran = true;
         return Ok(MediaPassRun::AlreadyComplete);
     }
     let report = docs.media_pass().await?;
-    *done = true;
-    // Complete only when no legacy document is left for the format conversion
-    // to write (it could still name an outside path).
+    done.ran = true;
+    let recorded = record_media_pass(docs, &report).await?;
+    Ok(MediaPassRun::Ran { report, recorded })
+}
+
+/// Writes the pass's completion record with its report's numbers, when no
+/// legacy document is left for the format conversion to write (it could still
+/// name an outside path). Whether it was written.
+pub(crate) async fn record_media_pass(docs: &DocumentService, report: &MediaMigrationReport) -> Result<bool, DocError> {
     let recorded = crate::unlock_migration::unlock_migration_complete(docs).await?;
     if recorded {
         let value = json!({ "copied": report.copied, "neutralised": report.neutralised }).to_string();
         docs.store().put_store_record(MEDIA_PASS_RECORD_KEY, &value).await.map_err(store_err)?;
     }
-    Ok(MediaPassRun::Ran { report, recorded })
+    Ok(recorded)
 }
 
 /// The text said when a pass fails (wording **[choice]**). No path, no title.

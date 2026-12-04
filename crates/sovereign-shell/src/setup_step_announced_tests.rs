@@ -631,7 +631,7 @@ fn login_first_display() {
     let t = frame_and_read(&mut app);
     assert!(app.locked && app.wizard.is_none() && !app.auth_form.joining, "a profile with auth.store shows the login form");
     assert_ne!(t.focus(), t.root, "N4: the login form's focus is the root (the window)\n{}", t.dump());
-    assert_eq!(t.focus_name(), "Password", "N4: the login form's focus is named by its drawn label\n{}", t.dump());
+    assert_eq!(t.focus_name(), field_named(&app.auth_form, 0), "N4: the login form's focus is named by its drawn label (and its key, C-SAY SY8)\n{}", t.dump());
     assert_eq!(t.role_of(t.focus()), Some(AkRole::PasswordInput), "N4: the login form's focus is its password field");
     shut_runtime(&mut app);
     std::mem::forget(app);
@@ -667,7 +667,7 @@ fn form_switch() {
         click_hint(&mut app);
         assert_eq!(app.auth_form.joining, want_join, "{label}: the hint's click switches the form");
         let t = read(&mut app);
-        let want = app.auth_form.labels[0];
+        let want = field_named(&app.auth_form, 0);
         if t.focus() == t.root || t.focus_name() != want {
             problems.push(format!("{label}: focus {:?} named {:?}, not the field {want:?}\n{}", t.focus(), t.focus_name(), t.dump()));
         }
@@ -785,7 +785,8 @@ fn n5_masked_login_and_join_fields_expose_their_length_only_show_on_and_off() {
         f.reveal = reveal;
         app.auth_form = f;
         let t = read(&mut app);
-        check_masked(&t, &[("Password", LOGIN_SECRET)], &format!("login, show {reveal}"), &mut problems);
+        let password = field_named(&app.auth_form, 0);
+        check_masked(&t, &[(password.as_str(), LOGIN_SECRET)], &format!("login, show {reveal}"), &mut problems);
         shut_runtime(&mut app);
         std::mem::forget(app);
         // Join (a frame keeps it: `ensure_wizard` leaves a join alone).
@@ -799,12 +800,22 @@ fn n5_masked_login_and_join_fields_expose_their_length_only_show_on_and_off() {
         f.reveal = reveal;
         app.auth_form = f;
         let t = frame_and_read(&mut app);
-        let labels = AuthForm::join().labels;
-        check_masked(&t, &[(labels[2], JOIN_PASSWORD), (labels[3], JOIN_DURESS)], &format!("join, show {reveal}"), &mut problems);
+        let (pw, du) = (field_named(&app.auth_form, 2), field_named(&app.auth_form, 3));
+        check_masked(&t, &[(pw.as_str(), JOIN_PASSWORD), (du.as_str(), JOIN_DURESS)], &format!("join, show {reveal}"), &mut problems);
         shut_runtime(&mut app);
         std::mem::forget(app);
     }
     assert_none(problems, "N5 (login, join)");
+}
+
+/// A login or join form's field `i`, as named: its drawn label, then the key for a secret field (C-SAY SY8, v0.0.14).
+fn field_named(form: &AuthForm, i: usize) -> String {
+    let label = form.labels[i];
+    if form.is_masked(i) {
+        format!("{label}, Alt+F8 to show")
+    } else {
+        label.to_string()
+    }
 }
 
 fn check_masked(t: &Snap, fields: &[(&str, &str)], what: &str, problems: &mut Vec<String>) {
@@ -854,7 +865,8 @@ fn todays_names(w: &OnboardingWizard) -> Vec<String> {
             }
         }
         STEP_SAMPLE => {
-            v.push(format!("Load sample data: {}", if w.seed_sample { "Enabled" } else { "Disabled" }));
+            // C-SAY SY3 (v0.0.14): the checkbox's state is its toggled state, no longer in its name.
+            v.push("Load sample data".into());
         }
         _ => {
             for (i, l) in field_labels(step).into_iter().enumerate() {
@@ -908,7 +920,7 @@ fn n5_every_step_keeps_its_labels_in_drawn_order() {
         app.wizard = None;
         let title = if form.joining { "Join from another device" } else { "Unlock Sovereign" };
         let mut want: Vec<String> = vec![title.into()];
-        want.extend(form.labels.iter().map(|l| l.to_string()));
+        want.extend((0..form.labels.len()).map(|i| field_named(&form, i)));
         app.auth_form = form;
         let t = read(&mut app);
         let have = t.names_in_order();

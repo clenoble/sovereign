@@ -1001,7 +1001,7 @@ impl App {
         let is_v2 = matches!(&self.windows[top].content, WindowContent::Doc(d) if d.v2.is_some());
         let modal = self.unsaved_prompt.is_some()
             || self.comms_form.is_some()
-            || self.compose_form.is_some()
+            || self.compose_shown()
             || self.pairing_modal.is_some()
             || self.guardian_modal.is_some()
             || self.recovery_wizard.is_some()

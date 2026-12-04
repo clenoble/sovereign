@@ -54,6 +54,9 @@ pub struct BackupSnapshot {
     /// sync. Absent from older backups.
     #[serde(default)]
     pub purge_markers: Vec<sovereign_db::schema::PurgeMarker>,
+    /// The person's mail additions (C-COMMS CM15), undone ones included. Absent from older backups.
+    #[serde(default)]
+    pub mail_additions: Vec<sovereign_db::schema::MailAddition>,
 }
 
 /// Read the full logical state through the (decrypting) db handle.
@@ -96,6 +99,10 @@ pub async fn build_snapshot(db: &dyn GraphDB, device_id: &str) -> P2pResult<Back
             .list_all_suggested_links()
             .await
             .map_err(|e| err("suggested_links", e))?,
+        mail_additions: db
+            .list_mail_additions_including_deleted()
+            .await
+            .map_err(|e| err("mail_additions", e))?,
         // A store without purge markers (a test double) backs up none. A
         // backup carries deletions — id and stamp — never a fingerprint, even
         // one a v0.0.11 row not yet erased still holds (v0.0.12 item 3, L13).
@@ -185,6 +192,11 @@ pub async fn restore_snapshot(db: &dyn GraphDB, snapshot: &BackupSnapshot) -> P2
         {
             written += 1;
         }
+    }
+    for x in &snapshot.mail_additions {
+        let Some(id) = x.id_string() else { continue };
+        db.put_mail_addition(&id, x.clone()).await.map_err(|x| e("mail_addition", x))?;
+        written += 1;
     }
     Ok(written)
 }

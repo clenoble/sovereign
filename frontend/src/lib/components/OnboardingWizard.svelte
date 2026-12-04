@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { app } from '$lib/stores/app.svelte';
 	import {
 		checkAuthState,
@@ -218,6 +218,48 @@
 	});
 
 	let isFinalStep = $derived(step === totalSteps - 1);
+
+	// ---------------------------------------------------------------------------
+	// Saying the step (spec ch. 12, C-TALK, TK3 and TK4)
+	// ---------------------------------------------------------------------------
+	// A screen reader is told that a new step appeared: its number and its title
+	// through a live region that is always in the page (one inserted with its
+	// text is not reliably read), and in the page's title, which TalkBack says
+	// while it rests on the page itself. A focus moved onto a heading is not
+	// followed by TalkBack, so it is not used.
+	let stepContent: HTMLDivElement | undefined = $state();
+	let stepSaid = $state('');
+	let nextButton: HTMLButtonElement | undefined = $state();
+	let pageTitle = '';
+
+	$effect(() => {
+		const said = `${step}|${flowMode}|${displayStep}|${displayTotal}`;
+		void said;
+		void tick().then(() => {
+			const heading = stepContent?.querySelector('.wizard-title, .step-title');
+			const title = (heading?.textContent ?? '').replace(/\s+/g, ' ').trim();
+			const where = `Step ${displayStep} of ${displayTotal}`;
+			stepSaid = title ? `${where}. ${title}` : where;
+			if (typeof document !== 'undefined') {
+				document.title = title ? `${title}, ${where.toLowerCase()} — ${pageTitle}` : pageTitle;
+			}
+		});
+	});
+
+	// On the last step, « Next » gives way to « Get Started », a button of its
+	// own that takes the focus: TalkBack does not say the new words of a button
+	// it already rests on, and it says a button the focus moves onto.
+	$effect(() => {
+		if (!isFinalStep) return;
+		void tick().then(() => nextButton?.focus());
+	});
+
+	onMount(() => {
+		pageTitle = document.title;
+		return () => {
+			document.title = pageTitle;
+		};
+	});
 
 	// ---------------------------------------------------------------------------
 	// Lifecycle
@@ -558,7 +600,10 @@
 		</div>
 
 		<!-- Step content -->
-		<div class="step-content">
+		<!-- The step, said when it appears (C-TALK TK3). Drawn already as the progress label and the heading. -->
+		<p class="step-said" aria-live="assertive" aria-atomic="true">{stepSaid}</p>
+
+		<div class="step-content" bind:this={stepContent}>
 			<!-- Step 1: Welcome -->
 			{#if step === 0}
 				<div class="step-welcome">
@@ -1149,17 +1194,24 @@
 				<div></div>
 			{/if}
 
-			<button
-				class="nav-btn next-btn"
-				onclick={handleNext}
-				disabled={creating || !canAdvance}
-			>
-				{#if isFinalStep}
+			{#if isFinalStep}
+				<button
+					class="nav-btn next-btn"
+					bind:this={nextButton}
+					onclick={handleNext}
+					disabled={creating || !canAdvance}
+				>
 					Get Started
-				{:else}
+				</button>
+			{:else}
+				<button
+					class="nav-btn next-btn"
+					onclick={handleNext}
+					disabled={creating || !canAdvance}
+				>
 					Next
-				{/if}
-			</button>
+				</button>
+			{/if}
 		</div>
 	</div>
 </div>
@@ -1198,6 +1250,17 @@
 	   =================================================================== */
 	.progress-bar {
 		margin-bottom: 28px;
+	}
+
+	/* Said by a screen reader, not drawn: the step is drawn by its label and its heading. */
+	.step-said {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
 	}
 
 	.progress-label {

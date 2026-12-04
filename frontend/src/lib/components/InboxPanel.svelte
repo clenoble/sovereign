@@ -65,7 +65,7 @@
 			onpointerup={handleHeaderPointerUp}
 		>
 			<h3>Contacts ({contactsState.contacts.length})</h3>
-			<button class="close-btn" onclick={() => app.inboxVisible = false}>&times;</button>
+			<button class="close-btn" onclick={() => app.inboxVisible = false} aria-label="Close">&times;</button>
 		</div>
 
 		<div class="contact-list">

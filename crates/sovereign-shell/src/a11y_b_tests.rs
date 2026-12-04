@@ -101,8 +101,9 @@ const CONFIRM_PHRASE: &str = "Confirm phrase";
 const SHOW_PASSWORDS: &str = "Show passwords";
 const SHOW_PHRASE: &str = "Show phrase";
 /// The sample-data step's checkbox, as the tree names it today (N5).
-const SAMPLE_ON: &str = "Load sample data: Enabled";
-const SAMPLE_OFF: &str = "Load sample data: Disabled";
+// C-SAY SY3 (v0.0.14): the checkbox's name is its label; its state is the node's toggled state, no longer in its name.
+const SAMPLE_ON: &str = "Load sample data";
+const SAMPLE_OFF: &str = "Load sample data";
 /// Test secrets for the setup's steps.
 const SETUP_CANARY: &str = "blue heron";
 
@@ -1180,6 +1181,7 @@ fn sq10_sample_checkbox_takes_click_and_focus() {
     let mut app = setup_at(STEP_SAMPLE);
     let t = Tree::of(&mut app);
     let id = t.one(&[AkRole::CheckBox], SAMPLE_ON);
+    assert_eq!(t.node(id).unwrap().toggled(), Some(accesskit::Toggled::True), "SY3: on, as a state");
     assert_clickable_and_focusable(&t, id, "the sample-data step");
     for name in [BACK, NEXT] {
         let id = t.one(&BUTTONS, name);
@@ -1187,7 +1189,9 @@ fn sq10_sample_checkbox_takes_click_and_focus() {
     }
     sr_click(&mut app, &[AkRole::CheckBox], SAMPLE_ON);
     assert!(!app.wizard.as_ref().unwrap().seed_sample, "the sample data is off, as a click does");
-    Tree::of(&mut app).one(&[AkRole::CheckBox], SAMPLE_OFF);
+    let t = Tree::of(&mut app);
+    let id = t.one(&[AkRole::CheckBox], SAMPLE_OFF);
+    assert_eq!(t.node(id).unwrap().toggled(), Some(accesskit::Toggled::False), "SY3: off, as a state");
     assert_eq!(step(&app), Some(STEP_SAMPLE));
 }
 

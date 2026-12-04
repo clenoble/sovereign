@@ -616,6 +616,13 @@ session — came back in three releases running.
   - **Pairing and sync** run with a second node in the same process, as the P2P end-to-end tests
     already do.
   - **A feature the walk cannot drive is a failure, not a skip.**
+  - **As built on the phone app (v0.0.13):** the walk drives the commands that take the app's state, and
+    names, one by one, those it cannot drive yet: 94 on 2026-11-24, most of them commands that take a web
+    view, which a test cannot build. A command neither driven nor named fails the walk, and so does a named
+    one that is driven or no longer registered; a command enters the list only by the hand of the walk's
+    test author, with its reason. So AR1 holds on the phone app for what the walk drives, not for every
+    feature. How many of the named commands are separated from the web view, and when, is a question of
+    scope for the project owner, not answered yet.
   - **What it asserts:** no file outside the duress persona's own area is created, changed or
     deleted. The test snapshots the whole Sovereign directory, with each file's existence and
     content, before and after the walk.
@@ -723,7 +730,9 @@ session — came back in three releases running.
     primary session. That risk is accepted.
 - **AR5 — The walk grows with each release.** At the end of each release, it runs again, extended
   to every store the release created. In v0.0.13, that is the personal-data sweep's review queue
-  (ch. 09).
+  (ch. 09). In v0.0.14, mail's stores (ch. 13): its messages, its accounts and their passwords, and the gate's
+  consents; in a duress session the walk adds an account, fetches, opens a message, makes a document from it and
+  deletes the account, and holds that none of it reaches the other persona's area or what that persona is shown.
 
 ### ATREST-011 — personas distinguishable by file name
 
