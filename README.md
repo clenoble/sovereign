@@ -138,7 +138,7 @@ cd frontend && npm test
 
 This is an experimental prototype. Try it, break it, contribute. The most approachable contribution path is writing a new skill — see [doc/writing-skills.md](doc/writing-skills.md) for the WASM Component Model guide, sandbox model, and a worked example.
 
-**Latest release:** [v0.0.13](RELEASE_NOTES_v0.0.13.md) — the consolidation release: your images and videos move into Sovereign's encrypted store, a merged thread is kept with its end date, a failed login says what failed, and the desktop's questions and setup can be heard and answered from the keyboard. Release notes for every version are in `RELEASE_NOTES_v0.0.*.md`.
+**Latest release:** [v0.0.14](RELEASE_NOTES_v0.0.14.md) — email to read, and a more accessible desktop: your mail read on the desktop, with nothing written to your server and nothing sent; what appears on the desktop said to a screen reader; the assistant's questions that wait for your answer; a new palette in both themes; and on the phone, a link that asks before it opens. Release notes for every version are in `RELEASE_NOTES_v0.0.*.md`.
 
 Ideas we haven't built yet: federation, plugin marketplace, collaborative editing, rich document format (WYSIWYG), semantic search via embeddings.
 
