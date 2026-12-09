@@ -332,6 +332,7 @@ p { margin-bottom: 1rem; color: var(--c-text); }
 .chat-msg.user code { background: rgba(0,0,0,0.1); }
 
 .chat-suggestions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px 12px; flex-shrink: 0; }
+.chat-notice { padding: 0 20px 10px; margin: 0; font-size: 0.78rem; line-height: 1.45; color: var(--c-text-dim); flex-shrink: 0; }
 .chat-suggestion { background: var(--c-bg-card); border: 1px solid var(--c-border-subtle); color: var(--c-text-dim); padding: 6px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: 500; transition: all 0.15s; }
 .chat-suggestion:hover { border-color: var(--c-accent); color: var(--c-accent); background: var(--c-accent-glow); }
 
@@ -497,9 +498,10 @@ p { margin-bottom: 1rem; color: var(--c-text); }
   </div>
   <div class="chat-suggestions" id="chatSuggestions">
   </div>
+  <p class="chat-notice" id="chatNotice">Questions you type here are sent to our assistant, hosted on Hugging Face, and answered through Mistral's API. Nothing is sent until you ask.</p>
   <form class="chatbox-input" id="chatForm" onsubmit="return false;">
     <label for="chatInput" class="sr-only">Type a message</label>
-    <input type="text" id="chatInput" placeholder="Ask about Sovereign..." autocomplete="off">
+    <input type="text" id="chatInput" placeholder="Ask about Sovereign..." autocomplete="off" aria-describedby="chatNotice">
     <button type="submit" id="chatSend">Send</button>
   </form>
 </div>
