@@ -4,26 +4,26 @@
 
 An experimental local-first graphical environment with on-device AI, end-to-end encryption, and peer-to-peer sync.
 
-Sovereign explores what personal computing looks like when nothing leaves your machine — no cloud accounts, no telemetry, no external servers. AI runs locally via quantized Qwen models (2.5 and 3.5) through llama.cpp. Documents are encrypted at rest with per-document keys. Devices sync directly over libp2p.
+Sovereign explores what personal computing looks like when nothing leaves your devices unless you act — no cloud accounts, no telemetry, no server of ours. AI runs locally via the model of your choice, e.g. quantized Qwen models through llama.cpp. Documents are encrypted at rest with per-document keys. Devices sync directly over libp2p.
 
-This is a prototype. Built in Rust. 13 crates. The **default desktop UI is a native Rust shell** (Vello + winit + wgpu) that calls the backend in-process — no web stack, no IPC. The Svelte 5 + Tauri 2 frontend is kept as a build option and is the **mobile** UI. Co-developed with [Claude](https://claude.ai) by Anthropic.
+This is a prototype. Built in Rust: 17 crates, about 300,000 lines (measured 2026-12-09). The **default desktop UI is a native Rust shell** (Vello + winit + wgpu) that calls the backend in-process — no web stack, no IPC. The Svelte 5 + Tauri 2 frontend is kept as a build option and is the **mobile** UI. Co-developed with [Claude](https://claude.ai) by Anthropic.
 
 ## What it explores
 
-- **On-device AI** — A 3B router classifies intent; a 7B model handles complex queries. Multi-turn chat with tool calling, trust tracking, and prompt injection detection. Supports Qwen 2.5 and 3.5 (with thinking-mode suppression), Mistral, and Llama3. No API keys, no subscriptions.
+- **On-device AI** — A 3B router classifies intent; a 7B model handles complex queries. Multi-turn chat with tool calling, trust tracking, and prompt injection detection. Supports Qwen 2.5, Qwen 3 with a setting (see below), Mistral, and Llama3. No API keys, no subscriptions. It runs on the desktop, on the CPU; the phone app has no assistant yet.
 - **Spatial canvas** — Documents live on a 2D canvas, rendered natively with Vello (no web stack). Time runs left to right on a **calibrated, zoom-adaptive axis** (zoom in for hours/minutes, out for months/years) with a live "now" line; thread lanes run top to bottom. Adaptive level-of-detail, minimap, sticky lane labels, and fit-to-data vs now-centered framing.
-- **Embedded browser** — Browse the web from within Sovereign. An LLM-powered reliability assessment scores external content on domain-specific rubrics (factual integrity, logical coherence, rhetorical style). Save pages to your workspace with provenance and reliability metadata.
-- **Memory consolidation** — Background AI process discovers semantic links between documents. Suggests relationships (supports, references, contradicts, continues, derived-from) with strength scores and rationale. Accept or dismiss — dismissed pairs are never re-suggested.
-- **Action gravity** — Friction scales with irreversibility. Reading is instant. Deleting requires confirmation and a 30-day undo window. Security enforced by code architecture, not prompts.
-- **Encryption & social recovery** — XChaCha20-Poly1305 field-level encryption with per-entity keys: document titles + bodies, message bodies, contact PII, and vault secrets are ciphertext at rest. Structural metadata (record ids, timestamps, graph edges, blind-index search tokens) stays queryable in the clear and is covered by OS full-disk encryption (BitLocker / FileVault / LUKS) — a deployment requirement, not an app guarantee. Shamir secret sharing splits your recovery key across trusted guardians — 3 of 5 can reconstruct it.
-- **Peer-to-peer sync** — Interactive device pairing over libp2p: a QR + PIN handshake exchanges sealed keys over a live connection (the account key never travels in the QR), and the new device auto-syncs the workspace right after pairing. Encrypted manifests ensure even the network can't see your data.
-- **Unified communications** — Email, Signal, WhatsApp — organized by person, not by app. Conversations stay local.
-- **Content skills** — Composable tools instead of monolithic apps. ~30 built-in skills: markdown editor, PDF/HTML/plaintext export, search, find-replace, image handling, file import, outline extractor, link checker, PII detector, redactor, table of contents, JSON/YAML formatter, CSV → markdown, sort lists, case converter, backlink map, orphan finder, daily journal, thread summary, plus 20 community spec-as-seed skills. Third-party WASM skill plugins via the Component Model.
-- **Voice pipeline** — Wake word, Whisper speech-to-text, Piper TTS (optional).
+- **Embedded browser** — Browse the web from within Sovereign, as an ordinary browser for now. On request, the local model reads a page and explains how reliable it looks; a single score is being withdrawn while a fuller assessment is designed. Save a page to your workspace as an outside document, with its address.
+- **Memory consolidation** (built, in no released build yet) — a background process that would propose links between documents (supports, references, contradicts, continues, derived-from), each with a strength score and its rationale. Accept or dismiss.
+- **Action gravity** — Friction scales with irreversibility. Reading is instant. What you delete stays in the trash for 30 days. What the assistant proposes to change, it asks you first, in a dialog, and it can delete nothing without your yes. Security enforced by code architecture, not prompts.
+- **Encryption & social recovery** — XChaCha20-Poly1305 field-level encryption with per-entity keys: document titles + bodies, message bodies, contact PII, and vault secrets are ciphertext at rest. Structural metadata (record ids, timestamps, graph edges, blind-index search tokens) stays queryable in the clear and is covered by OS full-disk encryption (BitLocker / FileVault / LUKS) — a deployment requirement, not an app guarantee. Shamir secret sharing splits a recovery key across five guardians you choose; any three can restore your access. Today recovery needs all five enrolled, runs on the device where they were enrolled, and the guardians' app is built from source. Known limits are in the release notes.
+- **Peer-to-peer sync** — Interactive device pairing over libp2p: a QR + PIN handshake exchanges sealed keys over a live connection (the account key never travels in the QR), and the new device auto-syncs the workspace right after pairing. Encrypted manifests ensure even the network can't see your data. Devices sync on the same local network; across networks a relay you run is needed, and the phone cannot use one yet.
+- **Communications, organized by person** — Since v0.0.14, your email is read on the desktop, read-only: nothing is sent and nothing is written to your mail server. Sending, then other channels, are planned.
+- **Content skills** — Composable tools instead of monolithic apps. 24 built-in skills (markdown tools, exports, find-replace, outline, link checker, personal-data detector, redactor, …), and 20 skill specifications waiting for a contributor. On the desktop, a document's menu runs each skill's main action; skills that need your input are not reachable there yet. A sandbox for third-party skills (WebAssembly) is built and tested, in no released build yet.
+- **Voice** (built, in no released build yet) — wake word, speech-to-text and speech, all on the device.
 
 ## Architecture
 
-Rust workspace with 13 crates:
+Rust workspace with 17 crates:
 
 | Crate | Role |
 |---|---|
@@ -33,13 +33,17 @@ Rust workspace with 13 crates:
 | `sovereign-ai` | LLM orchestrator, intent classification, chat agent loop, tool calling, trust, voice, reliability assessment, memory consolidation |
 | `sovereign-skills` | Skill registry — 24 built-in skills covering read-only, read+write, and cross-document operations (markdown editor, exports, find-replace, outline / link / PII / readability scanners, redactor, ToC, formatters, backlink map, orphan finder, daily journal, thread summary, community seeds) |
 | `sovereign-p2p` | libp2p networking, device pairing, encrypted sync |
-| `sovereign-comms` | Unified communications — email (IMAP/SMTP), Signal, WhatsApp |
+| `sovereign-comms` | Communications — email reading (IMAP, read-only, on the desktop); Signal and WhatsApp built behind features no release turns on; sending is not built yet |
 | `sovereign-shell` | **Native desktop UI** (default) — Rust/Vello/winit/wgpu, calls the backend crates in-process (no IPC). Builds as `sovereign` |
 | `sovereign-app` | Tauri/CLI binary — Tauri bootstrap, dev CLI, embedded browser, Tauri commands. Builds as `sovereign-tauri` (desktop) + the `sovereign_app` cdylib (mobile) |
 | `sovereign-import` | Bulk import funnel — stub-first migration of a document tree into the workspace (text / extract / stub tiers, folder→lane, timestamps preserved) |
 | `sovereign-relay` | Public store-and-forward relay / seed node — capability-gated mailbox for backup & recovery messages |
 | `sovereign-guardian` | Guardian enrollment + Recovery-Key shard custody for social recovery |
 | `sovereign-guardian-app` | Companion guardian app — holds a recovery shard and approves recovery requests |
+| `sovereign-docs` | Document service |
+| `sovereign-docformat` | Stored document format |
+| `sovereign-editor` | Document editor |
+| `sovereign-functions-test` | Functional tests |
 
 **Two desktop frontends, one mobile.** The default desktop UI is the **native shell** (`sovereign-shell`, binary `sovereign`): a roll-our-own widget layer on Vello 0.9 + winit 0.30 + wgpu + parley, rendering the spatial timeline canvas, floating windows (documents, contact-first inbox, chat, tabbed settings, embedded browser via `wry`, devices & sync), and the orchestrator bubble — all calling the backend in-process. The **Tauri 2.10 + Svelte 5 frontend** (`frontend/`, SvelteKit 2.50 + Vite 7.3) remains a build option on desktop (`sovereign-tauri`) and is the **mobile** UI (`cargo tauri android`). The previous Iced-based `sovereign-ui` and `sovereign-canvas` crates were retired in v0.0.3.
 
@@ -51,7 +55,7 @@ Rust workspace with 13 crates:
 
 **Windows additionally:** Visual Studio Build Tools 2022 (C++ workload), [CMake](https://cmake.org/), [LLVM](https://llvm.org/) (for `libclang.dll`)
 
-**Optional:** CUDA toolkit for GPU-accelerated inference. **Note for CUDA 13:** the runtime DLLs (`cudart64_13.dll`, `cublas64_13.dll`, `cublasLt64_13.dll`) live in `<CUDA_PATH>\bin\x64\` rather than `\bin\`, and the installer doesn't add the `\bin\x64` directory to `PATH`. Either copy the three DLLs next to `sovereign.exe` or prepend `\bin\x64` to `PATH` before launch.
+GPU acceleration is not available in the desktop app yet.
 
 ### 1. Download models
 
@@ -62,7 +66,7 @@ pip install huggingface-hub
 # Qwen 2.5:
 huggingface-cli download Qwen/Qwen2.5-3B-Instruct-GGUF \
   qwen2.5-3b-instruct-q4_k_m.gguf --local-dir models/
-# Or Qwen 3.5 (thinking-mode auto-suppressed):
+# Or a Qwen 3 model (see the note below):
 huggingface-cli download Qwen/Qwen3-4B-GGUF \
   qwen3-4b-q4_k_m.gguf --local-dir models/
 
@@ -71,7 +75,7 @@ huggingface-cli download Qwen/Qwen2.5-7B-Instruct-GGUF \
   qwen2.5-7b-instruct-q4_k_m.gguf --local-dir models/
 ```
 
-Filenames must match `config/default.toml`. Qwen 3.5 models are auto-detected from the GGUF filename and use optimized sampling parameters with `/no_think` thinking-mode suppression.
+Filenames must match `config/default.toml`. To use a Qwen 3 model, set its file name and `prompt_format = "chatml-qwen3"` in `config/default.toml`; its sampling is applied when the model is swapped in from the chat.
 
 ### 2. Build & run
 
@@ -109,16 +113,18 @@ Settings live in `config/default.toml`. The dev CLI lives on the Tauri binary �
 
 ## Feature flags
 
+Flags of the mobile and developer build (`sovereign-app`). The desktop app is built without flags.
+
 | Flag | What it enables |
 |---|---|
-| `cuda` | GPU-accelerated LLM inference |
-| `voice-stt` | Wake word detection + Whisper STT |
+| `cuda` | GPU-accelerated LLM inference — in no released build |
+| `voice-stt` | Wake word detection + Whisper STT — in no released build |
 | `encryption` | Document encryption, guardian recovery |
 | `p2p` | Device pairing and sync (implies `encryption`) |
-| `comms-email` | Email channel (IMAP/SMTP) |
-| `comms-signal` | Signal channel |
-| `comms-whatsapp` | WhatsApp Business API channel |
-| `web-browse` | Embedded browser with LLM reliability assessment |
+| `comms-email` | Email channel (IMAP, reading) — in no released build of this app; the desktop app reads mail without it |
+| `comms-signal` | Signal channel — in no released build |
+| `comms-whatsapp` | WhatsApp Business API channel — in no released build |
+| `web-browse` | Embedded browser — in no released build of this app; the desktop app has its own browser without it |
 | `encrypted-log` | Per-entry encrypted session log (on by default) |
 
 ## Tests
@@ -136,7 +142,7 @@ cd frontend && npm test
 
 ## Status
 
-This is an experimental prototype. Try it, break it, contribute. The most approachable contribution path is writing a new skill — see [doc/writing-skills.md](doc/writing-skills.md) for the WASM Component Model guide, sandbox model, and a worked example.
+This is an experimental prototype. Try it, break it, contribute. The most approachable contribution path is writing a new skill — see [doc/writing-skills.md](doc/writing-skills.md) for the WASM Component Model guide, sandbox model, and a worked example. A WebAssembly skill runs in a developer build; no release loads one yet.
 
 **Latest release:** [v0.0.14](RELEASE_NOTES_v0.0.14.md) — email to read, and a more accessible desktop: your mail read on the desktop, with nothing written to your server and nothing sent; what appears on the desktop said to a screen reader; the assistant's questions that wait for your answer; a new palette in both themes; and on the phone, a link that asks before it opens. Release notes for every version are in `RELEASE_NOTES_v0.0.*.md`.
 
