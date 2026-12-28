@@ -462,7 +462,7 @@ p { margin-bottom: 1rem; color: var(--c-text); }
 <!-- ========== FOOTER ========== -->
 <footer role="contentinfo">
   <div class="footer-inner">
-    <span>&copy; 2026 Sovereign GE. Licensed under AGPL-3.0. Co-built with <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a> (Opus 4.6 → 5.5, Fable 5).</span>
+    <span>&copy; 2026 Sovereign GE. Licensed under AGPL-3.0. Co-built with <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a> (Opus 4.6 → 5.6, Fable 5).</span>
     <div class="footer-links">
       <a href="https://github.com/clenoble/sovereign" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/clenoble/sovereign/wiki" target="_blank" rel="noopener">Docs</a>
@@ -612,8 +612,7 @@ p { margin-bottom: 1rem; color: var(--c-text); }
         <div class="feature-icon ai" aria-hidden="true">◈</div>
         <h3>Model-Agnostic AI Orchestrator</h3>
         <p>Hot-swap between Qwen 2.5, Qwen 3.5, Mistral, and Llama3 models at runtime.
-          Intent classification, multi-turn chat with 10 tools, per-model sampling,
-          and thinking-mode suppression — all on your hardware via llama.cpp.</p>
+          Intent classification and multi-turn chat with 10 tools — all on your hardware via llama.cpp.</p>
         <a href="#/ai-orchestrator" class="learn-more">How the AI works</a>
       </div>
       <div class="feature-card">
@@ -771,7 +770,7 @@ p { margin-bottom: 1rem; color: var(--c-text); }
 
 <section id="recovery" aria-labelledby="recovery-title">
   <div class="section-inner">
-    <p class="section-label">Access Recovery <span style="color: var(--c-gold);">· NEW in v0.0.9</span></p>
+    <p class="section-label">Access Recovery</p>
     <h2 class="section-title" id="recovery-title">What if your friends were your backup?</h2>
     <p class="section-desc">
       Forgot your passphrase? Five trusted guardians each hold a sealed shard of your
@@ -814,15 +813,13 @@ p { margin-bottom: 1rem; color: var(--c-text); }
     <h2 class="section-title" id="comms-title">What if all your messages lived in one place?</h2>
     <p class="section-desc">
       A contact-centric inbox: conversations organized by person, not by app,
-      archived in your encrypted local graph. Email is the first live channel:
-      on the desktop you read your mail, and from v0.0.15 you can send it, from a
-      Gmail or a Fastmail account. Sovereign never changes your mailbox on the
-      server. Signal and WhatsApp are built and not switched on.
+      archived in your encrypted local graph. Email is the first live channel, on
+      the desktop. Signal and WhatsApp are not switched on.
     </p>
     <div class="features-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
       <div class="feature-card">
         <h3>Email</h3>
-        <p>Read and sent on the desktop: your mail fetched over IMAP, your mailbox on the server never changed. From v0.0.15, messages leave through your Gmail or Fastmail account's own sending server, and Sovereign asks you first when one holds personal data or goes to a new address.</p>
+        <p>Read and sent on the desktop: your mail fetched over IMAP, your mailbox on the server never changed. From v0.0.15, messages leave through your Gmail or Fastmail account's own sending server, and Sovereign asks you first when one holds personal data or goes to an address Sovereign has never seen in your mail.</p>
       </div>
       <div class="feature-card">
         <h3>Signal</h3>
@@ -952,6 +949,12 @@ p { margin-bottom: 1rem; color: var(--c-text); }
     multi-turn chat with 10 tools, and background memory consolidation.
     Designed to work without cloud services, API keys, or subscriptions.
   </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
+  </p>
 </div>
 <section class="tier-section tier-1">
   <div class="tier-header">
@@ -965,7 +968,6 @@ p { margin-bottom: 1rem; color: var(--c-text); }
       Sovereign runs AI entirely on your hardware. Hot-swap between Qwen 2.5, Qwen 3.5, Mistral, Llama3, or any
       GGUF model at runtime — no restart needed. A fast router classifies intent in milliseconds; a larger model
       loads on demand for complex queries. Ten tools let the AI search, create, and organize your workspace.
-      Per-model sampling configs and prompt format auto-detection mean each model runs at its best.
     </p>
   </div>
 </section>
@@ -995,7 +997,7 @@ p { margin-bottom: 1rem; color: var(--c-text); }
             <li><strong>Router (3B–4B):</strong> Always loaded (~2 GB VRAM). Classifies user input into ~20 action types in milliseconds. Supports Qwen 2.5-3B and Qwen 3.5-4B.</li>
             <li><strong>Reasoning (7B):</strong> Loaded on demand when router confidence is below 0.7. Handles ambiguous or complex queries. Auto-unloads after 5 minutes idle to free VRAM.</li>
             <li><strong>Fuzzy model resolution:</strong> Type "mistral" and it finds "Ministral-3B-Instruct-GGUF". Alias expansion handles common shorthand.</li>
-            <li><strong>Format auto-detection:</strong> Prompt format (ChatML, ChatMLQwen3, Mistral, Llama3) is detected from the GGUF filename — no manual config needed.</li>
+            <li><strong>Prompt formats:</strong> ChatML, ChatMLQwen3, Mistral and Llama3. At start, the format comes from the configuration (ChatML by default), whatever the model file; a model chosen in the models window is spoken to in that format too.</li>
           </ul>
         </div>
       </div>
@@ -1007,12 +1009,12 @@ p { margin-bottom: 1rem; color: var(--c-text); }
           <h3>Per-Model Sampling &amp; <code>/no_think</code> Directive</h3>
           <p>
             Qwen 3.5 models have a "thinking mode" that wastes tokens on internal reasoning (<code>&lt;think&gt;...&lt;/think&gt;</code> blocks).
-            Sovereign automatically suppresses this:
+            Sovereign tries to suppress this:
           </p>
           <ul class="concept-list">
-            <li><strong><code>/no_think</code> injection:</strong> Added to system prompts for Qwen 3.5 models, preventing thinking-mode activation.</li>
+            <li><strong><code>/no_think</code> injection:</strong> Added to system prompts for Qwen 3.5 models, although Qwen 3.5's own model card says this switch is not supported.</li>
             <li><strong><code>strip_think_blocks()</code>:</strong> Defensive post-processing removes any leaked thinking tags from model output.</li>
-            <li><strong>Per-model sampling:</strong> Each model family gets optimized parameters. Qwen 3.5 uses aggressive sampling (temp=1.0, top_p=0.95, presence_penalty=1.5) for lexical diversity.</li>
+            <li><strong>Per-model sampling:</strong> Parameters exist for each model family; a model set in the configuration or the models window gets the default ones. Qwen 3.5 uses aggressive sampling (temp=1.0, top_p=0.95, presence_penalty=1.5) for lexical diversity.</li>
             <li><strong>Default sampling:</strong> Conservative settings (temp=0.7, top_p=0.9) for models without specific tuning.</li>
           </ul>
         </div>
@@ -1137,6 +1139,12 @@ p { margin-bottom: 1rem; color: var(--c-text); }
   <p class="subtitle">
     How Sovereign defends against prompt injection attacks
     by separating data and control planes.
+  </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
   </p>
 </div>
 
@@ -1470,6 +1478,12 @@ pub async fn run_skill(
   <p class="subtitle">
     Friction scales with irreversibility. The more permanent an action, the more confirmation it requires.
   </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
+  </p>
 </div>
 
 <!-- ========== TIER 1: ELEVATOR PITCH ========== -->
@@ -1799,6 +1813,12 @@ If user rejected:
     How Sovereign protects your documents with modern encryption, multi-level key hierarchies,
     and cryptographic protections.
   </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
+  </p>
 </div>
 
 <!-- ========== TIER 1: ELEVATOR PITCH ========== -->
@@ -1836,10 +1856,10 @@ If user rejected:
       <summary>XChaCha20-Poly1305</summary>
       <div class="details-content">
         <div class="concept-block">
-          <h3>Modern AEAD Cipher. Same as WireGuard and Signal.</h3>
+          <h3>Modern AEAD Cipher</h3>
           <ul class="concept-list">
             <li><strong>Algorithm:</strong> XChaCha20 (stream cipher) + Poly1305 (MAC). Authenticated encryption with associated data (AEAD).</li>
-            <li><strong>Key size:</strong> 256-bit keys. No weakness in the cryptography.</li>
+            <li><strong>Key size:</strong> 256-bit keys.</li>
             <li><strong>Nonce size:</strong> 192-bit nonces (24 bytes). Large nonce space = negligible collision risk even for billions of messages.</li>
             <li><strong>Speed:</strong> Fast on modern CPUs. No hardware acceleration needed (unlike AES-NI dependency).</li>
             <li><strong>Side-channel resistant:</strong> Designed to prevent timing attacks. Constant-time operations throughout.</li>
@@ -1886,12 +1906,10 @@ If user rejected:
       <summary>Memory Safety</summary>
       <div class="details-content">
         <div class="concept-block">
-          <h3>Zero Key Material Left in RAM</h3>
+          <h3>Keys erase themselves from memory</h3>
           <ul class="concept-list">
             <li><strong>Zeroize trait:</strong> All key types implement <code>Zeroize</code> and <code>ZeroizeOnDrop</code>. When a key goes out of scope, its bytes are overwritten with zeros.</li>
-            <li><strong>No copies:</strong> Keys are moved, not cloned. Prevents accidental duplication in memory.</li>
             <li><strong>Debug output redaction:</strong> Custom <code>Debug</code> impl for key types. Printing a key yields <code>"MasterKey(***REDACTED***)"</code>, never the actual bytes.</li>
-            <li><strong>Stack safety:</strong> Stack buffers used in crypto routines are also zeroized. No leftover ciphertext or plaintext on the stack after decryption.</li>
             <li><strong>No serialization:</strong> Keys are not Serialize/Deserialize. Can't accidentally JSON-dump your keys.</li>
           </ul>
         </div>
@@ -2143,6 +2161,12 @@ On read:
   <h1>Guardian Social Recovery</h1>
   <p class="subtitle">
     Recover your account with help from trusted people. No corporation involved. Your data stays encrypted throughout.
+  </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
   </p>
   <p style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; font-size:0.85rem; color: var(--c-owned); background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.25); border-radius: var(--radius); padding: 8px 14px;">
     <span aria-hidden="true">✓</span> Built in v0.0.9 — guardian enrollment and pre-login access recovery; the guardian app is built from source (not in the download assets). The crowd backup mesh (data restore when all devices are lost) is Phase 2.
@@ -2448,6 +2472,12 @@ sovereign-guardian-app/    // the friend-side app (desktop Tauri)</code></div>
   <p class="subtitle">
     Your documents live on an infinite canvas. Time runs left to right. Projects run top to bottom.
     Every edit is automatically remembered.
+  </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
   </p>
 </div>
 
@@ -2770,8 +2800,14 @@ pub struct DocumentSnapshot {
   <p class="subtitle">
     One inbox for everything. Email, Signal, WhatsApp — organized by person, not by app. Search "what did Sarah say about the project?" and get results from every channel.
   </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
+  </p>
   <p style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; font-size:0.85rem; color: var(--c-gold); background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25); border-radius: var(--radius); padding: 8px 14px;">
-    <span aria-hidden="true">◐</span> Email read and sent on the desktop (sending from v0.0.15, Gmail and Fastmail) · Signal and WhatsApp built, not switched on
+    <span aria-hidden="true">◐</span> Email read and sent on the desktop (sending from v0.0.15, Gmail and Fastmail) · Signal and WhatsApp not switched on
   </p>
 </div>
 
@@ -2790,7 +2826,7 @@ pub struct DocumentSnapshot {
       Search "what did Sarah say about the project?" and get results from every channel Sarah has ever contacted you on.
       The storage layer, contact model, and inbox are built. Email is the first live channel: on the desktop your
       mail is read (IMAP fetch; your mailbox on the server is never changed), and from v0.0.15 it can be sent from a
-      Gmail or a Fastmail account. Signal and WhatsApp are built on the same channel interface, not switched on.
+      Gmail or a Fastmail account. Signal and WhatsApp are not switched on.
     </p>
   </div>
 </section>
@@ -3081,6 +3117,12 @@ pub struct DocumentSnapshot {
   <h1>Content + Skills Architecture</h1>
   <p class="subtitle">
     Data ownership through composable tools and typed relationships in a graph database.
+  </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
   </p>
 </div>
 
@@ -3389,9 +3431,16 @@ pub struct DocumentSnapshot {
     Vertical time axis, swipe-between-lanes, voice input, haptics, and OS share-sheet integration.
     Targets iOS 14+ and Android SDK 26+.
   </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
+  </p>
   <p style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; font-size:0.85rem; color: var(--c-gold); background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25); border-radius: var(--radius); padding: 8px 14px;">
     <span aria-hidden="true">◐</span> Phases 1–4 complete · persistent storage shipped · device pairing and sync run on the local network, and with a server given by its IP address · camera capture, biometrics, iOS share-sheet pending
   </p>
+  <p>The Android app has no AI model: the chat's answers and voice input described here are not in it.</p>
 </div>
 
 <!-- TIER 1 -->
@@ -3493,7 +3542,7 @@ pub struct DocumentSnapshot {
             sending — you always see what was heard before committing.
           </p>
           <ul class="concept-list">
-            <li><strong>No cloud STT:</strong> Whisper runs on-device. Audio never leaves the phone.</li>
+            <li><strong>Not in the Android app:</strong> it has no AI model, so no speech-to-text either.</li>
             <li><strong>Web Audio API:</strong> Used instead of <code>cpal</code> (the desktop audio
               library) for Tauri mobile compatibility.</li>
             <li><strong>Feature-gated:</strong> Requires the <code>voice-stt</code> feature and a
@@ -3645,10 +3694,10 @@ pub struct DocumentSnapshot {
         <tr><th>Feature</th><th>Status</th></tr>
         <tr><td>Canvas — time-positioned cards, pinch zoom, lane swipe, anti-collision</td><td style="color: var(--c-owned);">✓ Phase 2</td></tr>
         <tr><td>Density heatmap LOD (all-lanes view at deep zoom)</td><td style="color: var(--c-owned);">✓ Phase 2</td></tr>
-        <tr><td>Bottom sheet chat — 3 detents, markdown, approve/reject</td><td style="color: var(--c-owned);">✓ Phase 3</td></tr>
+        <tr><td>Bottom sheet chat — 3 detents, markdown, approve/reject</td><td style="color: var(--c-owned);">✓ Phase 3 — the Android app has no AI model to answer</td></tr>
         <tr><td>Full-screen doc reader — swipe-close, edit/preview, auto-save</td><td style="color: var(--c-owned);">✓ Phase 3</td></tr>
         <tr><td>Haptics — action gravity → feedback intensity</td><td style="color: var(--c-owned);">✓ Phase 4</td></tr>
-        <tr><td>Voice input — hold-to-record, Whisper STT on-device</td><td style="color: var(--c-owned);">✓ Phase 4</td></tr>
+        <tr><td>Voice input — hold-to-record, Whisper STT on-device</td><td style="color: var(--c-text-dim);">Not in the Android app (no AI model)</td></tr>
         <tr><td>OS share-sheet — Android (wired), iOS (scaffolded)</td><td style="color: var(--c-owned);">✓ Phase 4</td></tr>
         <tr><td>PII dashboard, Settings, Search, People, Inbox panels</td><td style="color: var(--c-owned);">✓ (desktop panels, mobile-safe layout)</td></tr>
         <tr><td>Persistent storage (SurrealKV-backed SurrealDB)</td><td style="color: var(--c-owned);">✓ v0.0.8</td></tr>
@@ -3677,8 +3726,14 @@ pub struct DocumentSnapshot {
     Know what personal data lives in your workspace, who you've shared it with, and where your
     credentials are — entirely on-device, without sending anything to a server.
   </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
+  </p>
   <p style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; font-size:0.85rem; color: var(--c-gold); background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25); border-radius: var(--radius); padding: 8px 14px;">
-    <span aria-hidden="true">✓</span> Shipped since v0.0.8 — detection pipeline, dashboard + vault in both UIs, browser flows. v0.0.9 fenced the NER stage against prompt injection.
+    <span aria-hidden="true">✓</span> Shipped since v0.0.8 — detection pipeline, dashboard and vault on the desktop and the phone. v0.0.9 fenced the NER stage against prompt injection.
   </p>
 </div>
 
@@ -3963,7 +4018,7 @@ Review queue (low-confidence) ────────────────  
         <tr><td>Redactor skill — replaces spans with [REDACTED]</td><td style="color: var(--c-owned);">✓ Built</td></tr>
         <tr><td>Browser integration (signup capture, autofill, cookie management)</td><td style="color: var(--c-owned);">✓ Built (Tauri frontend)</td></tr>
         <tr><td>Ingest hooks (documents, messages, contacts)</td><td style="color: var(--c-owned);">✓ Built</td></tr>
-        <tr><td>Outbound ledger (ShareRecord on PII disclosure — email, web)</td><td style="color: var(--c-owned);">✓ Built</td></tr>
+        <tr><td>Outbound ledger (ShareRecord on PII disclosure — email, web)</td><td style="color: var(--c-gold);">◐ Written when you send mail; no window shows it yet; not for the web</td></tr>
       </table>
     </div>
 
@@ -3983,6 +4038,12 @@ Review queue (low-confidence) ────────────────  
   <p class="subtitle">
     Composable, sandboxed tools that operate on your graph database without owning your data.
     24 built-in skills, a WASM plugin runtime, and capability-based permissions enforced in code.
+  </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
   </p>
 </div>
 
@@ -4273,6 +4334,12 @@ Review queue (low-confidence) ────────────────  
   <p class="subtitle">
     How Sovereign strengthens privacy while narrowing the misuse surface through binding design constraints.
   </p>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
+  </p>
 </div>
 
 <!-- ========== TIER 1: ELEVATOR PITCH ========== -->
@@ -4454,7 +4521,7 @@ Review queue (low-confidence) ────────────────  
       <ul class="concept-list">
         <li><strong>Uncensored Model Question:</strong> Should base models have safety filters? Current approach: base Qwen2.5 models are used as-is (no RLHF steering toward specific political views).</li>
         <li><strong>Risk Assessment:</strong> 3B/7B quantized models are too small to generate sophisticated social engineering attacks, code exploits, or chemical synthesis instructions. Larger models (70B+) would raise safety concerns.</li>
-        <li><strong>Audit Log Records All:</strong> Every inference is logged with timestamp, input, and output. Provides forensic record if misuse occurs. Deters irresponsible use.</li>
+        <li><strong>Conversations are logged on your device:</strong> your conversations with the assistant are kept in an encrypted, hash-chained log on your device, which you can read, keep or delete.</li>
         <li><strong>Whose Filters?:</strong> Default: base models, user can substitute. If we filter by default, whose values? Better to let users choose. Transparency over paternalism.</li>
         <li><strong>Model Substitution:</strong> Users can swap in alternative models (Llama, Mistral, Phi, etc.). Locked model choice would be lock-in.</li>
       </ul>
@@ -4649,7 +4716,7 @@ Review queue (low-confidence) ────────────────  
                 <br><br>
                 All data is stored locally on your device or synchronized peer-to-peer if you choose to enable it. Encryption is end-to-end by design.
                 <br><br>
-                If you add a mail account, Sovereign connects to that account's own servers, at your request, to fetch your mail and to send the messages you write: see « Your Mail » below. Nothing of your mail passes through us.
+                If you add a mail account, Sovereign connects to that account's own servers, at your request, to fetch your mail and to send the messages you write: see « Your Mail » below.
             </div>
         </section>
 
@@ -4666,7 +4733,7 @@ Review queue (low-confidence) ────────────────  
                 <li>This website (clenoble.github.io/sovereign);</li>
                 <li>GitHub repositories and discussions;</li>
                 <li>Skill registry and community extensions;</li>
-                <li>Optional cloud backup and sync features (if enabled by you).</li>
+                <li>Optional peer-to-peer sync between your own devices (if enabled by you).</li>
             </ul>
         </section>
 
@@ -4723,6 +4790,7 @@ Review queue (low-confidence) ────────────────  
                 </tbody>
             </table>
             <p>We do not use Google Analytics, Mixpanel, Segment, or any third-party analytics platforms.</p>
+            <p><strong>The site's assistant:</strong> if you ask a question in its window, your question and the last turns of the conversation are sent to our assistant, hosted on Hugging Face, and answered through Mistral's API, under their own privacy policies. The assistant's code keeps your IP address and the time of each question in memory for one hour, to limit each address to 30 questions an hour; it writes neither down and does not keep your questions. Nothing is sent until you ask.</p>
 
             <h3>Through GitHub</h3>
             <p>If you open an issue, discussion, or pull request on our GitHub repositories, your activity is governed by <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank" rel="noopener">GitHub's privacy policy</a>. We have no control over GitHub's data practices.</p>
@@ -4730,8 +4798,6 @@ Review queue (low-confidence) ────────────────  
             <h3>Through Skill Registry</h3>
             <p>Community skills (extensions) may have their own privacy policies. When you install a skill, review its permissions and data handling practices. We are not responsible for third-party skills.</p>
 
-            <h3>Through TDL (Threat Detection Layer)</h3>
-            <p>If you share documents with the TDL for security analysis, you are sending encrypted data to a specified endpoint (if configured). This is your choice and subject to that endpoint's privacy policy.</p>
         </section>
 
         <section>
@@ -4741,7 +4807,7 @@ Review queue (low-confidence) ────────────────  
             <div class="data-row">
                 <div class="data-row-title">Documents & Threads</div>
                 <div class="data-row-location">Location: <code>~/.sovereign/db/</code></div>
-                <p>Your notes, documents, threads, and relationships. Stored in SurrealDB, encrypted at rest if configured.</p>
+                <p>Your notes, documents, threads, and relationships. Stored in SurrealDB, encrypted on your device.</p>
             </div>
 
             <div class="data-row">
@@ -4765,13 +4831,13 @@ Review queue (low-confidence) ────────────────  
             <div class="data-row">
                 <div class="data-row-title">Audit Log</div>
                 <div class="data-row-location">Location: <code>~/.sovereign/db/</code></div>
-                <p>Immutable record of sensitive actions (document access, permission changes, encryption changes). Cannot be deleted.</p>
+                <p>A record of sensitive actions (document access, permission changes, encryption changes).</p>
             </div>
 
             <div class="data-row">
                 <div class="data-row-title">Encryption Keys</div>
                 <div class="data-row-location">Location: <code>~/.sovereign/crypto/</code></div>
-                <p>Master key, derived keys, key agreement secrets. Secured with OS-level file permissions and optionally a password.</p>
+                <p>The keys that encrypt your data are derived from your password; the master key itself is never stored.</p>
             </div>
 
             <div class="data-row">
@@ -4783,13 +4849,7 @@ Review queue (low-confidence) ────────────────  
 
         <section>
             <h2>Voice Data</h2>
-            <p>If you enable voice input (speech-to-text):</p>
-            <ul>
-                <li><strong>Recording:</strong> Audio is captured and processed locally by Faster Whisper.</li>
-                <li><strong>Transcription:</strong> Audio is converted to text on your device. Audio is not sent to any server.</li>
-                <li><strong>Retention:</strong> Audio files are not kept after transcription (unless you manually save them).</li>
-                <li><strong>Cloud option:</strong> You may choose to use cloud-based speech-to-text (e.g., cloud API). If so, that audio is sent to the cloud provider. This is entirely your choice and responsibility.</li>
-            </ul>
+            <p>Voice input (speech-to-text) is not part of the released apps. Built from source with it, Sovereign transcribes audio on your device, with Whisper, and sends it nowhere.</p>
         </section>
 
         <section>
@@ -4802,17 +4862,14 @@ Review queue (low-confidence) ────────────────  
             <p>If you enable peer-to-peer (P2P) sync via libp2p, your data is synchronized directly with other Sovereign instances you control or trust. This uses encryption to protect data in transit. We do not relay or intercept this data.</p>
 
             <h3>Guardian Recovery</h3>
-            <p>If you configure a guardian for recovery, encrypted recovery data is sent to a guardian endpoint (your choice). The guardian cannot decrypt your data without your consent. See <a href="#/social-recovery">Social Recovery</a> for details.</p>
-
-            <h3>Cloud Backup (Optional)</h3>
-            <p>If you enable cloud backup, encrypted data is uploaded to your chosen cloud provider (e.g., Backblaze, AWS). The cloud provider cannot read your data due to end-to-end encryption. This is your choice.</p>
+            <p>If you enrol guardians for recovery, each receives one part of a recovery key, sent to their device. A guardian can never decrypt your data: the parts help you recover your account only when enough guardians release them. See <a href="#/social-recovery">Social Recovery</a> for details.</p>
 
             <h3>Your Mail</h3>
             <p>If you add a mail account (on the desktop), Sovereign connects to that account's servers and to no other, with your permission for each server, over an encrypted connection.</p>
             <ul>
                 <li><strong>Reading:</strong> your mail is fetched and kept encrypted on your device. Sovereign never changes your mailbox on the server, and a message you read is not marked as read there.</li>
-                <li><strong>Sending</strong> (Gmail and Fastmail accounts, from v0.0.15): a message you send goes through your provider's own sending server, which delivers it to its recipients and keeps its own copy, under your provider's privacy policy. Sovereign asks you first when a message holds personal data it knows or finds, or goes to an address you have never written to.</li>
-                <li><strong>On your device only:</strong> a copy of each message you send, and a record of the personal data you sent and to whom (the sharing ledger).</li>
+                <li><strong>Sending</strong> (Gmail and Fastmail accounts, from v0.0.15): a message you send goes through your provider's own sending server, which delivers it to its recipients and keeps its own copy, under your provider's privacy policy. Sovereign asks you first when a message holds personal data it knows or finds, or goes to an address Sovereign has never seen in your mail.</li>
+                <li><strong>On your devices only:</strong> a copy of each message you send, kept on the computer that sent it; and a record of the personal data you sent and to whom (the sharing ledger), which your own sync carries to your other devices.</li>
                 <li><strong>Your mail password</strong> is kept encrypted, on that device or, if you choose, on all your devices through your own sync.</li>
                 <li><strong>The assistant</strong> reads your mail only when you ask about mail, and cannot send a message.</li>
             </ul>
@@ -4824,11 +4881,7 @@ Review queue (low-confidence) ────────────────  
 
         <section>
             <h2>Third-Party AI Models</h2>
-            <p>Sovereign uses AI models for chat, intent classification, and voice processing:</p>
-            <ul>
-                <li><strong>Default (Local):</strong> Qwen, Whisper, and other models run locally. No data is sent to any server.</li>
-                <li><strong>Optional (Cloud):</strong> You can configure cloud-based AI (OpenAI, Anthropic, etc.). If enabled, your queries are sent to that provider. You are responsible for reviewing their privacy policies.</li>
-            </ul>
+            <p>Sovereign's assistant runs on AI models that run on your computer (Qwen by default). Your questions and documents are not sent to any AI provider.</p>
             <p>We do not use or store any of your chat data for model training or improvement.</p>
         </section>
 
@@ -4839,7 +4892,7 @@ Review queue (low-confidence) ────────────────  
 
         <section>
             <h2>International Data Transfers</h2>
-            <p>All data is stored locally on your device. If you enable P2P sync or cloud backup, data may be transferred to other jurisdictions depending on where peers or cloud services are located. You are responsible for compliance with local data residency requirements (e.g., GDPR, CCPA).</p>
+            <p>All data is stored locally on your device. If you enable P2P sync, data travels between your own devices, wherever they are. If you add a mail account, your mail travels between your device and your provider's servers, wherever they are. You are responsible for compliance with local data residency requirements (e.g., GDPR, CCPA).</p>
         </section>
 
         <section>
@@ -4874,15 +4927,15 @@ Review queue (low-confidence) ────────────────  
                     </tr>
                     <tr>
                         <td>Portability</td>
-                        <td>✓ Export via settings</td>
-                        <td>✓ Export via settings</td>
-                        <td>✓ Export via settings</td>
+                        <td>✓ On your device (no export to a file yet)</td>
+                        <td>✓ On your device (no export to a file yet)</td>
+                        <td>✓ On your device (no export to a file yet)</td>
                     </tr>
                     <tr>
                         <td>Object to processing</td>
-                        <td>✓ Don't use cloud AI</td>
-                        <td>✓ Don't use cloud AI</td>
-                        <td>✓ Don't use cloud AI</td>
+                        <td>✓ Nothing is processed off your device</td>
+                        <td>✓ Nothing is processed off your device</td>
+                        <td>✓ Nothing is processed off your device</td>
                     </tr>
                 </tbody>
             </table>
@@ -5628,6 +5681,12 @@ cat Cargo.lock
 <template id="page-browser-reliability">
   <main class="subpage-main">
     <h1>Embedded Browser &amp; Reliability Assessment</h1>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
+  </p>
     <p class="subpage-intro">
       Sovereign includes an embedded browser that lets you fetch and read web content without leaving your workspace.
       Every page you browse is automatically assessed for reliability by your local AI — no cloud services, no tracking.
@@ -5702,7 +5761,7 @@ cat Cargo.lock
     │
     ▼
 ┌──────────────────┐
-│  Tauri Webview    │  ← Sandboxed browser (WebView2 on Windows)
+│  Tauri Webview    │  ← Embedded browser (WebView2 on Windows)
 │  renders page     │
 └────────┬─────────┘
          │ JS injector extracts content
@@ -5730,6 +5789,12 @@ cat Cargo.lock
 <template id="page-memory-consolidation">
   <main class="subpage-main">
     <h1>Memory Consolidation</h1>
+  <p class="highlight" role="note" style="max-width: 640px; padding: 12px 16px; margin: 16px 0 0;">
+    This page describes Sovereign's design, and not all of it is built yet. What a release does today is in the
+    <a href="https://github.com/clenoble/sovereign/blob/main/README.md" target="_blank" rel="noopener" style="text-decoration: underline;">README</a>
+    and the
+    <a href="https://github.com/clenoble/sovereign/releases/latest" target="_blank" rel="noopener" style="text-decoration: underline;">release notes</a>.
+  </p>
     <p class="subpage-intro">
       Inspired by how the brain consolidates memories during sleep, Sovereign discovers semantic connections
       between your documents in the background — surfacing links you might have missed.
@@ -5844,7 +5909,7 @@ const ROUTES = {
   '/encryption': { template: 'page-encryption', title: 'Encryption & Key Management — Sovereign GE', description: 'Modern encryption with XChaCha20-Poly1305 and hierarchical key derivation.' },
   '/social-recovery': { template: 'page-social-recovery', title: 'Guardian Social Recovery — Sovereign GE', description: 'Recover your account with trusted people using Shamir secret sharing.' },
   '/spatial-canvas': { template: 'page-spatial-canvas', title: 'Spatial Canvas & Versioning — Sovereign GE', description: 'Your documents on an infinite canvas with automatic versioning.' },
-  '/communications': { template: 'page-communications', title: 'Unified Communications — Sovereign GE', description: 'A contact-centric inbox. Email is read and sent on the desktop; Signal and WhatsApp are built, not switched on.' },
+  '/communications': { template: 'page-communications', title: 'Unified Communications — Sovereign GE', description: 'A contact-centric inbox. Email is read and sent on the desktop; Signal and WhatsApp are not switched on.' },
   '/content-skills': { template: 'page-content-skills', title: 'Content + Skills Architecture — Sovereign GE', description: 'Data ownership through composable tools and graph database.' },
   '/skills': { template: 'page-skills', title: 'Skill System — Sovereign GE', description: 'Composable, sandboxed tools with a WASM plugin runtime and capability-based permissions enforced in code.' },
   '/mobile': { template: 'page-mobile', title: 'Mobile — Sovereign GE', description: 'A touch-first redesign: vertical time axis, swipe-between-lanes, voice input, haptics, and OS share-sheet. iOS 14+ and Android SDK 26+.' },
