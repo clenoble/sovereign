@@ -4796,47 +4796,40 @@ Review queue (low-confidence) ────────────────  
 
         <section>
             <h2>Data the Software Creates on Your Device</h2>
-            <p>Sovereign creates and stores data locally when you use it. This data is entirely under your control:</p>
+            <p>Sovereign creates and stores data locally when you use it. This data is entirely under your control. Everything Sovereign keeps on your computer is in its own folder, <code>.sovereign</code>, in your home folder; the AI models stay in the <code>models</code> folder beside the app.</p>
 
             <div class="data-row">
                 <div class="data-row-title">Documents & Threads</div>
-                <div class="data-row-location">Location: <code>~/.sovereign/db/</code></div>
                 <p>Your notes, documents, threads, and relationships. Stored in SurrealDB, encrypted on your device.</p>
             </div>
 
             <div class="data-row">
                 <div class="data-row-title">Version History</div>
-                <div class="data-row-location">Location: <code>~/.sovereign/db/</code></div>
                 <p>Historical versions of documents, including timestamps and edit chains. Used for recovery and audit.</p>
             </div>
 
             <div class="data-row">
                 <div class="data-row-title">AI Profile & Context</div>
-                <div class="data-row-location">Location: <code>~/.sovereign/profile/</code></div>
                 <p>User profile (name, preferences), conversation history with the AI, and learned context. All local.</p>
             </div>
 
             <div class="data-row">
                 <div class="data-row-title">Session Logs</div>
-                <div class="data-row-location">Location: <code>~/.sovereign/orchestrator/</code></div>
                 <p>Encrypted, hash-chained log of your conversations with the assistant. A log that fails its check is set aside; you can read, keep or delete it.</p>
             </div>
 
             <div class="data-row">
                 <div class="data-row-title">Audit Log</div>
-                <div class="data-row-location">Location: <code>~/.sovereign/db/</code></div>
                 <p>A record of sensitive actions (document access, permission changes, encryption changes).</p>
             </div>
 
             <div class="data-row">
                 <div class="data-row-title">Encryption Keys</div>
-                <div class="data-row-location">Location: <code>~/.sovereign/crypto/</code></div>
-                <p>The keys that encrypt your data are sealed under a key made from your password, and that key is never stored.</p>
+                <p>The keys that protect your data stay on your devices, locked by your password. Sovereign never stores your password.</p>
             </div>
 
             <div class="data-row">
                 <div class="data-row-title">AI Models</div>
-                <div class="data-row-location">Location: <code>~/.sovereign/models/</code></div>
                 <p>Downloaded model weights (Qwen, Whisper, etc.). Several gigabytes. Stored locally, not sent to us.</p>
             </div>
         </section>
@@ -4959,35 +4952,22 @@ Review queue (low-confidence) ────────────────  
 
         <section>
             <p><strong>Sovereign GE is an experimental prototype.</strong> It is not ready for data whose loss or disclosure would harm you, and it comes with no guarantee: not on its security, not on an answer to a report, not on when a problem is corrected.</p>
-        </section>
 
-        <section>
-            <h2>Supported version</h2>
-            <p>Only the latest release is supported. When a problem is corrected, the correction comes in a new release; older versions do not receive it.</p>
-        </section>
-
-        <section>
             <h2>Reporting a vulnerability</h2>
-            <p>Write to <a href="mailto:sovereignge@celinelenoble.com">sovereignge@celinelenoble.com</a>. Please do not report it in a public issue. Tell us:</p>
+            <p>Write to <a href="mailto:sovereignge@celinelenoble.com">sovereignge@celinelenoble.com</a>. Please do not report it in a public issue. Please check first that the problem is still there in the latest release. Tell us:</p>
             <ul>
                 <li>the version, and the platform where you found the problem;</li>
                 <li>what an attacker could do, and what they would need first;</li>
                 <li>the steps to reproduce it;</li>
                 <li>whether you would like to be credited, and under which name.</li>
             </ul>
-        </section>
 
-        <section>
             <h2>What happens next</h2>
             <p>Reports are read as time allows, the most serious first. If you plan to publish what you found, please tell us when. There is no bug bounty.</p>
-        </section>
 
-        <section>
             <h2>Research in good faith is welcome</h2>
             <p>Please work on your own devices and your own data, and do no more than you need to show the problem.</p>
-        </section>
 
-        <section>
             <h2>What is not ours to correct</h2>
             <p>The AI models, your system, and skills made by others. Please report these to the people who make them.</p>
         </section>
