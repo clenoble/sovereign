@@ -815,18 +815,18 @@ p { margin-bottom: 1rem; color: var(--c-text); }
     <p class="section-desc">
       A contact-centric inbox: conversations organized by person, not by app,
       archived in your encrypted local graph. Email is the first live channel:
-      from v0.0.14, your mail is read on the desktop, read-only — nothing is
-      written to your mail server and nothing is sent. Sending, then Signal and
-      WhatsApp, follow.
+      on the desktop you read your mail, and from v0.0.15 you can send it, from a
+      Gmail or a Fastmail account. Sovereign never changes your mailbox on the
+      server. Signal and WhatsApp are built and not switched on.
     </p>
     <div class="features-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
       <div class="feature-card">
         <h3>Email</h3>
-        <p>Read-only on the desktop from v0.0.14: your mail fetched over IMAP, your server never changed, nothing sent. Sending comes in a later release.</p>
+        <p>Read and sent on the desktop: your mail fetched over IMAP, your mailbox on the server never changed. From v0.0.15, messages leave through your Gmail or Fastmail account's own sending server, and Sovereign asks you first when one holds personal data or goes to a new address.</p>
       </div>
       <div class="feature-card">
         <h3>Signal</h3>
-        <p>Via the presage library — end-to-end encrypted messaging. Built; dormant, activation planned after email.</p>
+        <p>Via the presage library — end-to-end encrypted messaging. Built; not switched on.</p>
       </div>
       <div class="feature-card">
         <h3>WhatsApp</h3>
@@ -921,16 +921,16 @@ p { margin-bottom: 1rem; color: var(--c-text); }
     <h2 class="section-title" id="cta-title">An experimental prototype — come explore with us</h2>
     <p class="section-desc">
       Sovereign GE is an experimental prototype. Try it, break it, contribute.
-      Built in Rust. 17 crates, ~300K lines. Native Rust desktop shell
+      Built in Rust. 17 crates, ~340K lines. Native Rust desktop shell
       (Vello + wgpu); Svelte 5 + Tauri 2 on mobile.
-      Co-developed with <a href="https://claude.ai" target="_blank" rel="noopener" style="color: var(--c-accent);">Claude</a> (Opus 4.6 → 5.5, Fable 5) by Anthropic.
+      Co-developed with <a href="https://claude.ai" target="_blank" rel="noopener" style="color: var(--c-accent);">Claude</a> (Opus 4.6 → 5.6, Fable 5) by Anthropic.
     </p>
     <div class="cta-actions">
       <a href="https://github.com/clenoble/sovereign" class="btn btn-primary" target="_blank" rel="noopener">
         View on GitHub
       </a>
-      <a href="https://github.com/clenoble/sovereign/releases/tag/v0.0.14" class="btn btn-secondary" target="_blank" rel="noopener">
-        Download v0.0.14
+      <a href="https://github.com/clenoble/sovereign/releases/tag/v0.0.15" class="btn btn-secondary" target="_blank" rel="noopener">
+        Download v0.0.15
       </a>
     </div>
     <p style="margin-top: 16px; font-size: 0.85rem; color: var(--c-text-dim);">
@@ -1047,7 +1047,7 @@ p { margin-bottom: 1rem; color: var(--c-text); }
             <li><code>list_threads</code> — Get all thread names and metadata.</li>
             <li><code>get_document</code> — Retrieve full text of a document by title.</li>
             <li><code>list_documents</code> — Filtered list (optionally by thread).</li>
-            <li><code>search_messages</code> — Search archived conversations (Signal and WhatsApp dormant; from v0.0.14 the assistant reads your mail through its mail tools, only when you ask about mail).</li>
+            <li><code>search_messages</code> — Search archived conversations (Signal and WhatsApp not switched on; the assistant reads your mail through its mail tools, only when you ask about mail. It cannot open, fill in or send a message).</li>
             <li><code>list_contacts</code> — Get contact list (no private data).</li>
           </ul>
           <h3 style="margin-top: 24px;">Modify Level (Level 3) — Requires User Confirmation</h3>
@@ -2771,7 +2771,7 @@ pub struct DocumentSnapshot {
     One inbox for everything. Email, Signal, WhatsApp — organized by person, not by app. Search "what did Sarah say about the project?" and get results from every channel.
   </p>
   <p style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; font-size:0.85rem; color: var(--c-gold); background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25); border-radius: var(--radius); padding: 8px 14px;">
-    <span aria-hidden="true">◐</span> Email read-only on the desktop from v0.0.14 · sending in a later release · Signal and WhatsApp follow
+    <span aria-hidden="true">◐</span> Email read and sent on the desktop (sending from v0.0.15, Gmail and Fastmail) · Signal and WhatsApp built, not switched on
   </p>
 </div>
 
@@ -2788,9 +2788,9 @@ pub struct DocumentSnapshot {
     <p>
       All your messages in one place, organized by person, not by app.
       Search "what did Sarah say about the project?" and get results from every channel Sarah has ever contacted you on.
-      The storage layer, contact model, and inbox are built. Email is the first live channel: from v0.0.14 it is
-      read on the desktop, read-only (IMAP fetch; nothing written to your server, nothing sent). Sending, then Signal
-      and WhatsApp on the same channel interface, follow.
+      The storage layer, contact model, and inbox are built. Email is the first live channel: on the desktop your
+      mail is read (IMAP fetch; your mailbox on the server is never changed), and from v0.0.15 it can be sent from a
+      Gmail or a Fastmail account. Signal and WhatsApp are built on the same channel interface, not switched on.
     </p>
   </div>
 </section>
@@ -3002,7 +3002,7 @@ pub struct DocumentSnapshot {
         Each communication protocol is implemented as a separate module conforming to the CommunicationChannel trait.
       </p>
       <ul class="concept-list">
-        <li><strong>Email (IMAP/SMTP) — built, dormant:</strong> Connects to mail servers, fetches messages, maps to Contact/Message structs. Deliberately not wired into the running app; goes live in a later release together with its hardening (PII scanning of synced mail among it).</li>
+        <li><strong>Email (IMAP/SMTP) — live on the desktop:</strong> Connects to mail servers, fetches messages, maps to Contact/Message structs, with personal data looked for in the mail it keeps. Reading since v0.0.14; sending from v0.0.15, for Gmail and Fastmail accounts, through the provider's own sending server.</li>
         <li><strong>Signal (presage crate) — built, dormant:</strong> Uses the Signal protocol via the presage library. The channel compiles but is not constructed at runtime yet.</li>
         <li><strong>WhatsApp (Meta Cloud API) — built, dormant:</strong> Channel and config types exist behind a feature flag; the webhook path is not wired into the app.</li>
       </ul>
@@ -4648,6 +4648,8 @@ Review queue (low-confidence) ────────────────  
                 <strong>Sovereign does not collect or transmit your data. The software has no servers, no accounts, no analytics, and no telemetry.</strong>
                 <br><br>
                 All data is stored locally on your device or synchronized peer-to-peer if you choose to enable it. Encryption is end-to-end by design.
+                <br><br>
+                If you add a mail account, Sovereign connects to that account's own servers, at your request, to fetch your mail and to send the messages you write: see « Your Mail » below. Nothing of your mail passes through us.
             </div>
         </section>
 
@@ -4680,7 +4682,7 @@ Review queue (low-confidence) ────────────────  
                 <li>Identify you or track your identity;</li>
                 <li>Contact external services without your explicit request.</li>
             </ul>
-            <p>All processing happens on your device. No data leaves unless you explicitly sync it (peer-to-peer) or use a skill with network access.</p>
+            <p>All processing happens on your device. No data leaves unless you explicitly sync it (peer-to-peer), use a skill with network access, or use a mail account you have added (see « Your Mail » below).</p>
 
             <h3>Through This Website</h3>
             <p>This website is static HTML hosted on GitHub Pages. We collect minimal data:</p>
@@ -4805,6 +4807,17 @@ Review queue (low-confidence) ────────────────  
             <h3>Cloud Backup (Optional)</h3>
             <p>If you enable cloud backup, encrypted data is uploaded to your chosen cloud provider (e.g., Backblaze, AWS). The cloud provider cannot read your data due to end-to-end encryption. This is your choice.</p>
 
+            <h3>Your Mail</h3>
+            <p>If you add a mail account (on the desktop), Sovereign connects to that account's servers and to no other, with your permission for each server, over an encrypted connection.</p>
+            <ul>
+                <li><strong>Reading:</strong> your mail is fetched and kept encrypted on your device. Sovereign never changes your mailbox on the server, and a message you read is not marked as read there.</li>
+                <li><strong>Sending</strong> (Gmail and Fastmail accounts, from v0.0.15): a message you send goes through your provider's own sending server, which delivers it to its recipients and keeps its own copy, under your provider's privacy policy. Sovereign asks you first when a message holds personal data it knows or finds, or goes to an address you have never written to.</li>
+                <li><strong>On your device only:</strong> a copy of each message you send, and a record of the personal data you sent and to whom (the sharing ledger).</li>
+                <li><strong>Your mail password</strong> is kept encrypted, on that device or, if you choose, on all your devices through your own sync.</li>
+                <li><strong>The assistant</strong> reads your mail only when you ask about mail, and cannot send a message.</li>
+            </ul>
+            <p>Nothing of your mail passes through us.</p>
+
             <h3>Skills with Network Access</h3>
             <p>Some skills (extensions) may request network access. If you grant permission, those skills can connect to external services. Review skill permissions before installing. We are not responsible for skill developer practices.</p>
         </section>
@@ -4912,13 +4925,13 @@ Review queue (low-confidence) ────────────────  
                 </thead>
                 <tbody>
                     <tr>
-                        <td>0.0.14 (current)</td>
+                        <td>0.0.15 (current)</td>
                         <td>2026-12</td>
                         <td>Until the next release</td>
                         <td>Active — fixes land in the next release</td>
                     </tr>
                     <tr>
-                        <td>&lt; 0.0.14</td>
+                        <td>&lt; 0.0.15</td>
                         <td>2025–2026</td>
                         <td>Superseded</td>
                         <td>Unsupported — please upgrade</td>
@@ -5831,7 +5844,7 @@ const ROUTES = {
   '/encryption': { template: 'page-encryption', title: 'Encryption & Key Management — Sovereign GE', description: 'Modern encryption with XChaCha20-Poly1305 and hierarchical key derivation.' },
   '/social-recovery': { template: 'page-social-recovery', title: 'Guardian Social Recovery — Sovereign GE', description: 'Recover your account with trusted people using Shamir secret sharing.' },
   '/spatial-canvas': { template: 'page-spatial-canvas', title: 'Spatial Canvas & Versioning — Sovereign GE', description: 'Your documents on an infinite canvas with automatic versioning.' },
-  '/communications': { template: 'page-communications', title: 'Unified Communications — Sovereign GE', description: 'A contact-centric inbox, built and dormant. Email goes live in a later release; Signal and WhatsApp follow.' },
+  '/communications': { template: 'page-communications', title: 'Unified Communications — Sovereign GE', description: 'A contact-centric inbox. Email is read and sent on the desktop; Signal and WhatsApp are built, not switched on.' },
   '/content-skills': { template: 'page-content-skills', title: 'Content + Skills Architecture — Sovereign GE', description: 'Data ownership through composable tools and graph database.' },
   '/skills': { template: 'page-skills', title: 'Skill System — Sovereign GE', description: 'Composable, sandboxed tools with a WASM plugin runtime and capability-based permissions enforced in code.' },
   '/mobile': { template: 'page-mobile', title: 'Mobile — Sovereign GE', description: 'A touch-first redesign: vertical time axis, swipe-between-lanes, voice input, haptics, and OS share-sheet. iOS 14+ and Android SDK 26+.' },
