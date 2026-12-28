@@ -263,7 +263,8 @@ impl UserProfile {
     }
 
     /// Draws the names this profile lacks, name by name, as [`Self::generated`]
-    /// draws them (C-AREA AR2; the Fable maille by delegation of Céline,
+    /// draws them (C-AREA AR2; decision made by Claude Fable 5.2, based on principles set by the project owner
+    /// (2026-11-14),
     /// DEL-0006): no nickname (`None`) gets one taken from the designation;
     /// a designation is always there (`load` backfills one). A nickname that
     /// is there, even empty, is the user's and is kept. Whether anything was

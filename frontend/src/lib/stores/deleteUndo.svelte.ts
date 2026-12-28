@@ -41,9 +41,6 @@ export const undo = $state({
 	info: null as InfoNotice | null
 });
 
-function message(e: unknown): string {
-	return e instanceof Error ? e.message : String(e);
-}
 
 /** One click on Delete: moves `docId` to the trash and shows the notice
  *  with Undo. When the host answers that it was in the trash already, the
@@ -62,7 +59,9 @@ export async function deleteWithUndo(docId: string, now: number = Date.now()): P
 		undo.info = null;
 		undo.notice = { docId, text: NOTICE_TEXT, shownAt: now };
 	} catch (e) {
-		undo.error = message(e);
+		// C-TALK TK6: the error's own text to the log, a sentence to the screen.
+		console.error('trash_document failed:', e);
+		undo.error = "The document couldn't be moved to the trash. Nothing was changed.";
 	}
 }
 
@@ -88,7 +87,19 @@ export async function undoDelete(now: number = Date.now()): Promise<boolean> {
 		return true;
 	} catch (e) {
 		undo.notice = null;
-		undo.error = message(e);
+		console.error('restore_from_trash failed:', e);
+		// A refusal the person can act on, recognised by comparison and said in the phone's words (C-TALK TK6;
+		// decision made by Claude Fable 5.2, 2026-12-09, based on principles set by the project owner, 2026-11-14).
+		// If the backend's wording moves, this misses and the plain sentence is said.
+		undo.error = threadIsGone(e)
+			? 'Its thread was deleted, so it stays in the trash. Open Settings → Trash to restore it into another thread.'
+			: "The document couldn't be restored here. It is in Settings → Trash.";
 		return false;
 	}
+}
+
+/** Whether the backend refused the restore because the document's thread was deleted: compared, never shown. */
+function threadIsGone(e: unknown): boolean {
+	if (/thread was deleted/i.test(e instanceof Error ? e.message : `${e}`)) return true;
+	return false;
 }

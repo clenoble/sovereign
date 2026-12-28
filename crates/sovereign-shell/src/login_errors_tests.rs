@@ -1,7 +1,7 @@
 //! Login errors say what failed, on the desktop (spec ch. 07, « Login errors say what failed —
-//! contract (LE) », LE2, LE3 and LE5). Specified 2026-11-19 (Céline, through the Fable maille).
-//! Written before the code, by another author: whoever implements the contract makes these pass
-//! without editing this file; a test that looks wrong is reported, not worked around.
+//! contract (LE) », LE2, LE3 and LE5). Specified 2026-11-19 (the project owner, through Claude
+//! Fable 5.2). Written before the code, by another author: whoever implements the contract makes
+//! these pass without editing this file; a test that looks wrong is reported, not worked around.
 //!
 //! What the user reads on the login form:
 //! - a wrong password: « Invalid password »;
@@ -243,7 +243,8 @@ fn database_locked() {
     // On Linux, RocksDB's lock error carries the time the lock was taken and the thread that took
     // it (« lock hold by current process, acquire time N acquiring thread N »). Those depend on the
     // moment, not on the persona, so the two texts are compared with their runs of digits masked
-    // (decided 2026-11-19, the Fable maille, by delegation of Céline). Everything else must match.
+    // (Decision made by Claude Fable 5.2 (2026-11-19), based on principles set by the project owner
+    // (2026-11-14)). Everything else must match.
     assert_eq!(
         digits_masked(&primary),
         digits_masked(&duress),

@@ -5,8 +5,9 @@
 //!   (`{n} personal data to review`); at login a notice says if the queue has
 //!   grown (`Personal data to review` / `{k} more since your last login, {n} in
 //!   all. They wait in the PII dashboard.`), and it yields to every other notice
-//!   due at that login (the Fable maille, by delegation of Céline, 2026-11-17).
-//!   No window opens by itself.
+//!   due at that login (Decision made by Claude Fable 5.2 (2026-11-17), based
+//!   on principles set by the project owner (2026-11-14)). No window opens by
+//!   itself.
 //! - **SW5:** the review window grouped by type, each row's state in words, on
 //!   the row and in the accessibility line; a card shows a token as its label.
 //! - **SW1, when it runs:** after a login once the session is open, and after a

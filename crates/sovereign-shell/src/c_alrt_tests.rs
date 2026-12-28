@@ -763,6 +763,23 @@ fn full(tag: &str, bounds: Rect) -> Full {
     Full { f, alerts, drafts, notes }
 }
 
+/// A group's button as the tree names it (C-READ RD5): « Move all of “{name}” to a thread… », « All of
+/// “{name}” in a new thread… », « Trash all of “{name}” », `shown` being the thread's name as shown.
+fn group_button(a: OrphanAction, shown: &str) -> String {
+    match a {
+        OrphanAction::MoveTo => format!("Move all of \u{201c}{shown}\u{201d} to a thread\u{2026}"),
+        OrphanAction::NewThread => format!("All of \u{201c}{shown}\u{201d} in a new thread\u{2026}"),
+        OrphanAction::Trash => format!("Trash all of \u{201c}{shown}\u{201d}"),
+    }
+}
+
+/// The deleted thread's name as its group's row, « All of “{name}” », shows it.
+fn shown_in_row(row: &str) -> &str {
+    row.strip_prefix("All of \u{201c}")
+        .and_then(|r| r.strip_suffix('\u{201d}'))
+        .unwrap_or_else(|| panic!("setup: the group's row is « All of “{{name}}” »: {row:?}"))
+}
+
 /// What the window draws, top to bottom, as the tree must hold it (AL1 at v2.0.231): the keys line,
 /// held first; then the list: the sentences on refused changes, the alerts or the sentence in their
 /// place, the deleted threads' section or its sentence, the documents that could not be read (their
@@ -793,7 +810,8 @@ fn wants_of(f: &Fx) -> Vec<Want> {
             if n > 1 {
                 w.push(Want::Label(format!("{} ({n} documents)", g.label)));
                 for a in ACTIONS {
-                    w.push(Want::Button(a.group_label().into()));
+                    // In the tree a group's button now carries its thread's name, as its row shows it (C-READ RD5).
+                    w.push(Want::Button(group_button(a, shown_in_row(&g.label))));
                 }
             } else {
                 w.push(Want::MaybeLabel(g.label.clone()));
@@ -1028,7 +1046,8 @@ fn alerts_a_screen_reader_click_on_a_deleted_thread_button_acts_on_its_own_docum
 
     // The group's « Move all to a thread… » and « All in a new thread… ».
     let t = f.tree();
-    f.act(t.button_after(&group_name(&f), OrphanAction::MoveTo.group_label()), Action::Click);
+    // In the tree a group's button now carries its thread's name (C-READ RD5).
+    f.act(t.button_after(&group_name(&f), &group_button(OrphanAction::MoveTo, "Old drafts")), Action::Click);
     assert_eq!(
         f.app.orphan_modal.as_ref().map(|m| m.target.clone()),
         Some(OrphanTarget::Group(drafts.clone())),
@@ -1036,7 +1055,8 @@ fn alerts_a_screen_reader_click_on_a_deleted_thread_button_acts_on_its_own_docum
     );
     f.back_to_alerts();
     let t = f.tree();
-    f.act(t.button_after(&group_name(&f), OrphanAction::NewThread.group_label()), Action::Click);
+    // In the tree a group's button now carries its thread's name (C-READ RD5).
+    f.act(t.button_after(&group_name(&f), &group_button(OrphanAction::NewThread, "Old drafts")), Action::Click);
     assert_eq!(f.app.orphan_prompt_target, Some(OrphanTarget::Group(drafts.clone())), "AL2: « All in a new thread… » for the group");
     f.back_to_alerts();
 
@@ -1053,7 +1073,8 @@ fn alerts_a_screen_reader_click_on_a_deleted_thread_button_acts_on_its_own_docum
 
     // « Trash all » on the group.
     let t = f.tree();
-    f.act(t.button_after(&group_name(&f), OrphanAction::Trash.group_label()), Action::Click);
+    // In the tree a group's button now carries its thread's name (C-READ RD5).
+    f.act(t.button_after(&group_name(&f), &group_button(OrphanAction::Trash, "Old drafts")), Action::Click);
     for id in &dd {
         assert!(f.trashed(id), "AL2: « Trash all » trashes each document of the group ({id})");
     }

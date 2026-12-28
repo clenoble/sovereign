@@ -54,6 +54,31 @@ impl EmailChannel {
 
     /// Where the gate's refusal of a connection is kept, so that the host can put a new authority
     /// to her (LG4) instead of a sentence.
+    /// The gate, the persona and the account's consent, when the account is reached through the gate.
+    pub(crate) fn gate_parts(&self) -> Option<&(Arc<crate::gate::Gate>, sovereign_core::auth::PersonaKind, crate::gate::ConsentId)> {
+        self.gate.as_ref()
+    }
+
+    pub(crate) fn mail_store_ref(&self) -> Option<&crate::mail::MailStore> {
+        self.mail_store.as_ref()
+    }
+
+    pub(crate) fn config_ref(&self) -> &EmailAccountConfig {
+        &self.config
+    }
+
+    pub(crate) fn mail_ingest_ref(&self) -> Option<&dyn crate::pii_hook::MailIngestHook> {
+        self.mail_ingest.as_deref()
+    }
+
+    pub(crate) fn password_str(&self) -> &str {
+        self.password.as_str()
+    }
+
+    pub(crate) fn db_ref(&self) -> &Arc<dyn GraphDB> {
+        &self.db
+    }
+
     pub fn with_refusal_slot(mut self, slot: Arc<std::sync::Mutex<Option<crate::gate::Refusal>>>) -> Self {
         self.refusal = Some(slot);
         self
@@ -113,7 +138,7 @@ impl EmailChannel {
 
     /// An IMAP session, asked of the gate (TLS from the first byte, both validations passed),
     /// greeted and logged in.
-        async fn imap_session(&self) -> Result<async_imap::Session<crate::gate::GateStream>, CommsError> {
+        async fn imap_session(&self) -> Result<async_imap::Session<super::imap_bound::MailStream>, CommsError> {
         let (gate, persona, consent) = self
             .gate
             .as_ref()
@@ -136,7 +161,8 @@ impl EmailChannel {
                 return Err(CommsError::NotConnected(said));
             }
         };
-        let mut client = async_imap::Client::new(stream);
+        // CM8b: what the server sends is read within bounds before the library reads it.
+        let mut client = async_imap::Client::new(super::imap_bound::Bounded::new(stream));
         client
             .read_response()
             .await
@@ -218,6 +244,21 @@ impl CommunicationChannel for EmailChannel {
             )
             .await;
             let _ = session.logout().await;
+            // A message kept at the send whose provider's copy came takes its place with what she
+            // added to it (C-SEND SN8): her filing goes to the copy.
+            let replaced = store.take_replaced();
+            if !replaced.is_empty() {
+                let additions = crate::mail::MailAdditions::new(self.db.clone());
+                if let Ok(read) = additions.read().await {
+                    for (old, new) in replaced {
+                        if let Some(thread) = read.message_filing(&old) {
+                            if additions.file_message(&new, &thread).await.is_ok() {
+                                let _ = additions.unfile_message(&old).await;
+                            }
+                        }
+                    }
+                }
+            }
             let new_messages = result?;
             Ok(SyncResult { new_messages, updated_conversations: 0, new_contacts: 0 })
         }

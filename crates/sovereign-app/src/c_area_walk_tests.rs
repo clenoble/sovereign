@@ -46,8 +46,7 @@
 //!   the default test build has not) and `generate_pair_qr` takes a
 //!   `Webview`: not driven, a failure.
 //!
-//! **Second round (2026-11-14, claude-coord from-windows/0241 and
-//! from-fable-2nde-position/0016):**
+//! **Second round (2026-11-14):**
 //! - AR1's commands test is a ratchet: the 93 commands not driven yet are
 //!   named in [`NOT_DRIVEN_YET`]; a new undriven one, or a listed one driven
 //!   or unregistered, fails.
@@ -74,10 +73,9 @@
 //! cannot pair; AR2 follows v2.0.79's table (« written once, by whichever
 //! persona logs in first »).
 //!
-//! **Fourth round (2026-11-14, from-fable-2nde-position/0019 §2, spec
-//! v2.0.78):** AR2 follows the spec's verdict table ([`VERDICTS`]); a second
-//! order of setup, a fresh account whose first login is the duress one
-//! (`store_only`, then the walk), for AR1 and AR2.
+//! **Fourth round (2026-11-14, spec v2.0.78):** AR2 follows the spec's verdict
+//! table ([`VERDICTS`]); a second order of setup, a fresh account whose first
+//! login is the duress one (`store_only`, then the walk), for AR1 and AR2.
 //!
 //! **Third round (2026-11-14):** the AR3 seams are signatures (their
 //! bodies are the implementer's), so `ar3_seams` compiles and fails; open
@@ -160,7 +158,7 @@ const VERDICTS: &[(&str, Verdict, &str)] = &[
     ("recovery/", Verdict::PrimaryOnly, "an access recovery in progress, before any login; a duress session neither reads nor writes it"),
     // v11, v12: the recovery store is the four `crypto/` files of
     // `sovereign_crypto::recovery_store` on both hosts (`setup::recovery_store`
-    // here); `recovery/` is an access recovery in progress (from-fable-2nde-position/0066).
+    // here); `recovery/` is an access recovery in progress.
     ("crypto/recovery_card.json", Verdict::PrimaryOnly, "the recovery store: guardian recovery belongs to the primary; a duress session neither reads nor writes it, and its decoy answers as a persona with no roster"),
     ("crypto/recovery_roster.enc", Verdict::PrimaryOnly, "the recovery store: guardian recovery belongs to the primary; a duress session neither reads nor writes it, and its decoy answers as a persona with no roster"),
     ("crypto/recovery.bundle", Verdict::PrimaryOnly, "the recovery store: guardian recovery belongs to the primary; a duress session neither reads nor writes it, and its decoy answers as a persona with no roster"),
@@ -754,7 +752,7 @@ fn child_setup() {
     std::mem::forget((st, rx));
 }
 
-/// The second order's account (from-fable-2nde-position/0019 §2): what
+/// The second order's account (fourth round): what
 /// `complete_onboarding` writes before it installs a session — `auth.store`,
 /// then the salt — and nothing else: a setup killed right after the store, as
 /// `lot1_onboarding_tests` makes it. Its first login is the walk's, with the
@@ -1253,7 +1251,7 @@ const NOT_DRIVEN_IN_THIS_BUILD: &[&str] = &["begin_guardian_enrollment", "same_n
 const NOT_DRIVEN_IN_THIS_BUILD: &[&str] = &[];
 
 /// AR1 (phone): the commands of a session the walk cannot drive yet, **named**
-/// (from-fable-2nde-position/0016: the ratchet form of AR8). The test fails
+/// (second round: the ratchet form of AR8). The test fails
 /// when a command is not driven and not here, when one here is driven, or
 /// when one here is no longer registered: the list only shrinks, by hand,
 /// with the commands that become driven. Order is not the test author's to
@@ -1497,7 +1495,7 @@ fn ar2_app_every_shared_file_has_its_verdict_and_keeps_it() {
     assert!(problems.is_empty(), "C-AREA AR2 (phone):\n  {}", problems.join("\n  "));
 }
 
-/// AR1 in the second order (from-fable-2nde-position/0019 §2): a fresh
+/// AR1 in the second order (fourth round): a fresh
 /// profile whose first login is the duress one, with no primary session
 /// before it (the account as a setup interrupted right after the store
 /// leaves it). What the first login writes is caught here, not in the
@@ -1717,7 +1715,7 @@ fn report_node(st: &AppState, phase: &str, before: &NodeTx) {
 }
 
 /// How many rows the session's store met and could not decrypt (open vs
-/// write, from-fable-2nde-position/0017 §1), or why it is not known.
+/// write, third round), or why it is not known.
 fn unreadable(st: &AppState) -> String {
     let docs = match block(st.docs()) {
         Ok(d) => d,
@@ -2242,7 +2240,7 @@ fn ar4_app_at_every_switch_the_duress_session_runs_no_node_and_the_primary_its_o
 }
 
 /// The one stated exception to AR4's « after the switch, no file of the primary's changes » (the C-AREA
-/// test author, 2026-11-14, on the L1c implementer's measure, claude-coord from-windows/0263):
+/// test author, 2026-11-14, on the L1c implementer's measure):
 /// - **with the RocksDB engine (the desktop feature set),** SurrealDB 2.6.5 never releases a RocksDB
 ///   store inside the process. After an in-process switch, its own housekeeping (a node heartbeat
 ///   every 3 s, a compaction lease every 5 s) writes the primary store's files under
@@ -2425,7 +2423,7 @@ fn ar3_app_a_list_that_fails_to_decrypt_is_kept() {
 }
 
 /// AR3 on the phone, through the session-level functions under the pairing
-/// commands (claude-coord from-windows/0241 (a), 0242): their signatures are
+/// commands (second and third rounds): their signatures are
 /// the test author's, their bodies the implementer's.
 /// - `generate_pair_qr_in(&AppState)`: a duress session arms an offer, a
 ///   second node pairs, and the primary's list keeps its bytes;
@@ -2589,9 +2587,7 @@ fn ciphertext_at(text: &str) -> Option<usize> {
 
 // =========================================================== l1c-tests-v7
 
-/// **Seventh round (`l1c-tests-v7`, 2026-11-14; spec v2.0.87-88, ch. 07, AR2;
-/// claude-coord from-fable-2nde-position/0037, 0038, 0039, from-windows/0267,
-/// from-laptop/0261).**
+/// **Seventh round (`l1c-tests-v7`, 2026-11-14; spec v2.0.87-88, ch. 07, AR2).**
 ///
 /// - **Before any login, on a device that has an account** (v2.0.87-88: « no
 ///   command answers or writes a persona's identity, on either host. A
@@ -3004,7 +3000,7 @@ mod v7 {
         );
     }
 
-    /// AR2 (v2.0.88, from-fable-2nde-position/0038): on a device that has an
+    /// AR2 (v2.0.88): on a device that has an
     /// account, `onboarding_designation` is refused before any login and
     /// inside a duress session, and in neither case changes a file.
     #[test]
@@ -3051,7 +3047,7 @@ mod v7 {
         );
     }
 
-    /// AR2 (v2.0.88, from-fable-2nde-position/0039): « A check that reads no
+    /// AR2 (v2.0.88): « A check that reads no
     /// file and names no persona still answers: the new password's policy,
     /// which recovery uses from the login screen. » Before any login, on a
     /// device that has an account, `validate_password_policy` answers, and
@@ -3108,10 +3104,11 @@ mod v7 {
         );
     }
 
-    /// v9, DEL-0010 (the Fable maille, by delegation of Céline, 2026-11-14:
-    /// « (not set) », as the primary's; the file left as it is), on the phone,
-    /// where `identity_profile` returns the read error instead. The duress
-    /// persona's identity file is made unreadable; in a duress session,
+    /// v9, DEL-0010 (Decision made by Claude Fable 5.2 (2026-11-14), based on
+    /// principles set by the project owner (2026-11-14): « (not set) », as the
+    /// primary's; the file left as it is), on the phone, where
+    /// `identity_profile` returns the read error instead. The duress persona's
+    /// identity file is made unreadable; in a duress session,
     /// `get_profile` twice: neither answer holds anything of the primary's,
     /// the two answers are the same (no designation drawn at each reading),
     /// and the file is byte for byte as it was.
@@ -3207,8 +3204,7 @@ mod v7 {
 
 // ========================================================== l1c-tests-v10
 
-/// **Tenth round (`l1c-tests-v10`, 2026-11-15; claude-coord
-/// from-fable-2nde-position/0062, from-windows/0302, from-laptop/0285).**
+/// **Tenth round (`l1c-tests-v10`, 2026-11-15).**
 /// Ch. 07, *After login* (Céline, 2026-10-17): in a duress session, guardian
 /// enrollment « appears to work, waits for the guardian, and never
 /// completes »; AR4: « Guardian enrollment keeps its decoy waiting screen. »
@@ -3310,8 +3306,7 @@ mod v10 {
     const CARD_OWNER_TAG: &str = "walk-v11-owner-tag-of-the-primary";
     const CARD_GUARDIAN: &str = "12D3KooWWalkV11PrimarysEnrolledGuardianPeer";
 
-    /// v11 (from-fable-2nde-position/0063, from-windows/0303,
-    /// from-laptop/0288): the run's primary holds a recovery card naming one
+    /// v11: the run's primary holds a recovery card naming one
     /// enrolled guardian, in the form and place the real store writes it
     /// (`RecoveryStore::write_recovery_card`: `serde_json::to_vec_pretty` of a
     /// `RecoveryCard`, at `crypto/recovery_card.json`; plain JSON, read before

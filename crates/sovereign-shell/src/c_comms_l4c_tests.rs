@@ -28,7 +28,9 @@
 //! - « What the form says, in Sovereign's words, before she adds: for a server whose provider's
 //!   identifier is not known, « Sovereign does not know how {server} checks senders, so all its mail
 //!   will be in « Not recognized ». » (CM24); […] for a server on her own network, that it is not
-//!   reached in v0.0.14 (LG5). »
+//!   reached in v0.0.14 (LG5). » From v0.0.15 the sentence names no version: « {server} is on your own network.
+//!   Sovereign does not reach mail servers there. » (Decision made by Claude Fable 5.2 (2026-12-11), based on
+//!   principles set by the project owner (2026-11-14).)
 //! - « Adding is her consent (LG2): the account's consent is written when she presses « Add », and
 //!   only then. Nothing else writes a consent, a fetch included. »
 //! - « A password removed elsewhere (CM22): the account's line says « The password is no longer
@@ -56,7 +58,7 @@
 //!   typed. A line of the form says its keys (SQ4). »
 //!
 //! **Tests that carry the contract's exact words** (a word changed in the contract changes them):
-//! every constant below, under « The contract's words ». The project's other maille may still
+//! every constant below, under « The contract's words ». The project's other instance may still
 //! change a word; each is in one place here.
 //!
 //! **Not held here, and why:**
@@ -175,8 +177,9 @@ fn authority_title(server: &str) -> String {
     format!("{server} presented another authority")
 }
 
-/// LG5's own word for a server on her network (« it is not reached in v0.0.14 »).
-const NOT_REACHED: &str = "not reached";
+/// LG5's own words for a server on her network, compared in lower case (« Sovereign does not reach mail servers
+/// there. », no version since v0.0.15).
+const NOT_REACHED: &str = "does not reach mail servers there";
 
 // ======================================================================= fixtures
 
@@ -856,8 +859,8 @@ mod scenarios {
         done(app);
     }
 
-    /// CM26 (LG5): « for a server on her own network, that it is not reached in v0.0.14 ». A private
-    /// address says it; a public name does not.
+    /// CM26 (LG5): « for a server on her own network », « Sovereign does not reach mail servers there ». A
+    /// private address says it; a public name does not.
     pub(super) fn cm26_a_server_on_her_own_network_is_said_not_reached() {
         let (mut app, _) = unlocked_with_mail("l4c-own-network");
         open_adding(&mut app);

@@ -263,7 +263,7 @@ impl PairSecrets {
 /// enrollment — filters its `PairingOffer`/`GuardianEnrollOffer` dial hints
 /// through this one copy, so the filtering can never drift between them.
 /// (Consolidated here from a `sovereign-app`-private copy after the four-way
-/// scatter was found; see coord `from-windows/0059`.)
+/// scatter was found by the release owner's reading.)
 pub fn is_routable_listen_addr(addr: &str) -> bool {
     !(addr.contains("/ip4/127.")
         || addr.contains("/ip4/0.0.0.0/")

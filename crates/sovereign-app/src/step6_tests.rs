@@ -1,6 +1,6 @@
 //! C-DOC adoption step 6, **M5 — the decoy is seeded in the new format**
 //! (`doc/plans/C-DOC-adoption.md`, *Step 6*, "Settled after the test
-//! author's report", 2026-10-18; PANDA2's review points, claude-coord 0112).
+//! author's report", 2026-10-18; a reviewer's points).
 //! Written before the code, by another author: whoever implements step 6 makes
 //! these pass without editing this file.
 //!
@@ -138,7 +138,7 @@ async fn m5_the_seeded_decoy_rows_keep_spread_dates() {
 }
 
 /// Every place that seeds a decoy goes through the one seed function: the four
-/// callers PANDA2 listed (onboarding pre-seed and first duress login in
+/// callers the review listed (onboarding pre-seed and first duress login in
 /// `auth.rs`, `recovery.rs`, `access_recovery.rs`) call it, and no other
 /// production file does. (No other writer of decoy documents exists: the
 /// writers gate in `sovereign-docformat/tests/readers_gate.rs` allows

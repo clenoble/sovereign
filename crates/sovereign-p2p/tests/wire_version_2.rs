@@ -27,7 +27,7 @@
 //! the one to update." The plan says which side is older
 //! (`blocked_old_peer`, `this_device_older`).
 //!
-//! v2.0.91 (Fable 0041, laptop 0264, 0265; the announcement of v2.0.90
+//! v2.0.91 (after two readings; the announcement of v2.0.90
 //! withdrawn): "The answering side judges by the request it answers, whichever
 //! side started the round. The two requests that carry documents [...] carry
 //! the requester's wire version. A request built by v0.0.12 has no such field,

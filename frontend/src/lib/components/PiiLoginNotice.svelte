@@ -1,7 +1,8 @@
 <script lang="ts">
 	/** C-SWEEP SW6 on the phone (spec ch. 09, lot LS(a)): the notice at login,
 	 *  from `piiLoginNotice` (`$lib/stores/piiReview.svelte`), in a `status`
-	 *  region (the Fable maille, by delegation of Céline, 2026-11-17), with an
+	 *  region (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project owner
+	 *  (2026-11-14)), with an
 	 *  « OK » button that closes it. Nothing is shown when there is no notice.
 	 *
 	 *  Signature by the test author of lot LS(a); the body is the implementer's. */

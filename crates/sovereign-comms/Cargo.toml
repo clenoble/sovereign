@@ -7,6 +7,8 @@ description = "Unified communications: channel abstraction, sync engine, and pro
 [dependencies]
 sovereign-core = { workspace = true }
 sovereign-db = { workspace = true }
+# CM29: mail's own files are written by the protected helper (ch. 07, Private file writes).
+sovereign-crypto = { workspace = true }
 tokio = { workspace = true }
 async-trait = { workspace = true }
 anyhow = { workspace = true }
@@ -22,6 +24,9 @@ zeroize = { version = "1.8", features = ["zeroize_derive"] }
 # spec ch. 02, LG), which validates TLS itself (normal validation, then the provider's pinned roots).
 async-imap = { version = "0.11", default-features = false, features = ["runtime-tokio"], optional = true }
 mailparse = { version = "0.16", optional = true }
+# C-SEND SN1: sending's library, its default features off and its `tracing` feature never on, so that
+# nothing of the conversation with the submission server can be logged. It is given the gate's stream.
+lettre = { version = "0.11.26", default-features = false, features = ["tokio1", "smtp-transport", "builder"], optional = true }
 encoding_rs = { workspace = true, optional = true }
 base64 = { workspace = true, optional = true }
 futures = { version = "0.3", optional = true }
@@ -44,7 +49,7 @@ reqwest = { version = "0.13", features = ["json"], optional = true }
 
 [features]
 default = []
-email = ["async-imap", "mailparse", "encoding_rs", "base64", "futures", "rustls", "tokio-rustls", "rustls-webpki", "rustls-native-certs", "x509-parser", "chacha20poly1305", "uuid", "hmac", "sha2"]
+email = ["async-imap", "mailparse", "lettre", "encoding_rs", "base64", "futures", "rustls", "tokio-rustls", "rustls-webpki", "rustls-native-certs", "x509-parser", "chacha20poly1305", "uuid", "hmac", "sha2"]
 signal = ["presage", "presage-store-sqlite", "futures"]
 whatsapp = ["reqwest"]
 

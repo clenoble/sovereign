@@ -1268,6 +1268,19 @@ pub struct ShareRecord {
     /// is plaintext or absent.
     #[serde(default)]
     pub via_url_nonce: Option<String>,
+    /// The recipient's address, normalised, for an entry no contact holds: a message sent to an
+    /// address the ledger cannot tie to anyone (ch. 13, C-SEND SN8). The encrypted store seals it
+    /// at rest, as it seals `via_url`.
+    #[serde(default)]
+    pub to_address: Option<String>,
+    /// Base64 XChaCha20 nonce paired with an encrypted `to_address`. None = plaintext or absent.
+    #[serde(default)]
+    pub to_address_nonce: Option<String>,
+    /// The send that disclosed it was not confirmed: the server's last answer did not come, so the
+    /// disclosure may have happened (ch. 13, C-SEND SN8 and SN9). False for every entry written
+    /// before it existed.
+    #[serde(default)]
+    pub not_confirmed: bool,
 }
 
 impl ShareRecord {
@@ -1417,6 +1430,9 @@ mod tests {
             shared_at: Utc::now(),
             channel: ShareChannel::Web,
             via_url_nonce: None,
+            to_address: None,
+            to_address_nonce: None,
+            not_confirmed: false,
         };
         let json = serde_json::to_string(&rec).unwrap();
         let back: ShareRecord = serde_json::from_str(&json).unwrap();

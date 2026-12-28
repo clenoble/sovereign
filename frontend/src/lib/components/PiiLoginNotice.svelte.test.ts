@@ -1,6 +1,7 @@
 /** C-SWEEP SW6 on the phone (spec ch. 09, lot LS(a)): the notice at login,
- *  in the Fable maille's words, in a `status` region (the Fable maille, by
- *  delegation of Céline, 2026-11-17); « OK » closes it. Whether it shows is
+ *  in Claude Fable 5.2's words, in a `status` region (Decision made by
+ *  Claude Fable 5.2 (2026-11-17), based on principles set by the project
+ *  owner (2026-11-14)); « OK » closes it. Whether it shows is
  *  the store's (`piiReview.svelte.test.ts`: it yields to the other notices).
  *
  *  Written before the code by the test author of lot LS(a); the implementer

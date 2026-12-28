@@ -670,40 +670,6 @@ fn host_the_shell_opens_no_mail_connection_of_its_own() {
 
 // ======================================================================= CM23
 
-/// Names of compose and send in the shell's code (the « Compose » of the window on top is matched
-/// as a whole word).
-const COMPOSE_OR_SEND: &[&str] = &[
-    "compose_form",
-    "ComposeForm",
-    "open_compose",
-    "compose_send",
-    "handle_compose_click",
-    "OutgoingMessage",
-    "send_email",
-    "send_message(",
-    "SmtpTransport",
-    "lettre",
-];
-
-fn names_compose_or_send(code: &str) -> bool {
-    if COMPOSE_OR_SEND.iter().any(|p| code.contains(p)) {
-        return true;
-    }
-    let b = code.as_bytes();
-    let mut from = 0;
-    while let Some(o) = code[from..].find("Compose") {
-        let i = from + o;
-        let before = i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_');
-        let j = i + "Compose".len();
-        let after = j >= b.len() || !(b[j].is_ascii_alphanumeric() || b[j] == b'_');
-        if before && after {
-            return true;
-        }
-        from = j;
-    }
-    false
-}
-
 /// The shell's features no build turns on: declared in its `Cargo.toml`, not in `default`, named by
 /// no build or release script.
 fn features_off() -> Vec<String> {
@@ -839,32 +805,11 @@ fn files_off(srcs: &[Source], off: &[String]) -> BTreeSet<String> {
     out
 }
 
-/// CM23: « compose and send stay compiled off and unreachable (through v0.0.13 one constant gated all
-/// four) ». No line of the shell's compiled code names compose or send.
-#[test]
-fn cm23_compose_and_send_are_compiled_off_in_the_shell() {
-    let srcs = sources();
-    let off = features_off();
-    let whole = files_off(&srcs, &off);
-    let mut compiled = Vec::new();
-    for s in &srcs {
-        if whole.contains(&s.rel) {
-            continue;
-        }
-        let depth = depths(&s.code);
-        for (i, l) in s.code.iter().enumerate() {
-            if names_compose_or_send(l) && !compiled_off(s, i, &off, &depth) {
-                compiled.push(format!("src/{}:{}: {}", s.rel, i + 1, l.trim()));
-            }
-        }
-    }
-    assert!(
-        compiled.is_empty(),
-        "CM23: compose or send is compiled into the shell ({} lines; features off in every build: {off:?}):\n{}",
-        compiled.len(),
-        compiled.join("\n")
-    );
-}
+// CM23 since v2.0.276: compose and send are no longer compiled off; from v0.0.15 a switch of their own
+// turns them on (C-SEND SN1). That they cannot be reached while that switch is off, as it ships, is held
+// in the shell by its behaviour, through the tree and the keys:
+// `c_send_shell_tests::cm23_with_sendings_own_switch_off_compose_and_send_cannot_be_reached`; that the
+// switch agrees with the release's record, by `sovereign-comms`'s `mail_send_release_check`.
 
 /// The versions of `name` in a `Cargo.lock`'s text.
 fn locked_versions(lock: &str, name: &str) -> Vec<String> {

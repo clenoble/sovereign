@@ -30,7 +30,8 @@
 			canvasRefresh();
 			app.pendingShare = null;
 		} catch (e) {
-			error = String(e);
+			console.error('receive_shared_content failed:', e);
+			error = "What was shared couldn't be saved. Nothing was added.";
 		} finally {
 			saving = false;
 		}

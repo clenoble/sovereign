@@ -50,7 +50,8 @@
 		try {
 			rows[rowIdx].value = await generatePassword();
 		} catch (e) {
-			error = `Generate failed: ${e}`;
+			console.error('generate_password failed:', e);
+			error = "A password couldn't be generated.";
 		}
 	}
 
@@ -81,7 +82,8 @@
 			await loadPii();
 			await refreshPiiRecords();
 		} catch (e) {
-			error = String(e);
+			console.error('signup capture failed:', e);
+			error = "The sign-up couldn't be saved.";
 		} finally {
 			submitting = false;
 		}

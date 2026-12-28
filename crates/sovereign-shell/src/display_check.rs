@@ -1,7 +1,7 @@
 //! Refusing to start with a plain sentence, instead of a panic, when no window
 //! can be opened. One form, on stderr, then exit code 1:
-//! `Sovereign cannot start: {reason}` (the Fable maille, by delegation of
-//! Céline, 2026-11-16).
+//! `Sovereign cannot start: {reason}` (decision made by Claude Fable 5.2 (2026-11-16), based on principles set by
+//! the project owner (2026-11-14)).
 //!
 //! On Linux under X11, winit 0.30 loads `libxkbcommon-x11` through
 //! `xkbcommon-dl`, whose loader panics when the library cannot be loaded. When
@@ -36,7 +36,8 @@ pub fn no_graphical_session(error: &dyn std::fmt::Display) -> String {
 
 /// The sentence for an event loop that failed. The backend rule only chooses
 /// the words; `EventLoop::new()` stays the judge of whether a start is
-/// possible (the Fable maille, by delegation of Céline, 2026-11-16).
+/// possible (decision made by Claude Fable 5.2 (2026-11-16), based on principles set by the project owner
+/// (2026-11-14)).
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn event_loop_failure(backend: Backend, error: &dyn std::fmt::Display) -> String {
     match backend {

@@ -186,8 +186,17 @@ pub fn doc_error_message(e: &DocError) -> String {
         DocError::Purged(_) | DocError::NotFound(_) => "This document no longer exists.".into(),
         DocError::VersionRefused { reason, .. } => format!("This version can't be restored: {reason}."),
         DocError::MoveRefused(why) => why.clone(),
-        other => format!("The document couldn't be saved ({other})."),
+        // C-READ RD1: the error's own text goes to the log, never into the sentence a notice shows.
+        unsaid => {
+            log_unsaid(unsaid);
+            "The document couldn't be saved.".into()
+        }
     }
+}
+
+/// What `doc_error_message` does not say, kept in the log.
+fn log_unsaid(e: &DocError) {
+    tracing::warn!("a document's change failed: {e}");
 }
 
 // --------------------------------------------------------------- creating --

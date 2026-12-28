@@ -364,7 +364,15 @@ fn install_fake_model(app: &mut App, answer: String) {
     let db = app.db.clone().expect("unlocked: a store");
     let generate: Arc<dyn Fn(&str, u32) -> anyhow::Result<String> + Send + Sync> =
         Arc::new(move |_prompt: &str, _max: u32| Ok(answer.clone()));
-    let paths = crate::crypto::orchestrator_state_paths(app.persona);
+    // Each orchestrator of these tests keeps its state in a folder of its own. In the shared one, the approvals
+    // of every test in the run were counted together in its trust state, and past five in a row a `restore` was
+    // approved by earned trust with no question shown, so a test that waits for the question waited in vain (two
+    // failures in ten runs, 2026-12-19). What these tests hold is the question and the window, not earned trust.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let mut paths = crate::crypto::orchestrator_state_paths(app.persona);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    paths.dir = paths.dir.join(format!("host-open-test-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&paths.dir).expect("setup: the orchestrator's own folder");
     let mut o = Orchestrator::for_host_tests_with_model(db, app.orch_tx.clone(), paths, 4096, generate);
     let (orch, dc, ic, ak, docs) = (
         app.orch.clone(),

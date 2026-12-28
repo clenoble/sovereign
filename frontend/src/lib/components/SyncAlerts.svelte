@@ -146,7 +146,8 @@
 			await reloadOrphans();
 			await refreshCanvas();
 		} catch (e) {
-			error = `Nothing was changed: ${e}`;
+			console.error('orphan resolution failed:', e);
+			error = 'Nothing was changed.';
 			await reloadOrphans();
 		} finally {
 			busy = null;
@@ -208,7 +209,8 @@
 			await dismissSyncAlert(a.docId);
 			removeAlert(a.docId);
 		} catch (e) {
-			error = `The alert could not be dismissed: ${e}`;
+			console.error('dismiss_sync_alert failed:', e);
+			error = 'The alert could not be dismissed.';
 		} finally {
 			busy = null;
 		}
@@ -225,7 +227,8 @@
 			if (said) notRestored = { id: v.id, text: said };
 			else removePreviousValue(v.id);
 		} catch (e) {
-			error = `The previous value could not be restored: ${e}`;
+			console.error('restore_previous_value failed:', e);
+			error = 'The previous value could not be restored.';
 		} finally {
 			busy = null;
 		}
@@ -238,7 +241,8 @@
 			await forgetPreviousValue(v.id);
 			removePreviousValue(v.id);
 		} catch (e) {
-			error = `The item could not be removed from the list: ${e}`;
+			console.error('forget_previous_value failed:', e);
+			error = 'The item could not be removed from the list.';
 		} finally {
 			busy = null;
 		}
@@ -270,12 +274,12 @@
 		{/if}
 		{#each failed as sentence (sentence)}
 			<!-- A list that could not be read is a failure, said as the app says
-			     every failure (role="alert"; the Fable maille, by delegation of
-			     Céline, 2026-11-17). -->
+			     every failure (role="alert"; decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the
+			     project owner (2026-11-14)). -->
 			<div class="notice failed" role="alert">
 				<span class="notice-text">{sentence}</span>
-				<!-- No separate label: the visible words are the name (WCAG 2.5.3; the
-				     Fable maille, by delegation of Céline, 2026-11-17). -->
+				<!-- No separate label: the visible words are the name (WCAG 2.5.3; decision made by Claude Fable 5.2
+				     (2026-11-17), based on principles set by the project owner (2026-11-14)). -->
 				<button class="notice-btn" onclick={open} aria-haspopup="dialog">
 					Open Alerts
 				</button>

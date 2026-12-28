@@ -18,13 +18,15 @@
 //! record (`undo_log`) to find the request id of an action that showed no
 //! proposal; it then undoes through `Orchestrator::undo`.
 //!
-//! The words are the contract's, compared whole (the Fable maille, by
-//! delegation of Céline, 2026-11-17). With one document, « ({n} documents stay
-//! in '{from}') » reads « (1 document stays in '{from}') »: the test author's
-//! reading in v1, agreed by the Fable maille (2026-11-17).
+//! The words are the contract's, compared whole (Decision made by Claude Fable
+//! 5.2 (2026-11-17), based on principles set by the project owner
+//! (2026-11-14)). With one document, « ({n} documents stay in '{from}') » reads
+//! « (1 document stays in '{from}') »: the test author's reading in v1, agreed
+//! by Claude Fable 5.2 (2026-11-17).
 //!
-//! b1-tests-v2 adds what the model is shown of an ended thread (the Fable
-//! maille, by delegation of Céline, 2026-11-17): `list_threads` lists it with
+//! b1-tests-v2 adds what the model is shown of an ended thread (Decision made
+//! by Claude Fable 5.2 (2026-11-17), based on principles set by the project
+//! owner (2026-11-14)): `list_threads` lists it with
 //! its mark, « - {name} ({n} documents; merged into '{target}' on
 //! {YYYY-MM-DD}) »; the workspace context names live threads only, and counts
 //! all threads.
@@ -452,8 +454,9 @@ async fn mg3_a_skills_duplicate_goes_to_the_live_end() {
 /// « - {name} ({n} documents; merged into '{target}' on {YYYY-MM-DD}) »
 const LISTED_ENDED: &str = "- {name} ({n} documents; merged into '{target}' on {date})";
 
-/// MG3 and MG5, what the model is shown (b1-tests-v2; the Fable maille, by
-/// delegation of Céline, 2026-11-17): the `list_threads` tool lists an ended
+/// MG3 and MG5, what the model is shown (b1-tests-v2; Decision made by Claude
+/// Fable 5.2 (2026-11-17), based on principles set by the project owner
+/// (2026-11-14)): the `list_threads` tool lists an ended
 /// thread with its mark — « - {name} ({n} documents; merged into '{target}' on
 /// {YYYY-MM-DD}) », the day in local time — so that the model can say what it
 /// holds and undo the merge by name; a live thread keeps today's line.
@@ -481,9 +484,10 @@ async fn mg3_list_threads_lists_an_ended_thread_with_its_mark() {
     assert_eq!(lines.len(), 2, "one line per thread: {lines:?}");
 }
 
-/// MG3 (b1-tests-v2; the Fable maille, by delegation of Céline, 2026-11-17):
-/// « The workspace context names live threads only; its count is of all
-/// threads » — the names are what the model places documents in.
+/// MG3 (b1-tests-v2; Decision made by Claude Fable 5.2 (2026-11-17), based on
+/// principles set by the project owner (2026-11-14)): « The workspace context
+/// names live threads only; its count is of all threads » — the names are what
+/// the model places documents in.
 ///
 /// Red today: the merge deletes Garden (the setup's check fails first).
 #[tokio::test]

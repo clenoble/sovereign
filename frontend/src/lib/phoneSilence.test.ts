@@ -1,7 +1,8 @@
-/** v0.0.13 rc2 (Céline, 2026-11-20; the way decided by the Fable maille, by delegation of Céline, the
- *  same day; its seam proposed by the implementer before this test): on the phone, the page writes
- *  nothing to the system log. On Android the web view sends every console message and every uncaught
- *  error to the system log, which USB debugging, a bug report or a forensic tool can read.
+/** v0.0.13 rc2 (the project owner, 2026-11-20; the way: Decision made by Claude Fable 5.2
+ *  (2026-11-20), based on principles set by the project owner (2026-11-14); its seam proposed by
+ *  the implementer before this test): on the phone, the page writes nothing to the system log. On
+ *  Android the web view sends every console message and every uncaught error to the system log,
+ *  which USB debugging, a bug report or a forensic tool can read.
  *
  *  The page's first code is `static/phone-silence.js`, a classic script, the first element of
  *  `<head>` in `src/app.html` (the CSP allows `script-src 'self'`, not an inline script). On a phone

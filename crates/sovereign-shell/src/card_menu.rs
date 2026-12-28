@@ -113,6 +113,10 @@ fn gone_message(e: &DocError) -> String {
     match e {
         DocError::Purged(_) | DocError::NotFound(_) => "This document no longer exists. Nothing was changed.".into(),
         DocError::InTrash(_) => "This document is already in the trash. Nothing was changed.".into(),
-        other => format!("The document couldn't be moved to the trash ({other}). Nothing was changed."),
+        other => {
+            // C-READ RD1: the error to the log, a sentence to the notice.
+            tracing::warn!("a document couldn't be moved to the trash: {other}");
+            "The document couldn't be moved to the trash. Nothing was changed.".into()
+        }
     }
 }

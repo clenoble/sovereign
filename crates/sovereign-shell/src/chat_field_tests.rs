@@ -1,6 +1,6 @@
 //! v0.0.12 item 21 — the chat composer and the search field are real text
 //! fields (`doc/plans/V0012-item21-composer.md`, contract K1–K8, amended
-//! 2026-10-23 on the laptop's 0130: K3b, K7, K8, the test seam).
+//! 2026-10-23: K3b, K7, K8, the test seam).
 //!
 //! Written before the code, by another author than the implementer: whoever
 //! builds item 21 makes these pass without editing this file. A real input

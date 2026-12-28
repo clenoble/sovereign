@@ -8,18 +8,23 @@
 //! `Orchestrator::set_mail_source`.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use sovereign_comms::channel::CommunicationChannel;
 use sovereign_comms::channels::email::EmailChannel;
 use sovereign_comms::config::EmailAccountConfig;
-use sovereign_comms::gate::{AuthorityQuestion, ConsentKind, ConsentRecord, ConsentStore, Gate, GateConfig, GateLog, GateLogLine, Refusal, Server};
+use sovereign_comms::gate::{
+    AuthorityQuestion, ConsentError, ConsentKind, ConsentRecord, ConsentStore, Gate, GateConfig, GateLog, GateLogLine, Refusal, Server, SubmissionServer,
+};
 use sovereign_comms::mail::{
-    known_provider, links, message_text, sender_name, AccountId, MailAccount, MailAccounts, MailAdditions, MailCredentials, MailStore,
-    Nature, PasswordChoice as Kept, ProviderIdentifier, Sender, StoredBody, StoredMessage,
+    known_provider, links, message_text, sender_name, AccountId, MailAccount, MailAccounts, MailAdditions, MailCredentials, MailPart,
+    MailStore, MailStoreError, Nature, OutgoingMail, PasswordChoice as Kept, ProviderIdentifier, SendFailure, Sender, Sent, StoredBody, StoredMessage,
 };
 use sovereign_comms::mail_for_model::MailSource;
+
+/// CM29: the four files mail opens at the unlock, named for the rest of the shell, which reads no mail.
+pub(crate) use sovereign_comms::mail::MailPart as UnopenedPart;
 use sovereign_comms::pii_hook::{MailBodies, MailIngestHook};
 use sovereign_core::auth::PersonaKind;
 
@@ -48,6 +53,9 @@ const NO_ANSWER: &str = "The server did not answer in time.";
 const NOT_PUBLIC: &str = "The server's address is not a public address.";
 /// Any other failure, Sovereign's own refusals among them, which happen before any connection.
 const ANY_OTHER: &str = "This account could not be fetched.";
+/// What the inbox says, once after a fetch, while a folder holds more new mail than one fetch brings
+/// (CM8b).
+const MORE_WAITING: &str = "More mail is waiting on the server. It comes with the next fetch.";
 /// How much of the server's own text is quoted, as a folder's name is cut (CM8).
 const SERVER_TEXT_BOUND: usize = 256;
 
@@ -197,8 +205,14 @@ pub(crate) struct MailHost {
     trouble: Arc<Mutex<HashMap<AccountId, String>>>,
     /// How many fetches have ended: the inbox shows what the last one brought.
     generation: Arc<AtomicU64>,
+    /// CM31: how many accounts' fetches are under way: while any is, a press starts nothing more.
+    under_way: Arc<AtomicUsize>,
     /// The App's test seam, called inside each account's fetch with its server (CM8).
     fetch_fault: Arc<dyn Fn(&str) + Send + Sync>,
+    /// C-SEND: what each send came to, by the number of the send, for the compose window that asked it.
+    sent: Arc<Mutex<Vec<(u64, Result<Sent, SendFailure>)>>>,
+    /// C-SEND: the number of the last send started.
+    sends: Arc<AtomicU64>,
 }
 
 impl MailHost {
@@ -302,6 +316,11 @@ impl MailHost {
                     let what = if n == 1 { "1 new message".to_string() } else { format!("{n} new messages") };
                     self.said.lock().unwrap_or_else(|e| e.into_inner()).push(format!("{what} for {}", account.config.username));
                 }
+                // CM8b: a folder still holds new messages this fetch did not bring; said once, after
+                // the fetch, however many folders or accounts have more waiting.
+                if self.store.last_fetch(&id).is_some_and(|r| r.more_waiting) {
+                    self.said.lock().unwrap_or_else(|e| e.into_inner()).push(MORE_WAITING.to_string());
+                }
             }
             Err(e) => {
                 let refusal = slot.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -340,6 +359,13 @@ impl App {
             old.close();
         }
         self.comms_form = None;
+        // CM31: a fetch under way was the closed host's.
+        self.mail_fetching = None;
+        // CM29: what did not open at the last unlock is said again only if it still does not.
+        if let Some(part) = self.mail_unopened.take() {
+            let sentence = crate::account_form::unopened_sentence(part);
+            self.mail_said.retain(|(s, _)| *s != sentence);
+        }
         if !self.mail_switch {
             return;
         }
@@ -350,17 +376,47 @@ impl App {
             return;
         };
         let store_key = key.derive_mail_store_key();
-        let opened = (
-            MailStore::open(&base, persona, store_key),
-            MailAccounts::open(&base, persona, store_key),
-            MailCredentials::open(&base, persona, store_key, db.clone()),
-            ConsentStore::open(&base, persona, key.derive_mail_consent_key()),
-        );
-        let (Ok(store), Ok(accounts), Ok(credentials), Ok(consents)) = opened else {
-            // Not said in the log: nothing of the persona's mail is named there.
+        // CM29: the files that are only read open first, the list of messages last, so that a file
+        // that does not open leaves every other as it was: the store, once open, may write.
+        let accounts = MailAccounts::open(&base, persona, store_key);
+        let credentials = accounts.as_ref().ok().map(|_| MailCredentials::open(&base, persona, store_key, db.clone()));
+        let consents = credentials.as_ref().is_some_and(|c| c.is_ok()).then(|| ConsentStore::open(&base, persona, key.derive_mail_consent_key()));
+        let store = consents.as_ref().is_some_and(|c| c.is_ok()).then(|| MailStore::open_holding(&base, persona, store_key, self.mail_judging_hold.clone()));
+        let unreadable = |e: &MailStoreError| matches!(e, MailStoreError::Unreadable(_));
+        // Which file did not open, and whether it is one that cannot be read with the persona's key.
+        let failed = match (&accounts, &credentials, &consents, &store) {
+            (Err(e), ..) => Some((MailPart::Accounts, unreadable(e))),
+            (_, Some(Err(e)), ..) => Some((MailPart::Passwords, unreadable(e))),
+            (_, _, Some(Err(e)), _) => Some((MailPart::Permissions, matches!(e, ConsentError::Unreadable))),
+            (_, _, _, Some(Err(e))) => Some((MailPart::Messages, unreadable(e))),
+            _ => None,
+        };
+        if let Some((part, unreadable)) = failed {
+            // Mail stays off for this persona; nothing of that file is read further or changed. Said in
+            // Sovereign's words, naming the file by what it holds (CM29); the log names no file of hers.
+            if unreadable {
+                self.mail_unopened = Some(part);
+                self.mail_say(crate::account_form::unopened_sentence(part));
+            }
+            return;
+        }
+        let (Some(Ok(store)), Ok(accounts), Some(Ok(credentials)), Some(Ok(consents))) = (store, accounts, credentials, consents) else {
             return;
         };
-        let gate = Arc::new(Gate::new((self.mail_gate_config)()));
+        self.mail_judging_said = None;
+        self.mail_judging_now = store.judging_again();
+        let mut config = (self.mail_gate_config)();
+        // C-SEND SN1, the test seam: sending as a test sets it, whatever the release ships.
+        match &self.sending_for_tests {
+            Some(crate::app::SendingForTests::On(port, routes)) => {
+                config.sending = true;
+                config.sending_port = *port;
+                config.submission_servers.extend(routes.iter().map(|(r, s)| SubmissionServer { reading: r.clone(), submission: s.clone() }));
+            }
+            Some(crate::app::SendingForTests::Off) => config.sending = false,
+            None => {}
+        }
+        let gate = Arc::new(Gate::new(config));
         let log = Arc::new(ShellGateLog { orch: self.orch.clone(), waiting: Mutex::new(Vec::new()), slot: Mutex::new(self.session_log_slot.clone()) });
         gate.open_session(consents.clone(), log.clone());
         let ingest: Arc<dyn MailIngestHook> = Arc::new(sovereign_ai::pii::mail::RegexMailIngest::new(db, key.clone()));
@@ -393,7 +449,10 @@ impl App {
             said: Arc::new(Mutex::new(Vec::new())),
             trouble: Arc::new(Mutex::new(HashMap::new())),
             generation: Arc::new(AtomicU64::new(0)),
+            under_way: Arc::new(AtomicUsize::new(0)),
             fetch_fault: self.mail_fetch_fault.clone(),
+            sent: Arc::new(Mutex::new(Vec::new())),
+            sends: Arc::new(AtomicU64::new(0)),
         };
         let cell = self.orch.clone();
         let source = host.source();
@@ -437,7 +496,9 @@ impl App {
                     })
                 });
                 let trouble = host.trouble.lock().unwrap_or_else(|e| e.into_inner()).get(&id).cloned();
-                AccountLine { address: a.config.username.clone(), server, choice: shown(a.password), authority, removed, trouble }
+                // CM8b: its last fetch that ended left a folder out.
+                let folders_left_out = host.store.last_fetch(&id).is_some_and(|r| r.folders_left_out);
+                AccountLine { address: a.config.username.clone(), server, choice: shown(a.password), authority, removed, trouble, folders_left_out }
             })
             .collect()
     }
@@ -448,13 +509,28 @@ impl App {
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn fetch_mail(&mut self) {
         let (Some(host), Some(db)) = (self.mail_host.clone(), self.db.clone()) else { return };
+        // CM31: a press while a fetch is under way starts nothing more.
+        if host.under_way.load(Ordering::SeqCst) > 0 {
+            return;
+        }
+        let waiting = self.comms_form.as_ref().and_then(|f| f.waiting_server().map(str::to_ascii_lowercase));
+        let accounts: Vec<MailAccount> = host
+            .accounts()
+            .into_iter()
+            .filter(|a| waiting.as_deref() != Some(a.config.imap_host.to_ascii_lowercase().as_str()))
+            .collect();
         // CM27: a fetch that begins removes what the last one said, also when it says nothing.
         self.mail_said.clear();
-        let waiting = self.comms_form.as_ref().and_then(|f| f.waiting_server().map(str::to_ascii_lowercase));
-        for account in host.accounts() {
-            if waiting.as_deref() == Some(account.config.imap_host.to_ascii_lowercase().as_str()) {
-                continue;
-            }
+        if accounts.is_empty() {
+            return;
+        }
+        // CM31: from now until every account's fetch has ended, the fetch is shown and said.
+        host.under_way.store(accounts.len(), Ordering::SeqCst);
+        self.mail_say(FETCHING_MAIL.to_string());
+        self.mail_fetching = Some((std::time::Instant::now(), self.mail_said_count));
+        // The inbox drawn next shows it already.
+        self.mail_fetch_shown();
+        for account in accounts {
             let (h, db) = (host.clone(), db.clone());
             let server = account.config.imap_host.clone();
             let id = AccountId::of(&account.config);
@@ -468,6 +544,8 @@ impl App {
                         h.fetch_failed(&id, &server);
                     }
                 }
+                // CM31: this account's fetch has ended, whatever its end.
+                h.under_way.fetch_sub(1, Ordering::SeqCst);
             });
         }
     }
@@ -492,8 +570,26 @@ impl App {
         let said: Vec<String> = host.said.lock().unwrap_or_else(|e| e.into_inner()).drain(..).collect();
         let heard = !said.is_empty();
         for s in said {
+            // CM8b: « more mail is waiting » is said once after a fetch, whatever the accounts.
+            if s == MORE_WAITING && self.mail_said.iter().any(|(t, _)| t == MORE_WAITING) {
+                continue;
+            }
             self.mail_say(s);
         }
+        // CM31: the end of a fetch under way, once every account's has ended: what it said stands; one
+        // that said nothing says « Mail fetched. », so that the end is heard too.
+        if let Some((_, said_at)) = self.mail_fetching {
+            if host.under_way.load(Ordering::SeqCst) == 0 {
+                self.mail_fetching = None;
+                if !self.mail_said.iter().any(|(_, n)| *n > said_at) {
+                    self.mail_say(MAIL_FETCHED.to_string());
+                }
+            }
+        }
+        self.mail_fetch_shown();
+        // CM24: the judging's sentences are settled once a frame, before the inbox is drawn
+        // (`mail_judging_step`), never here after it: a judging that ends between the two would leave
+        // the drawing and the tree reading two states.
         // CM27: the inbox closed, what was said about mail leaves with it.
         let inbox_open = self.windows.iter().any(|w| matches!(w.content, crate::app::WindowContent::Inbox(_)));
         if self.mail_inbox_was_open && !inbox_open {
@@ -503,6 +599,11 @@ impl App {
         // CM26: the open form's lines are read again after a fetch said something.
         if heard {
             self.account_lines_again();
+        }
+        // C-SEND: what each send came to, for the compose window that asked it.
+        let sent = std::mem::take(&mut *host.sent.lock().unwrap_or_else(|e| e.into_inner()));
+        for (send, outcome) in sent {
+            self.compose_sent(send, outcome);
         }
         // LG7: the gate's lines that waited for the orchestrator, written when it is free.
         host.log.write(None);
@@ -519,6 +620,11 @@ impl App {
 
     /// What the form asked: the host does it, and the form shows its outcome.
     pub(crate) fn account_form_step(&mut self, step: Step) {
+        // CM29: the file set aside, mail opened again with that part empty.
+        if let Step::StartAgain(part) = step {
+            self.mail_start_again(part);
+            return;
+        }
         let Some(host) = self.mail_host.clone() else {
             if matches!(step, Step::Close | Step::Refuse) {
                 self.comms_form = None;
@@ -586,6 +692,7 @@ impl App {
                 self.after_account_step(done);
             }
             Step::Refuse => self.after_authority(),
+            Step::StartAgain(_) => {}
             Step::Trust(q) => {
                 if let Err(e) = host.consents.accept_authority(&q) {
                     if let Some(f) = &mut self.comms_form {
@@ -595,6 +702,20 @@ impl App {
                 self.after_authority();
             }
         }
+    }
+
+    /// CM29: « Start again »: the file that did not open renamed with its date, unchanged, beside the
+    /// others, and mail opened again, with that part empty.
+    pub(crate) fn mail_start_again(&mut self, part: MailPart) {
+        self.comms_form = None;
+        let (Some(persona), Some(base)) = (self.persona, self.persona.and_then(crate::comms::mail_area)) else { return };
+        if let Err(e) = sovereign_comms::mail::set_aside(&base, persona, part) {
+            tracing::warn!("mail: a file of mail could not be renamed to start again: {}", e.kind());
+            return;
+        }
+        // The inbox on the sentence closes: it opens again on the mail.
+        self.windows.retain(|w| !matches!(&w.content, crate::app::WindowContent::Inbox(ib) if ib.mail_unopened()));
+        self.install_mail_host();
     }
 
     fn after_account_step(&mut self, done: Result<(), String>) {
@@ -631,6 +752,65 @@ impl App {
         }
     }
 
+    /// Each frame, before the inbox is drawn: the judging's sentences, and the inbox refilled when it ends
+    /// (CM24, v2.0.264).
+    pub(crate) fn mail_judging_step(&mut self) {
+        let Some(host) = self.mail_host.clone() else { return };
+        // One reading a frame: the sentences, the list and the tree all rest on it.
+        self.mail_judging_now = host.store.judging_again();
+        self.mail_judging_sentences(&host);
+        self.mail_inbox_refresh();
+    }
+
+    /// CM24 (v2.0.264): while the store judges its senders again, the inbox says so, as one status that
+    /// stays while it lasts; when it ends, that sentence goes, and the originals that could not be
+    /// opened are said once, their number with them.
+    fn mail_judging_sentences(&mut self, host: &MailHost) {
+        if self.mail_judging_now {
+            let n = match self.mail_judging_said {
+                Some(n) => n,
+                None => {
+                    self.mail_said_count += 1;
+                    self.mail_judging_said = Some(self.mail_said_count);
+                    self.mail_said_count
+                }
+            };
+            if !self.mail_said.iter().any(|(s, _)| s == JUDGING_AGAIN) {
+                self.mail_said.push((JUDGING_AGAIN.to_string(), n));
+            }
+            return;
+        }
+        if self.mail_judging_said.take().is_some() {
+            self.mail_said.retain(|(s, _)| s != JUDGING_AGAIN);
+        }
+        if let Some(n) = host.store.take_judged_again() {
+            // The inbox shows what the judging gave, as it shows what a fetch brought.
+            host.generation.fetch_add(1, Ordering::SeqCst);
+            if n > 0 {
+                // Beside the sentence, a line of the shell's own log: a count, nothing of the mail.
+                tracing::warn!("mail: {n} kept originals could not be opened when their senders were checked again");
+                self.mail_say(could_not_be_checked(n));
+            }
+        }
+    }
+
+    /// CM31: whether the system asks for less motion, as the shell learns it; the dots are then drawn
+    /// still.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn set_less_motion(&mut self, less: bool) {
+        self.less_motion = less;
+        self.mail_fetch_shown();
+    }
+
+    /// CM31: the inbox on top told of a fetch under way and of the motion asked, for its next drawing.
+    fn mail_fetch_shown(&mut self) {
+        let (fetching, less) = (self.mail_fetching.map(|(t, _)| t), self.less_motion);
+        if let Some(m) = self.top_mail_inbox() {
+            m.fetching = fetching;
+            m.less_motion = less;
+        }
+    }
+
     /// A sentence about mail, said once as its own status and drawn in the inbox (CM27).
     pub(crate) fn mail_say(&mut self, sentence: String) {
         self.mail_said_count += 1;
@@ -641,6 +821,28 @@ impl App {
     fn mail_gesture_say(&mut self, sentence: String) {
         self.mail_said.clear();
         self.mail_say(sentence);
+    }
+}
+
+/// CM31: what a screen reader is told of a fetch under way, and of its end when it says nothing else.
+pub(crate) const FETCHING_MAIL: &str = "Fetching mail.";
+pub(crate) const MAIL_FETCHED: &str = "Mail fetched.";
+
+/// A character that turns the direction of the text around it (CM19b): shown as a mark.
+pub(crate) fn is_direction(c: char) -> bool {
+    matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+/// CM24 (v2.0.264): what the inbox says while the store's senders are checked again.
+const JUDGING_AGAIN: &str =
+    "Checking the senders of your mail again, by an updated rule. Your messages are kept and will show when it is done.";
+
+/// CM24 (v2.0.264): the originals that could not be opened when the senders were checked again.
+fn could_not_be_checked(n: usize) -> String {
+    if n == 1 {
+        "1 message could not be checked again: its sender is shown as not verified.".to_string()
+    } else {
+        format!("{n} messages could not be checked again: their sender is shown as not verified.")
     }
 }
 
@@ -691,8 +893,9 @@ fn has_text(a: &sovereign_comms::mail::Attachment) -> bool {
     a.content_type.to_ascii_lowercase().starts_with("text/")
 }
 
+/// When the server received it, in the device's local time (ch. 13, CM27), as History writes a date.
 fn day(m: &StoredMessage) -> String {
-    m.received_at.map(|d| d.format("%Y-%m-%d %H:%M").to_string()).unwrap_or_else(|| "date not known".into())
+    m.received_at.map(sovereign_ai::local_time::history_format).unwrap_or_else(|| "date not known".into())
 }
 
 fn nature_word(n: Nature) -> &'static str {
@@ -715,7 +918,7 @@ impl App {
         let log = host.log.clone();
         let cell = self.orch.clone();
         self.rt.block_on(async move {
-            // Bounded (the laptop's remark at L4d): a turn still running when she quits does not
+            // Bounded (a second reader's remark at L4d): a turn still running when she quits does not
             // hold the window open; its lines are then not written.
             let Ok(guard) = tokio::time::timeout(super::EXIT_CLOSE_BOUND, cell.lock()).await else { return };
             if let Some(o) = guard.as_ref() {
@@ -757,14 +960,17 @@ impl App {
         name.or_else(|| raw.as_deref().and_then(sovereign_comms::mail::sender_address).map(|a| marked(&a))).unwrap_or_else(|| "Unknown sender".into())
     }
 
-    /// CM27: the list, her contacts in the crate's order (CM18), then « Not recognized ».
+    /// CM27: the list, her contacts in the crate's order (CM18), then « Not recognized ». While the
+    /// store judges its senders again, none of its messages is listed (CM24, v2.0.264).
     fn inbox_entries(&self) -> Vec<Entry> {
         let Some(host) = &self.mail_host else { return Vec::new() };
         let Some(db) = self.db.clone() else { return Vec::new() };
+        let judging = self.mail_judging_now;
         let additions = self.rt.block_on(MailAdditions::new(db).read()).unwrap_or_default();
         let messages: Vec<StoredMessage> = host.store.messages().into_iter().filter(|m| !m.hidden).collect();
         let mut out = Vec::new();
-        for e in host.store.inbox(&additions, chrono::Utc::now()).entries {
+        let entries = if judging { Vec::new() } else { host.store.inbox(&additions, chrono::Utc::now()).entries };
+        for e in entries {
             let theirs: Vec<&StoredMessage> = messages.iter().filter(|m| m.sender == Sender::Contact(e.contact.clone())).collect();
             let latest = theirs.iter().max_by_key(|m| m.received_at).copied();
             let mut parts = vec![latest.map(|m| self.sender_shown(host, m)).unwrap_or_else(|| marked(&e.address)), marked(&e.address)];
@@ -782,7 +988,7 @@ impl App {
         }
         let strangers = messages.iter().filter(|m| matches!(m.sender, Sender::NotVerified { .. })).count();
         // Listed while it holds mail, hidden included, so that its hidden messages stay reachable (CM28).
-        let any = host.store.messages().iter().any(|m| matches!(m.sender, Sender::NotVerified { .. }));
+        let any = !judging && host.store.messages().iter().any(|m| matches!(m.sender, Sender::NotVerified { .. }));
         if any {
             let what = if strangers == 1 { "1 message".to_string() } else { format!("{strangers} messages") };
             out.push(Entry { key: EntryKey::NotRecognized, name: format!("Not recognized, {what}") });
@@ -790,7 +996,15 @@ impl App {
         // CM27: after « Not recognized », the messages too large to fetch, while any exists.
         let large = host.store.all_too_large().len();
         if large > 0 {
-            let name = if large == 1 { "1 message too large".to_string() } else { format!("Messages too large, {large}") };
+            // CM8b: past the 100 lines kept per account, the entry says so; the lines shown are the 100.
+            let past = host.accounts().iter().any(|a| host.store.too_large_past_kept(&AccountId::of(&a.config)));
+            let name = if past {
+                "Messages too large, more than 100".to_string()
+            } else if large == 1 {
+                "1 message too large".to_string()
+            } else {
+                format!("Messages too large, {large}")
+            };
             out.push(Entry { key: EntryKey::TooLarge, name });
         }
         out
@@ -820,7 +1034,7 @@ impl App {
                 let name = format!(
                     "A message too large to fetch: {:.1} MB, received {}, in {folder} ({account})",
                     t.size as f64 / 1_000_000.0,
-                    t.date.format("%Y-%m-%d %H:%M")
+                    sovereign_ai::local_time::history_format(t.date)
                 );
                 Line { id: Vec::new(), name, extra: String::new() }
             })
@@ -835,6 +1049,10 @@ impl App {
     /// The messages of an entry, hidden on this device or not, newest first.
     fn entry_messages(&self, key: &EntryKey, hidden: bool) -> Vec<StoredMessage> {
         let Some(host) = &self.mail_host else { return Vec::new() };
+        // CM24 (v2.0.264): no message is shown by a verdict not yet judged again.
+        if self.mail_judging_now {
+            return Vec::new();
+        }
         let mut v: Vec<StoredMessage> = host
             .store
             .messages()
@@ -975,7 +1193,9 @@ impl App {
     pub(crate) fn mail_inbox_list(&self) -> MailInbox {
         self.mail_vault.replace(None);
         let generation = self.mail_host.as_ref().map(|h| h.generation.load(Ordering::SeqCst)).unwrap_or(0);
-        MailInbox::new(self.inbox_entries(), generation)
+        let mut inbox = MailInbox::new(self.inbox_entries(), generation);
+        inbox.sending = self.sending_on();
+        inbox
     }
 
     /// Her live threads, as every chooser of the shell offers them (C-MERGE MG3): (id, name).
@@ -1019,7 +1239,7 @@ impl App {
     }
 
     fn fill_level(&self, level: &Level) -> Filled {
-        // One read of the vault for the whole view (the laptop's remark at L4d).
+        // One read of the vault for the whole view (a second reader's remark at L4d).
         self.mail_vault.replace(None);
         match level {
             Level::List => Filled { entries: self.inbox_entries(), ..Default::default() },
@@ -1228,7 +1448,12 @@ impl App {
                 self.mail_gesture_say(format!("Document made in {name}."));
                 self.load_workspace_now();
             }
-            Err(e) => self.mail_gesture_say(format!("No document was made: {e}")),
+            Err(e) => {
+                // C-READ RD1: a sentence, never the error's own text (`doc_error_message` logs what it
+                // does not say).
+                let why = sovereign_ai::docs_host::doc_error_message(&e);
+                self.mail_gesture_say(format!("No document was made. {why}"))
+            }
         }
     }
 
@@ -1239,6 +1464,13 @@ impl App {
         let contact = || self.top_mail_inbox_ref().and_then(|m| m.contact_address()).and_then(|a| Some(self.mail_host.as_ref()?.store.contact_identity(&a)));
         match step {
             InboxStep::None => {}
+            // CM29: the question, alone over the inbox; « Not now » closes the inbox, nothing changed.
+            InboxStep::SetAside => {
+                if let Some(part) = self.mail_unopened {
+                    self.comms_form = Some(crate::account_form::AccountForm::asking_set_aside(part));
+                }
+            }
+            InboxStep::NotNow => self.windows.retain(|w| !matches!(&w.content, crate::app::WindowContent::Inbox(_))),
             InboxStep::Fetch => self.fetch_mail(),
             InboxStep::Link(address) => self.open_in_browser(address),
             InboxStep::Go(level) => self.mail_inbox_go(level),
@@ -1261,9 +1493,16 @@ impl App {
                             let _ = self.rt.block_on(a.file_contact(&c, &thread));
                         }
                     }
+                    DialogKind::Draft => self.compose_save_draft(thread),
                 }
                 self.mail_inbox_again();
             }
+            InboxStep::Write => self.compose_open(None),
+            InboxStep::Reply(id) => self.compose_open(Some(id)),
+            InboxStep::ComposeSend => self.compose_check(),
+            InboxStep::ComposeSendConfirmed => self.compose_start_send(),
+            InboxStep::ComposeClosed { window } => self.compose_closed(window),
+            InboxStep::ComposeSaveDraft => self.mail_open_dialog(DialogKind::Draft),
             InboxStep::UndoFiling(id) => {
                 if let (Some(a), Some(m)) = (&additions, self.message_identity(&id)) {
                     let _ = self.rt.block_on(a.unfile_message(&m.identity));
@@ -1296,6 +1535,360 @@ impl App {
         match self.windows.last().map(|w| &w.content) {
             Some(super::WindowContent::Inbox(ib)) => ib.mail.as_ref(),
             _ => None,
+        }
+    }
+}
+
+// ======================================================================= sending (C-SEND)
+
+/// What a send that did not leave says in the compose window (SN9), in Sovereign's words: nothing
+/// of a library's notation, the address a server refused shown with a sender's text's marks.
+fn send_failure_in_words(f: &SendFailure) -> String {
+    match f {
+        SendFailure::Gate(r) => match r {
+            Refusal::Sending => "Sending is not switched on in this version.".into(),
+            Refusal::Tls(_) | Refusal::NewAuthority(_) => CERTIFICATE.into(),
+            Refusal::NameNotFound => NO_ADDRESS.into(),
+            Refusal::Unreachable => NOT_REACHED.into(),
+            Refusal::TimedOut => NO_ANSWER.into(),
+            Refusal::NotPublic => NOT_PUBLIC.into(),
+            _ => SEND_NOT_SENT.into(),
+        },
+        SendFailure::CannotSendFromThisAccount => crate::mail_compose::NOT_AVAILABLE.into(),
+        SendFailure::Address(a) if a.trim().is_empty() => "Write at least one address in To.".into(),
+        SendFailure::Address(a) => format!("This is not an address: {}. Nothing was sent.", marked(a)),
+        SendFailure::TooManyRecipients => "A message goes to 100 recipients at most. Nothing was sent.".into(),
+        SendFailure::LoginRefused => LOGIN_REFUSED.into(),
+        SendFailure::RecipientRefused(a) => format!("The server refused the recipient {}. The message was not sent to anyone.", marked(a)),
+        SendFailure::MayNotHaveBeenSent => SEND_MAY_NOT.into(),
+        _ => SEND_NOT_SENT.into(),
+    }
+}
+
+const SEND_NOT_SENT: &str = "The message was not sent.";
+/// A send that left, an entry of its sharing ledger refused by the store. Decision made by Claude
+/// Fable 5.2 (2026-12-10), based on principles set by the project owner (2026-11-14).
+const LEDGER_NOT_WRITTEN: &str = "The message was sent. Its entries in your sharing ledger could not be written.";
+const SEND_MAY_NOT: &str = "The message may not have been sent. Check your Sent folder before sending it again.";
+
+/// Where `value` stands whole in `text`, without regard to case: never inside a longer word or
+/// number (SN6, « known »). Byte ranges of `text`, its words as she wrote them.
+fn found_whole(text: &str, value: &str) -> Vec<(usize, usize)> {
+    let v: Vec<char> = value.chars().flat_map(char::to_lowercase).collect();
+    if v.is_empty() || !text.to_lowercase().contains(&value.to_lowercase()) {
+        return Vec::new();
+    }
+    let at: Vec<(usize, char)> = text.char_indices().collect();
+    let mut out = Vec::new();
+    for s in 0..at.len() {
+        let (mut k, mut j) = (0, s);
+        while k < v.len() && j < at.len() {
+            let low: Vec<char> = at[j].1.to_lowercase().collect();
+            if v.len() - k < low.len() || v[k..k + low.len()] != low[..] {
+                break;
+            }
+            k += low.len();
+            j += 1;
+        }
+        if k < v.len() {
+            continue;
+        }
+        let before = s == 0 || !at[s - 1].1.is_alphanumeric();
+        let after = j >= at.len() || !at[j].1.is_alphanumeric();
+        if before && after {
+            out.push((at[s].0, if j < at.len() { at[j].0 } else { text.len() }));
+        }
+    }
+    out
+}
+
+/// The personal items of what she wrote (SN6), each occurrence one line, by searches that record
+/// nothing: the persona's patterns, in both of the locales the code uses, and the values her records
+/// hold as confirmed or suspected (`known`: decision made by Claude Fable 5.2,
+/// 2026-12-10, based on principles set by the project owner, 2026-11-14); the subject's first, then
+/// the body's, each in its order, an occurrence found twice named once.
+fn personal_items(subject: &str, body: &str, known: &[(sovereign_db::schema::PiiKind, String)]) -> Vec<String> {
+    use sovereign_ai::pii::{regex::regex_stage, Locale};
+    let mut out = Vec::new();
+    for text in [subject, body] {
+        let mut found: Vec<(usize, usize, sovereign_db::schema::PiiKind)> = Vec::new();
+        for locale in [Locale::Generic, Locale::Swiss] {
+            found.extend(regex_stage(text, locale).into_iter().map(|f| (f.start, f.end, f.kind)));
+        }
+        for (kind, value) in known {
+            found.extend(found_whole(text, value).into_iter().map(|(s, e)| (s, e, kind.clone())));
+        }
+        // One line per occurrence: the longest of those that start first, none overlapping it.
+        found.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+        let mut end = 0;
+        for (s, e, kind) in found {
+            if s < end || e > text.len() || !text.is_char_boundary(s) || !text.is_char_boundary(e) {
+                continue;
+            }
+            out.push(crate::mail_compose::item_line(&kind, &text[s..e]));
+            end = e;
+        }
+    }
+    out
+}
+
+impl MailHost {
+    /// C-SEND: a message sent from `account`, through the gate, by the engine.
+    async fn send(&self, account: MailAccount, db: Arc<dyn sovereign_db::GraphDB>, mail: OutgoingMail, known: Vec<String>) -> Result<Sent, SendFailure> {
+        let id = AccountId::of(&account.config);
+        let Some(password) = self.credentials.password(&id).await else { return Err(SendFailure::NotSent) };
+        let server = Server { host: account.config.imap_host.clone(), port: account.config.imap_port };
+        // The account's consent covers sending (SN3); without it nothing leaves.
+        let Some(consent) = self.consents.account_consent(&server) else { return Err(SendFailure::NotSent) };
+        let mut channel = EmailChannel::new(account.config.clone(), db, password.to_string())
+            .with_gate(self.gate.clone(), self.persona, consent)
+            .with_mail_store(self.store.clone())
+            .with_mail_ingest(self.ingest.clone());
+        let provider = known_provider(&account.config.imap_host).or_else(|| account.provider_identifier.clone().map(ProviderIdentifier::Name));
+        if let Some(p) = provider {
+            channel = channel.with_provider(p);
+        }
+        channel.send_with_known(&mail, &known).await
+    }
+}
+
+impl App {
+    /// C-SEND SN1: sending is on, as the release decided it, unless a test's seam set it.
+    pub(crate) fn sending_on(&self) -> bool {
+        match self.sending_for_tests {
+            Some(crate::app::SendingForTests::On(..)) => true,
+            Some(crate::app::SendingForTests::Off) => false,
+            None => sovereign_comms::SENDING_ENABLED,
+        }
+    }
+
+    /// C-SEND SN1, the tests' seam: from the next `install_mail_host` on, sending is on as the
+    /// release's switch puts it, and the host's gate sends to `port`, each reading server of `routes`
+    /// deriving its submission server.
+    #[cfg(test)]
+    pub(crate) fn switch_sending_on_for_tests(&mut self, port: u16, routes: &[(&str, &str)]) {
+        self.sending_for_tests =
+            Some(crate::app::SendingForTests::On(port, routes.iter().map(|(r, s)| (r.to_string(), s.to_string())).collect()));
+    }
+
+    /// C-SEND SN1, the tests' seam: from the next `install_mail_host` on, sending is off, as
+    /// with the release's switch off, whatever `SENDING_ENABLED` says and whatever an earlier
+    /// `switch_sending_on_for_tests` put.
+    #[cfg(test)]
+    pub(crate) fn switch_sending_off_for_tests(&mut self) {
+        self.sending_for_tests = Some(crate::app::SendingForTests::Off);
+    }
+
+    fn top_compose(&mut self) -> Option<&mut crate::mail_compose::Compose> {
+        self.top_mail_inbox()?.compose.as_mut()
+    }
+
+    /// SN4: the compose window, empty for « Write », filled as « Reply » fills it (SN7), sending
+    /// from the account the message came to.
+    fn compose_open(&mut self, reply: Option<Vec<u8>>) {
+        if !self.sending_on() {
+            return;
+        }
+        let Some(host) = self.mail_host.clone() else { return };
+        let accounts = host.accounts();
+        if accounts.is_empty() {
+            self.mail_gesture_say("Add an account first, with e on the canvas.".into());
+            return;
+        }
+        let list: Vec<crate::mail_compose::ComposeAccount> = accounts
+            .iter()
+            .map(|a| crate::mail_compose::ComposeAccount { address: a.config.username.clone(), can_send: host.gate.submission_server(&a.config.imap_host).is_some() })
+            .collect();
+        let (to, subject, replying, from) = match reply {
+            None => (String::new(), String::new(), None, 0),
+            Some(id) => {
+                let Some(m) = self.message_identity(&id) else { return };
+                let Some(r) = host.store.reply(&m.identity) else {
+                    self.mail_gesture_say("This message's original is not kept here: it cannot be answered.".into());
+                    return;
+                };
+                let from = accounts.iter().position(|a| AccountId::of(&a.config) == m.account).unwrap_or(0);
+                (r.to, r.subject, Some(id), from)
+            }
+        };
+        if let Some(m) = self.top_mail_inbox() {
+            m.compose = Some(crate::mail_compose::Compose::new(list, from, to, subject, replying));
+            m.keep_focus = true;
+        }
+    }
+
+    /// The message the compose window holds, as the engine takes it.
+    fn compose_outgoing(&mut self) -> Option<(OutgoingMail, usize)> {
+        let c = self.top_compose()?.clone();
+        let replying_to = c.replying_to.as_ref().and_then(|id| self.message_identity(id)).map(|m| m.identity);
+        Some((OutgoingMail { to: c.to, cc: c.cc, subject: c.subject, body: c.body, replying_to }, c.from))
+    }
+
+    /// « Send » (SN6): her recipients read, then the question when personal items would leave or an
+    /// address is new to her; else the message leaves. Nothing is recorded before it has left.
+    fn compose_check(&mut self) {
+        let Some(c) = self.top_compose() else { return };
+        if !c.can_send() || c.sending {
+            return;
+        }
+        let Some((mail, _)) = self.compose_outgoing() else { return };
+        let Some(host) = self.mail_host.clone() else { return };
+        let list = match sovereign_comms::mail::recipients_as_written(&mail) {
+            Ok(list) => list,
+            Err(f) => {
+                if let Some(c) = self.top_compose() {
+                    c.status = Some(send_failure_in_words(&f));
+                }
+                return;
+            }
+        };
+        let new: Vec<String> = list.iter().filter(|(_, a)| !host.store.knows_address(a)).map(|(w, _)| marked(w)).collect();
+        let items = self.personal_items_of_a_send(&mail.subject, &mail.body);
+        if items.is_empty() && new.is_empty() {
+            self.compose_start_send();
+        } else if let Some(c) = self.top_compose() {
+            c.ask(items, new);
+        }
+    }
+
+    /// SN6, « known »: the values of this persona's records held as confirmed or suspected, of any
+    /// kind, not deleted, read now; a dismissed record is not among them. Read only: nothing is
+    /// recorded.
+    fn known_values(&self) -> Vec<(String, sovereign_db::schema::PiiKind, String)> {
+        use sovereign_db::schema::ReviewState;
+        let (Some(db), Some(key)) = (self.db.clone(), self.account_key.clone()) else { return Vec::new() };
+        let records = self.rt.block_on(db.list_pii_records(None, None, None)).unwrap_or_default();
+        records
+            .into_iter()
+            .filter(|r| r.deleted_at.is_none() && matches!(r.review_state, ReviewState::Confirmed | ReviewState::Unreviewed))
+            .filter_map(|r| {
+                let blob = sovereign_crypto::vault::EncryptedBlob::from_pair(r.value_encrypted.clone(), r.value_nonce.clone());
+                let value = blob.decrypt_to_string(&key).ok()?;
+                let id = r.id_string()?;
+                (!value.trim().is_empty()).then(|| (id, r.kind.clone(), value.trim().to_string()))
+            })
+            .collect()
+    }
+
+    /// SN6's lines for a message with this subject and this body: what the patterns, the phone
+    /// library (C-PHONE) and her known records find, each occurrence a line.
+    pub(crate) fn personal_items_of_a_send(&self, subject: &str, body: &str) -> Vec<String> {
+        let subject = subject.replace("\r\n", " ").replace(['\r', '\n'], " ");
+        let known: Vec<(sovereign_db::schema::PiiKind, String)> = self.known_values().into_iter().map(|(_, k, v)| (k, v)).collect();
+        personal_items(&subject, body, &known)
+    }
+
+    /// C-PHONE PH5: the thread on which this process built the phone library's tables, once it has.
+    #[cfg(test)]
+    pub(crate) fn phone_tables_built_on() -> Option<std::thread::ThreadId> {
+        sovereign_ai::pii::phone::phone_tables_built_on()
+    }
+
+    /// The message leaves, on the runtime; what it came to returns through the host (SN9).
+    fn compose_start_send(&mut self) {
+        let Some((mail, from)) = self.compose_outgoing() else { return };
+        // The records whose values the question named (SN6, « known »): their ids go with the send,
+        // so that each is in the ledger with what the patterns find (SN8).
+        let subject = mail.subject.replace("\r\n", " ").replace(['\r', '\n'], " ");
+        let known: Vec<String> = self
+            .known_values()
+            .into_iter()
+            .filter(|(_, _, v)| !found_whole(&subject, v).is_empty() || !found_whole(&mail.body, v).is_empty())
+            .map(|(id, _, _)| id)
+            .collect();
+        let (Some(host), Some(db)) = (self.mail_host.clone(), self.db.clone()) else { return };
+        let Some(account) = host.accounts().get(from).cloned() else { return };
+        let send = host.sends.fetch_add(1, Ordering::SeqCst) + 1;
+        if let Some(c) = self.top_compose() {
+            c.sending = true;
+            c.send = Some(send);
+            c.status = Some(crate::mail_compose::SENDING.into());
+        }
+        self.rt.spawn(async move {
+            let outcome = host.send(account, db, mail, known).await;
+            let left = outcome.is_ok();
+            host.sent.lock().unwrap_or_else(|e| e.into_inner()).push((send, outcome));
+            // A message kept as sent: the inbox shows it at once (SN8).
+            if left {
+                host.generation.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+    }
+
+    /// What the send came to: the window that asked it closes on a message that left, nothing of it
+    /// kept; else it stays with her text and says why (SN9). Only the window that asked it: another
+    /// one, opened after hers was closed, keeps what she writes there (SN4, SN9).
+    fn compose_sent(&mut self, send: u64, outcome: Result<Sent, SendFailure>) {
+        let inbox = self.windows.iter_mut().find_map(|w| match &mut w.content {
+            super::WindowContent::Inbox(ib) => {
+                ib.mail.as_mut().filter(|m| m.compose.as_ref().is_some_and(|c| c.send == Some(send)))
+            }
+            _ => None,
+        });
+        let Some(m) = inbox else { return };
+        match outcome {
+            Ok(sent) => {
+                m.compose = None;
+                // A ledger entry the store refused is said; the message has left (SN8, SN9).
+                let said = if sent.ledger_written { "The message was sent." } else { LEDGER_NOT_WRITTEN };
+                self.mail_gesture_say(said.into());
+            }
+            Err(f) => {
+                if let Some(c) = m.compose.as_mut() {
+                    c.sending = false;
+                    c.send = None;
+                    c.status = Some(send_failure_in_words(&f));
+                }
+            }
+        }
+    }
+
+    /// SN4: the compose window closed, nothing of it kept; the inbox's window too when it was the one
+    /// being closed.
+    fn compose_closed(&mut self, window: bool) {
+        if let Some(m) = self.top_mail_inbox() {
+            m.compose = None;
+        }
+        if window && matches!(self.windows.last().map(|w| &w.content), Some(super::WindowContent::Inbox(_))) {
+            self.windows.pop();
+        }
+    }
+
+    /// SN4: closing the inbox's window while the compose window holds something written asks first.
+    /// True when the window may close now.
+    pub(crate) fn compose_lets_window_close(&mut self, wi: usize) -> bool {
+        let Some(super::WindowContent::Inbox(ib)) = self.windows.get_mut(wi).map(|w| &mut w.content) else { return true };
+        let Some(c) = ib.mail.as_mut().and_then(|m| m.compose.as_mut()) else { return true };
+        matches!(c.close_request(true), InboxStep::ComposeClosed { .. })
+    }
+
+    /// SN4: « Save the draft »: a document of her workspace, hers, « To », « Cc » and the subject at its
+    /// head, in the thread she chose; the compose window closes, nothing else of it is kept.
+    fn compose_save_draft(&mut self, thread_id: String) {
+        let Some(c) = self.top_compose().cloned() else { return };
+        let Some(docs) = self.docs.clone() else { return };
+        let subject = c.subject.replace("\r\n", " ").replace(['\r', '\n'], " ");
+        let title = if subject.trim().is_empty() { "Draft".to_string() } else { format!("Draft: {}", subject.trim()) };
+        let text = format!("To: {}\nCc: {}\nSubject: {}\n\n{}", c.to.trim(), c.cc.trim(), subject.trim(), c.body);
+        // Hers by its trust and its provenance; not the editor's save, so what the ingest replaces
+        // waits as suspected, as in a document made from a mail (ch. 09; the draft's addresses are
+        // kept as every document's personal data is).
+        let mut new = sovereign_ai::docs_host::new_user_document(title, thread_id.clone(), text);
+        new.origin = sovereign_docs::Origin::Mail;
+        let made = self.rt.block_on(docs.create(new));
+        match made {
+            Ok(_) => {
+                if let Some(m) = self.top_mail_inbox() {
+                    m.compose = None;
+                }
+                let name = Self::thread_name(&self.live_threads(), &thread_id);
+                self.mail_gesture_say(format!("The draft was saved as a document in {name}."));
+                self.load_workspace_now();
+            }
+            Err(e) => {
+                let why = sovereign_ai::docs_host::doc_error_message(&e);
+                self.mail_gesture_say(format!("The draft was not saved. {why}"));
+            }
         }
     }
 }

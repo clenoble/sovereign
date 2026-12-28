@@ -88,7 +88,7 @@ impl fmt::Debug for ConsentStore {
     }
 }
 
-fn file_of(base: &Path, persona: PersonaKind) -> PathBuf {
+pub(crate) fn file_of(base: &Path, persona: PersonaKind) -> PathBuf {
     base.join(match persona {
         PersonaKind::Primary => "mail_consents.sealed",
         PersonaKind::Duress => "mail_consents.duress.sealed",
@@ -227,6 +227,14 @@ impl ConsentStore {
     }
 
     /// Whether `consent` is one of this persona's accounts, given for this very server.
+    /// The reading server a consent of this persona's was given for, when it is an account's.
+    pub(crate) fn account_server(&self, consent: &ConsentId) -> Option<Server> {
+        self.0.lock().unwrap().items.iter().find_map(|s| match &s.kind {
+            StoredKind::Account { host, port } if s.id == consent.0 => Some(Server { host: host.clone(), port: *port }),
+            _ => None,
+        })
+    }
+
     pub(crate) fn allows(&self, consent: &ConsentId, server: &Server) -> bool {
         self.0.lock().unwrap().items.iter().any(|s| match &s.kind {
             StoredKind::Account { host, port } => {
@@ -263,9 +271,8 @@ impl Inner {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let tmp = self.path.with_extension("sealed.tmp");
-        std::fs::write(&tmp, &bytes)?;
-        std::fs::rename(&tmp, &self.path)?;
+        // Written by the protected helper, as every file of mail is (CM29).
+        sovereign_crypto::fs_private::write_private(&self.path, &bytes)?;
         Ok(())
     }
 }

@@ -32,7 +32,8 @@ pub async fn list_pending_suggestions(
 
     // SW5: a suggestion names its documents as shown, by the view the other
     // listings use, so it reads the same whether it came by this list or by
-    // the event (the Fable maille, by delegation of Céline, 2026-11-17).
+    // the event (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project owner
+    // (2026-11-14)).
     let docs = state.docs().await.ok();
     let shown = |id: String| {
         let docs = docs.clone();

@@ -83,7 +83,8 @@
 			// Refresh metadata so last_revealed_at updates in the dashboard.
 			refreshPiiRecords();
 		} catch (e) {
-			error = String(e);
+			console.error('autofill failed:', e);
+			error = "The credential couldn't be filled in.";
 		} finally {
 			injecting = false;
 		}

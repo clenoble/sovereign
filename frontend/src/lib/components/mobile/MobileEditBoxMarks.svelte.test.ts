@@ -1,6 +1,7 @@
 /** C-SWEEP SW5 on the phone, the edit box (spec v2.0.114, ch. 09, SW5, its last
  *  bullet; Céline, 2026-11-17: « oui, 1 pour la v0.0.13 »; the words and the
- *  screen reader's part by the Fable maille, by delegation, 2026-11-17):
+ *  screen reader's part: Decision made by Claude Fable 5.2 (2026-11-17),
+ *  based on principles set by the project owner (2026-11-14)):
  *
  *  - The box keeps the stored form `[pii:…]`. When the body holds a token, and
  *    only then, one line above the box says: « In this box, personal data

@@ -42,6 +42,10 @@ pub(crate) mod shell_a11y;
 /// The assistant's questions wait for the person (spec ch. 08, C-WAIT): no
 /// time limit, and a question given again on her return (QW4).
 mod question_wait;
+/// Every hand reaches what the pointer reaches, the second part (spec ch. 12, C-REACH RH5 to RH12):
+/// the keys and a screen reader's actions on Settings, the personal-data, models, search, browser
+/// and Devices windows.
+mod reach;
 /// The mail host (spec ch. 13, C-COMMS): the persona's mail store and gate,
 /// opened at every unlock when mail is switched on (CM23).
 #[path = "mail_host.rs"]
@@ -227,7 +231,7 @@ mod item7_api_tests;
 #[cfg(test)]
 #[path = "no_gl_windows_tests.rs"]
 mod no_gl_windows_tests;
-// v0.0.12 item 22, PANDA2's second position (suggestion 2): the fail-closed
+// v0.0.12 item 22, a second reader's suggestion 2: the fail-closed
 // branch of `install_document_service`, exercised. Tests written before the
 // seams, by another author; the implementer does not edit them. Needs
 // `App::test_identity_fallback` and the orchestrator seams named at the top
@@ -375,6 +379,11 @@ mod c_comms_cm8_unsafe_tests;
 #[cfg(test)]
 #[path = "c_comms_too_large_tests.rs"]
 mod c_comms_too_large_tests;
+// CM8b at v2.0.269 (v0.0.15): what the inbox and the form say when a server's mail meets a bound.
+// Written before the code by its test author; the implementer does not edit it.
+#[cfg(test)]
+#[path = "../tests/in_crate/c_comms_cm8b_tests.rs"]
+mod c_comms_cm8b_tests;
 // Spec ch. 05 at v2.0.218 (v0.0.14): a change refused for its counter is said among the alerts. Written
 // before the code by its test author; the implementer does not edit it.
 #[cfg(test)]
@@ -419,8 +428,8 @@ mod pairing_close_tests;
 #[cfg(test)]
 #[path = "modals_on_top_tests.rs"]
 mod modals_on_top_tests;
-// Ch. 07, login errors say what failed (v0.0.13; Céline, 2026-11-19, through
-// the Fable maille): the login form's words for each failure. Written before
+// Ch. 07, login errors say what failed (v0.0.13; decided by the project owner, 2026-11-19): the login
+// form's words for each failure. Written before
 // the code by its test author; a child of `app` to drive the login on a real
 // `App`, in child processes as `first_run_tests` does.
 #[cfg(test)]
@@ -472,10 +481,70 @@ mod rc1_mends_alerts_tests;
 #[cfg(test)]
 #[path = "account_dialogs_tests.rs"]
 mod account_dialogs_tests;
+// Ch. 12, C-REACH (v0.0.15): every hand reaches what the pointer reaches, on the desktop (RH1 to RH4).
+// Written before the code by its test author; the implementer does not edit it.
+#[cfg(test)]
+#[path = "c_reach_tests.rs"]
+mod c_reach_tests;
+// Ch. 12, C-REACH's second part (v0.0.15): the Settings tabs and rows, the personal-data, models, browser,
+// search and Devices windows by the keys and a screen reader (RH5 to RH12). Written before the code by its
+// test author; the implementer does not edit it.
+#[cfg(test)]
+#[path = "c_reach_b_tests.rs"]
+mod c_reach_b_tests;
+// Ch. 12, C-READ (v0.0.15): what is drawn and said reads whole on the desktop, RD1 to RD7. Written before
+// the code by its test author; the implementer does not edit it.
+#[cfg(test)]
+#[path = "c_read_tests.rs"]
+mod c_read_tests;
+
+// Ch. 13, CM24's mends in v0.0.15, first step: the inbox says a store is judged again, and the originals that
+// could not be checked again (spec v2.0.264). Written before the code by its test author; the implementer does not edit it.
+#[cfg(test)]
+#[path = "cm24_inbox_says_tests.rs"]
+mod cm24_inbox_says_tests;
+// Ch. 13, CM27's line « nor laid out » (v0.0.15, spec v2.0.273): an opened message laid out as far as its view
+// reaches. Written before the code by its test author; the implementer does not edit it.
+#[cfg(test)]
+#[path = "c_comms_cm27_layout_tests.rs"]
+mod c_comms_cm27_layout_tests;
+// Ch. 13, C-SEND (v0.0.15, spec v2.0.277): sending mail, the desktop shell's part (SN3's window, SN4, SN6, SN8, SN9,
+// SN10, SN11's walk). Written before the code by its test author; the implementer does not edit it.
+#[cfg(test)]
+#[path = "c_send_shell_tests.rs"]
+mod c_send_shell_tests;
+// Ch. 09, C-PHONE (v0.0.15, spec v2.0.284): phone numbers as they are written, the desktop shell's part (PH5, and
+// PH6's question before a send). Written before the code by its test author; the implementer does not edit it. A
+// child of `app` to reach `first_run_tests`' setup and login.
+#[cfg(test)]
+#[path = "c_phone_shell_tests.rs"]
+mod c_phone_shell_tests;
+// Ch. 12, C-TREE (v0.0.15, spec v2.0.284): the accessibility tree built for a screen reader, not at every frame, and a
+// long text in pieces, past a limit the part near the view. Written before the code by its test author; the implementer
+// does not edit them. The documents and the Chat here; the opened message, in child processes, in the second file.
+#[cfg(test)]
+#[path = "c_tree_tests.rs"]
+mod c_tree_tests;
+#[cfg(test)]
+#[path = "c_tree_mail_tests.rs"]
+mod c_tree_mail_tests;
+// Ch. 13, CM29 (v0.0.15, spec v2.0.287): mail's own files owner-only, and one that does not open said, with a way to
+// start again. Written before the code by its test author; the implementer does not edit it.
+#[cfg(test)]
+#[path = "cm29_mail_files_tests.rs"]
+mod cm29_mail_files_tests;
+// Ch. 13, CM30 and CM31 (v0.0.15, spec v2.0.290): « Email accounts » closes by an icon, and a fetch under way is shown
+// and said. Written before the code by their test author; the implementer does not edit them.
+#[cfg(test)]
+#[path = "cm30_close_icon_tests.rs"]
+mod cm30_close_icon_tests;
+#[cfg(test)]
+#[path = "cm31_fetch_shown_tests.rs"]
+mod cm31_fetch_shown_tests;
 // Tests build `App`s on parallel threads; production builds one, on the main
 // thread. NVIDIA's WGL driver faults (STATUS_ACCESS_VIOLATION in
 // `ChoosePixelFormat`, `nvoglv64.dll`) when two wgpu GL instances are created
-// at once, so test builds serialise the creation (claude-coord 0145; ~8 % of
+// at once, so test builds serialise the creation (2026-10; ~8 % of
 // parallel `first_run_tests::a` runs crashed without it, 0/40 with it).
 #[cfg(test)]
 static TEST_WGPU_INSTANCE_INIT: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -497,12 +566,12 @@ use crate::panels::{
     draw_alerts, draw_doc_window, draw_history, draw_inbox, draw_models, draw_pii, draw_previous_values, draw_search,
     draw_settings, hist_restore_rect, hist_split, load_alerts_as, load_history, load_inbox, load_previous_values,
     alerts_list_vp, model_row_buttons, previous_value_buttons, synthetic_inbox,
-    pii_row_buttons, search_split, settings_tab_rects, window_chrome, AuthForm, BrowserPanel, ChatMsg,
-    ChatPanel, DeviceRow, DevicesPanel, DocBtn, DocWindow, HistoryPanel, Inbox, ModelBtn,
-    AlertBtn, AlertsPanel, ModelRow, ModelsPanel, PiiBtn, PiiPanel, PrevBtn, PreviousValuesPanel, Role, SearchPanel,
+    pii_row_buttons, settings_tab_rects, window_chrome, AuthForm, BrowserPanel, ChatMsg,
+    ChatPanel, DeviceRow, DevicesPanel, DocBtn, DocWindow, HistoryPanel, Inbox,
+    AlertBtn, AlertsPanel, ModelRow, ModelsPanel, PiiPanel, PrevBtn, PreviousValuesPanel, Role, SearchPanel,
     SettingsPanel, TrustRow,
     DEVICES_HEADER_H, DEVICE_ROW_H, HIST_ROW_H, IB_ROW_H, MODEL_ROW_H,
-    PII_ROW_H, PV_ROW_H, SEARCH_ROW_H, SET_HDR_H, SET_ROW_H, SET_TAB_H,
+    PII_ROW_H, PV_ROW_H, SEARCH_ROW_H, SET_HDR_H, SET_ROW_H,
 };
 use crate::panels::draw_comms_form;
 #[cfg(feature = "mail-compose")]
@@ -940,8 +1009,8 @@ const STATUS_HINTS: [&str; 12] = [
 const STATUS_SEP: &str = "  \u{00b7}  ";
 const STATUS_HINT_SEP: &str = " \u{00b7} ";
 
-/// C-SUP SU2 (DEL-0018, the Fable maille by delegation of Céline,
-/// 2026-11-15): the words for a sync that has stopped, the same on both hosts.
+/// C-SUP SU2 (DEL-0018, decision made by Claude Fable 5.2 (2026-11-15), based on principles set by the project owner
+/// (2026-11-14)): the words for a sync that has stopped, the same on both hosts.
 pub(crate) const SYNC_STOPPED_STATUS: &str = "Sync stopped";
 pub(crate) const SYNC_STOPPED_TITLE: &str = "Sync stopped";
 pub(crate) const SYNC_STOPPED_TEXT: &str = "Sync stopped unexpectedly. Nothing syncs until you restart it.";
@@ -1210,6 +1279,10 @@ pub(crate) struct SearchSaid {
 /// bit, and a hash of the thread's raw id below it (N5,
 /// `lane_rename::label_node_id`).
 const LANE_LABEL_NS: u64 = 1 << 59;
+/// The thread chooser of the section « Documents whose thread was deleted ».
+const ORPHAN_CHOOSER_NS: u64 = 1 << 60;
+/// The trash's modal: its thread chooser or Empty's confirmation (item 9, T4).
+const TRASH_MODAL_NS: u64 = 1 << 55;
 
 /// The screen reader's actions, from the adapter's thread to the UI thread:
 /// `App::about_to_wait` drains them into `App::a11y_action`.
@@ -1232,6 +1305,14 @@ pub(crate) enum BrowserMsg {
     /// The URL bar's SSRF check, run off the UI thread (A6): load on Ok,
     /// explain on Err.
     Navigate { url: String, check: Result<(), String> },
+}
+
+/// C-SEND SN1, the tests' seam: sending as a test sets it, whatever the release ships.
+pub(crate) enum SendingForTests {
+    /// On, the gate's sending port, and the submission server each reading server derives.
+    On(u16, Vec<(String, String)>),
+    /// Off: nothing offers to write or send, and the gate refuses every sending purpose.
+    Off,
 }
 
 pub(crate) struct App {
@@ -1288,11 +1369,23 @@ pub(crate) struct App {
     // (password held for the session only, never written to disk).
     /// C-COMMS CM26: the account form, or a dialog of it on top (LG4's question).
     pub(crate) comms_form: Option<crate::account_form::AccountForm>,
+    /// C-COMMS CM29: the file of mail that did not open at the unlock, while mail stays off for it.
+    pub(crate) mail_unopened: Option<mail_host::UnopenedPart>,
+    /// C-COMMS CM31: a fetch under way, from when, and the count of sentences said when it began.
+    pub(crate) mail_fetching: Option<(Instant, u64)>,
+    /// CM31: the system asks for less motion: what moves is drawn still.
+    pub(crate) less_motion: bool,
     /// What Sovereign said about mail since the last fetch began or the last gesture that said
     /// something, each with the number of its saying (CM27).
     pub(crate) mail_said: Vec<(String, u64)>,
     /// The count of sentences about mail said, for each saying's own node in the tree.
     pub(crate) mail_said_count: u64,
+    /// The number of the sentence that says the store's senders are being checked again (CM24,
+    /// v2.0.264), while it is: it stays said as one status, and goes when the judging ends.
+    pub(crate) mail_judging_said: Option<u64>,
+    /// Whether the store was judging its senders again when this frame read it, once, before the inbox
+    /// was drawn: what the inbox lists and says this frame rests on that one reading (CM24).
+    pub(crate) mail_judging_now: bool,
     /// The inbox was open at the last frame: its closing removes what was said about mail.
     pub(crate) mail_inbox_was_open: bool,
     /// A drag of the mail inbox's scrollbar, by where the pointer took its thumb (CM27).
@@ -1339,9 +1432,15 @@ pub(crate) struct App {
     pub(crate) mail_switch: bool,
     /// The gate the mail host builds (ch. 02, LG): the built-in one; a test gives its own resolver.
     pub(crate) mail_gate_config: Arc<dyn Fn() -> sovereign_comms::gate::GateConfig + Send + Sync>,
+    /// C-SEND SN1, a test seam: sending as a test sets it, whatever the release ships; `None` as
+    /// shipped. Never set outside the tests.
+    pub(crate) sending_for_tests: Option<SendingForTests>,
     /// A test seam (CM8): called by the host's fetch of an account with its server's name, inside
     /// the task that fetches it, so that a fault there stands for an engine's. A no-op otherwise.
     pub(crate) mail_fetch_fault: Arc<dyn Fn(&str) + Send + Sync>,
+    /// A test seam (CM24): called on the store's judging thread before it judges a store's senders
+    /// again, so that a test can hold the judging while it draws. A no-op otherwise.
+    pub(crate) mail_judging_hold: Arc<dyn Fn() + Send + Sync>,
     /// The persona's mail, held while she is logged in and mail is switched on.
     mail_host: Option<mail_host::MailHost>,
     // The AccountKey (post-login) — encrypts vault secrets like the saved email
@@ -1479,6 +1578,12 @@ pub(crate) struct App {
     /// A trash modal: the thread to restore into, or Empty trash's
     /// confirmation (Destruct, K7).
     pub(crate) trash_modal: Option<crate::trash_ui::TrashModal>,
+    /// Empty trash's confirmation: the focus on « Empty trash » rather than
+    /// « Cancel », where it starts (C-REACH RH2).
+    trash_confirm_on_empty: bool,
+    /// The trash's thread chooser: the focus on « Cancel » rather than on its
+    /// chosen row, where a screen reader's Focus put it (C-REACH RH1).
+    trash_chooser_on_cancel: bool,
     /// The thread chooser of the section "Documents whose thread was deleted"
     /// (S5-12, in the Alerts window): the thread to move into.
     pub(crate) orphan_modal: Option<crate::orphans_ui::ThreadChooser>,
@@ -1581,6 +1686,23 @@ pub(crate) struct App {
     /// The focus of the last tree `build_a11y_tree` built: the editor's
     /// updates of the same frame fall back to it (`a11y_frame_updates`).
     pub(crate) a11y_root_focus: accesskit::NodeId,
+    /// C-REACH RH5 to RH11: what each node of the window on top stood for in the
+    /// last tree, by its id without the namespace (AL2's rule).
+    a11y_reach: std::collections::HashMap<u64, crate::panels::Reach>,
+    /// C-REACH, AL2: the id each thing a node stood for was given, kept across trees and never given
+    /// to another, so that a node whose thing is gone names nothing in a later tree.
+    a11y_reach_ids: reach::ReachIds,
+    /// C-READ RD3: the Chat's messages in the last tree, by their node, and their place.
+    a11y_chat_msgs: Vec<(accesskit::NodeId, usize)>,
+    /// C-SEND SN10: the Chat's « Copy this reply » nodes, each with its message.
+    a11y_chat_copies: Vec<(accesskit::NodeId, usize)>,
+    /// C-READ RD3: the login and join forms' nodes in the last tree, by their node, and what each says.
+    a11y_locked_nodes: Vec<(accesskit::NodeId, String)>,
+    /// C-READ RD3: a span of the locked card (in the card's own coordinates) a screen reader asked to
+    /// bring into view, at the next frame.
+    auth_scroll_to: Option<(f64, f64)>,
+    /// C-REACH RH3: the status line's notice in the last tree.
+    a11y_notice_node: Option<accesskit::NodeId>,
     /// The locked screen's show/hide node in the last tree built, which a
     /// screen reader's Click toggles (v0.0.12 rc2, V0012-rc2-labels-spoken, L4).
     pub(crate) a11y_show_node: Option<accesskit::NodeId>,
@@ -1598,6 +1720,13 @@ pub(crate) struct App {
     a11y_chat: Option<ChatSaid>,
     /// Search's number of results for a screen reader (SY1).
     a11y_search: SearchSaid,
+    /// C-TREE: a screen reader asked for the tree on the last frame. A frame where none asks builds
+    /// no tree (TR1); the first one after builds it whole, as a start (TR2).
+    a11y_running: bool,
+    /// C-TREE: the pieces of long texts built on the last frame that built the tree (TR5).
+    pub(crate) a11y_pieces_built: usize,
+    /// C-TREE TR5: the tree is being built for a screen reader that runs, which holds what it was sent.
+    a11y_incremental: bool,
     /// The screen reader's action requests (the adapter's `A11yAction` holds
     /// the sender), drained on the UI thread by `about_to_wait`.
     pub(crate) a11y_tx: mpsc::Sender<accesskit::ActionRequest>,
@@ -1874,8 +2003,13 @@ impl App {
             browser_tx,
             browser_rx,
             comms_form: None,
+            mail_unopened: None,
+            mail_fetching: None,
+            less_motion: crate::motion::system_asks_less_motion(),
             mail_said: Vec::new(),
             mail_said_count: 0,
+            mail_judging_said: None,
+            mail_judging_now: false,
             mail_inbox_was_open: false,
             inbox_thumb_drag: None,
             browser_requests_seen: Vec::new(),
@@ -1903,7 +2037,9 @@ impl App {
             email_password: None,
             mail_switch: comms::EMAIL_ENABLED,
             mail_gate_config: Arc::new(sovereign_comms::gate::GateConfig::builtin),
+            sending_for_tests: None,
             mail_fetch_fault: Arc::new(|_: &str| {}),
+            mail_judging_hold: Arc::new(|| {}),
             mail_host: None,
             account_key: None,
             device_key: None,
@@ -1915,6 +2051,8 @@ impl App {
             migration_task: None,
             trash: None,
             trash_modal: None,
+            trash_confirm_on_empty: false,
+            trash_chooser_on_cancel: false,
             orphan_modal: None,
             same_name: std::collections::VecDeque::new(),
             log_window: None,
@@ -2008,12 +2146,22 @@ impl App {
             framed: Scene::new(),
             adapter: None,
             a11y_root_focus: accesskit::NodeId(0),
+            a11y_reach: std::collections::HashMap::new(),
+            a11y_reach_ids: Default::default(),
+            a11y_chat_msgs: Vec::new(),
+            a11y_chat_copies: Vec::new(),
+            a11y_locked_nodes: Vec::new(),
+            auth_scroll_to: None,
+            a11y_notice_node: None,
             a11y_show_node: None,
             a11y_wiz_controls: Vec::new(),
             a11y_link_node: None,
             a11y_auth_fields: Vec::new(),
             a11y_chat: None,
             a11y_search: SearchSaid::default(),
+            a11y_running: false,
+            a11y_pieces_built: 0,
+            a11y_incremental: false,
             a11y_tx,
             a11y_rx,
             a11y_label_focus: None,
@@ -2062,10 +2210,11 @@ impl App {
                     if let Some(name) = self.pending_join_name.take() {
                         match crate::device_name::save(Some(CorePersona::Primary), &name) {
                             Ok(()) => self.device_name = name,
-                            Err(e) => self.set_notice(
-                                "Device not renamed",
-                                &format!("This device's name could not be saved: {e}"),
-                            ),
+                            Err(e) => {
+                                // C-READ RD1: the error to the log, the sentence to the notice.
+                                tracing::warn!("this device's name could not be saved: {e}");
+                                self.set_notice("Device not renamed", "This device's name could not be saved.")
+                            }
                         }
                     }
                     // Unlocks off the UI thread; `unlock_done` then starts P2P
@@ -2844,6 +2993,10 @@ impl App {
 
         self.v2_frame();
 
+        // CM24: what the inbox says of a judging, and what it lists, settled before it is drawn, so that
+        // the frame draws what its tree says.
+        self.mail_judging_step();
+
         // Floating windows, bottom→top so the focused (last) one paints on top.
         // `self.windows[i]` and `self.shaper` are disjoint fields, so we can
         // borrow both: shape/clamp against the window's body, then draw.
@@ -2882,27 +3035,42 @@ impl App {
                 }
                 WindowContent::Settings(set) => {
                     set.ensure_shaped(&mut self.shaper, body_w);
-                    let content_h = (body_h - SET_TAB_H).max(0.0); // tab bar eats the top
-                    set.scroll = set.scroll.clamp(0.0, (set.content_h() - content_h).max(0.0));
+                    // The tab bar and the keys line (RH6) eat the top: the list's height is the one
+                    // the drawing, the click and the keys use.
+                    let view_h = (body.y1 - set.list_top(body)).max(0.0);
+                    set.view_h = view_h;
+                    set.settle_choice();
+                    set.scroll = set.scroll.clamp(0.0, (set.content_h() - view_h).max(0.0));
                 }
                 WindowContent::Search(sp) => {
-                    let results_h = search_split(body).1.height();
                     sp.ensure_shaped(&mut self.shaper, body_w);
+                    let results_h = sp.results_area(body).height();
+                    sp.view_h = results_h;
                     sp.query.set_scale(total);
                     sp.scroll = sp.scroll.clamp(0.0, (sp.content_h() - results_h).max(0.0));
                 }
                 WindowContent::History(hp) => {
                     hp.ensure_shaped(&mut self.shaper, body_w);
-                    let list_h = hist_split(body, hp.offers_restore()).0.height();
+                    // C-READ RD6: under the keys line, as drawn.
+                    hp.body = body;
+                    let list_h = hp.list_vp(body).height();
                     hp.scroll = hp.scroll.clamp(0.0, (hp.content_h() - list_h).max(0.0));
                 }
                 WindowContent::Models(mp) => {
                     mp.ensure_shaped(&mut self.shaper, body_w);
-                    mp.scroll = mp.scroll.clamp(0.0, (mp.content_h() - body_h).max(0.0));
+                    // The keys line (RH8) eats the top.
+                    let view_h = (body.y1 - mp.list_top(body)).max(0.0);
+                    mp.view_h = view_h;
+                    mp.chosen = mp.chosen.filter(|i| *i < mp.models.len());
+                    mp.scroll = mp.scroll.clamp(0.0, (mp.content_h() - view_h).max(0.0));
                 }
                 WindowContent::Pii(pp) => {
                     pp.ensure_shaped(&mut self.shaper, body_w);
-                    pp.scroll = pp.scroll.clamp(0.0, (pp.content_h() - body_h).max(0.0));
+                    // The keys line (RH7) eats the top.
+                    let view_h = (body.y1 - pp.list_top(body)).max(0.0);
+                    pp.view_h = view_h;
+                    pp.chosen = pp.chosen.filter(|i| *i < pp.rows.len());
+                    pp.scroll = pp.scroll.clamp(0.0, (pp.content_h() - view_h).max(0.0));
                 }
                 WindowContent::Browser(br) => {
                     br.ensure_shaped(&mut self.shaper, body_w);
@@ -2911,7 +3079,12 @@ impl App {
                     dp.ensure_shaped(&mut self.shaper, body_w);
                     let list_h = (body_h - DEVICES_HEADER_H).max(0.0);
                     let content = dp.rows.len().max(1) as f64 * DEVICE_ROW_H + 8.0;
+                    dp.view_h = list_h;
                     dp.scroll = dp.scroll.clamp(0.0, (content - list_h).max(0.0));
+                    // A button gone (a device forgotten) holds the focus no more (RH11).
+                    if dp.focus.as_ref().is_some_and(|f| !dp.order().contains(f)) {
+                        dp.focus = None;
+                    }
                 }
                 WindowContent::Alerts(ap) => {
                     ap.ensure_shaped(&mut self.shaper, body_w);
@@ -3739,17 +3912,11 @@ impl App {
         // Breathing pulse on a monotonic clock (smooth regardless of FPS).
         let pulse = ((self.anim_start.elapsed().as_secs_f64() * 2.0).sin() * 0.5 + 0.5) as f32;
 
-        // State ring (brighter + breathing while thinking).
-        let ring_alpha = if thinking { 0.35 + 0.55 * pulse } else { 0.5 };
-        let ring_w = if thinking { 2.5 + 2.0 * pulse as f64 } else { 2.5 };
-        self.scene.stroke(
-            &Stroke::new(ring_w),
-            Affine::IDENTITY,
-            accent.with_alpha(ring_alpha),
-            None,
-            &Circle::new(c, r),
-        );
-        // The chosen bubble-style art, inside the ring.
+        // C-READ RD4: the state ring, opaque in the style's shade for the theme, breathing by its width while the
+        // assistant thinks.
+        let ring = crate::panels::bubble_ring(self.bubble_style, &pal(), thinking.then_some(pulse));
+        self.scene.stroke(&Stroke::new(ring.width), Affine::IDENTITY, ring.colour.with_alpha(ring.alpha), None, &Circle::new(c, r));
+        // The chosen bubble-style art, inside the ring, in the style's own colour: the style's decoration.
         crate::panels::draw_bubble_style(&mut self.scene, self.bubble_style, c, r - 5.0, accent, on);
     }
 
@@ -3781,7 +3948,8 @@ impl App {
         };
         match folded {
             Err(e) => {
-                self.set_notice("Guardian enrollment", &format!("The roster couldn't be updated: {e}"));
+                tracing::warn!("the guardians' roster couldn't be updated: {e}");
+                self.set_notice("Guardian enrollment", "The roster couldn't be updated.");
                 return;
             }
             Ok(Some(r)) if r.needs_attention() => eprintln!(
@@ -3814,12 +3982,18 @@ impl App {
         self.theme_name = if self.theme_name == "light" { "dark".into() } else { "light".into() };
         crate::theme::set_palette(crate::theme::palette_for(&self.theme_name));
         if let Err(e) = self.save_device_preferences() {
-            self.set_notice("Theme not saved", &format!("The theme applies now but won't be remembered: {e}"));
+            tracing::warn!("the theme couldn't be saved: {e}");
+            self.set_notice("Theme not saved", "The theme applies now but won't be remembered.");
         }
-        // Rebuild any open Settings window so the "Theme" row label updates.
+        // Rebuild any open Settings window so the "Theme" row label updates, keeping its tab,
+        // its scroll and its chosen row (RH6).
         for i in 0..self.windows.len() {
             if matches!(&self.windows[i].content, WindowContent::Settings(_)) {
-                self.windows[i].content = WindowContent::Settings(self.build_settings());
+                let mut fresh = self.build_settings();
+                if let WindowContent::Settings(old) = &self.windows[i].content {
+                    fresh.keep_view(old);
+                }
+                self.windows[i].content = WindowContent::Settings(fresh);
             }
         }
     }
@@ -4117,8 +4291,9 @@ impl App {
         };
         let input = match self.rt.block_on(crate::doc_writes::skill_input(&docs, &doc_id)) {
             Ok(i) => i,
-            Err(e) => {
-                self.set_notice("Skill not run", &e);
+            // A sentence already (`doc_error_message`), never the error's own text (C-READ RD1).
+            Err(reason) => {
+                self.set_notice("Skill not run", &reason);
                 return;
             }
         };
@@ -4166,8 +4341,10 @@ impl App {
                     &skill_name,
                 ));
                 let note = match applied {
-                    Err(e) => {
-                        self.set_notice(&format!("{skill_name} \u{2014} not applied"), &e);
+                    // A sentence already (`skill_output_edit`, `doc_error_message`), never the
+                    // error's own text (C-READ RD1).
+                    Err(reason) => {
+                        self.set_notice(&format!("{skill_name} \u{2014} not applied"), &reason);
                         return;
                     }
                     Ok(crate::doc_writes::SkillApplied::Unchanged) => {
@@ -4193,7 +4370,10 @@ impl App {
                 );
             }
             Ok(SkillOutput::None) => self.set_notice(&format!("{skill_name}"), "Done."),
-            Err(e) => self.set_notice("Skill error", &e.to_string()),
+            Err(e) => {
+                tracing::warn!("the skill {skill_name} failed: {e}");
+                self.set_notice("Skill error", "The skill couldn't run.");
+            }
         }
     }
 
@@ -4213,8 +4393,8 @@ impl App {
     /// C-SWEEP SW6 (spec ch. 09): what a login found in this persona's queue
     /// (`sovereign_ai::pii::signal::login_signal`, called once the session is
     /// open). The notice (`login_notice`) shows only when the queue has grown,
-    /// and it yields to every other notice due at that login (the Fable maille,
-    /// by delegation of Céline, 2026-11-17): called after the login's other
+    /// and it yields to every other notice due at that login (decision made by Claude Fable 5.2 (2026-11-17), based
+    /// on principles set by the project owner (2026-11-14)): called after the login's other
     /// notices, it never replaces one. The status bar's count is kept either
     /// way.
     ///
@@ -4687,7 +4867,16 @@ impl App {
         // the Chat composer or the Search query: the editor's field
         // (item 21, K1-K4); App only routes the field's step.
         else if matches!(self.top_kind(), Some(WindowKind::Chat | WindowKind::Search)) {
+            // RH10: the search's results take Down, Up and Enter before its query does.
+            if matches!(self.top_kind(), Some(WindowKind::Search)) && self.search_results_key(self.windows.len() - 1, key) {
+                return;
+            }
             let mods = key_mods;
+            // C-SEND SN10: Tab moves between the composer and each reply's « Copy this reply »;
+            // Enter or Space copies the reply whose control has the focus.
+            if self.chat_copy_key(key, mods.shift) {
+                return;
+            }
             if let Some(step) = self.top_field_mut().map(|f| f.key(key, text, mods)) {
                 self.field_step(self.windows.len() - 1, step);
             }
@@ -4761,34 +4950,35 @@ impl App {
                 _ => {}
             }
         } else if matches!(self.top_kind(), Some(WindowKind::Browser)) {
-            // The browser URL bar owns the keyboard (Enter navigates).
+            // The browser's address field and buttons (RH9).
             let top = self.windows.len() - 1;
-            match key {
-                Key::Named(NamedKey::Escape) => {
-                    self.windows.pop();
-                }
-                Key::Named(NamedKey::Enter) => self.browser_navigate(top),
-                Key::Named(NamedKey::Backspace) => {
-                    if let WindowContent::Browser(b) = &mut self.windows[top].content {
-                        b.url.pop();
-                    }
-                }
-                _ => {
-                    if let Some(t) = text {
-                        if let WindowContent::Browser(b) = &mut self.windows[top].content {
-                            for ch in t.chars() {
-                                if !ch.is_control() {
-                                    b.url.push(ch);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            self.browser_key(top, key, text, mods);
         } else {
+            // C-REACH RH6 to RH8 and RH11: Settings, the personal-data and models windows, and
+            // Devices take their keys first; a key they leave keeps its meaning below.
+            if self.reach_key(key, mods) {
+                return;
+            }
             // C-COMMS CM27: the inbox's keys while it is the top window (Escape closes it below).
             if let Some(WindowContent::Inbox(ib)) = self.windows.last_mut().map(|w| &mut w.content) {
                 if let Some(m) = &mut ib.mail {
+                    // C-SEND SN4: the compose window takes every key, what it types, and Ctrl+V into
+                    // its focused field through the shell's one clipboard state (ch. 12, *Text fields*).
+                    if m.dialog.is_none() {
+                        if let Some(c) = m.compose.as_mut() {
+                            if ctrl && matches!(key, Key::Character(s) if s.eq_ignore_ascii_case("v")) {
+                                use sovereign_editor::host::Clipboard;
+                                if let Some(clip) = crate::clip::FieldClipboard.read() {
+                                    c.paste(&clip.text);
+                                }
+                                return;
+                            }
+                        }
+                    }
+                    if let Some(step) = m.compose_key(key, text, mods.shift_key(), ctrl) {
+                        self.mail_inbox_step(step);
+                        return;
+                    }
                     if let Some(step) = m.key(key, mods.shift_key()) {
                         self.mail_inbox_step(step);
                         return;
@@ -5197,7 +5387,8 @@ impl App {
                 if let Some(card) = self.cards.get_mut(ci) {
                     card.pinned = !pinned;
                 }
-                self.set_notice("Not saved", &format!("The pin couldn't be saved: {e}"));
+                tracing::warn!("a pin couldn't be saved: {e}");
+                self.set_notice("Not saved", "The pin couldn't be saved.");
             }
         }
     }
@@ -5285,7 +5476,8 @@ impl App {
         };
     }
 
-    /// Re-reads the trash and rebuilds any open Settings window, keeping its tab.
+    /// Re-reads the trash and rebuilds any open Settings window, keeping its tab, its scroll and
+    /// its chosen row, which then goes to the row now at its place (RH6).
     fn rebuild_settings_windows(&mut self) {
         if !self.windows.iter().any(|w| matches!(&w.content, WindowContent::Settings(_))) {
             return;
@@ -5293,10 +5485,9 @@ impl App {
         self.refresh_trash();
         for i in 0..self.windows.len() {
             if let WindowContent::Settings(set) = &self.windows[i].content {
-                let (active, scroll) = (set.active, set.scroll);
                 let mut fresh = self.build_settings();
-                fresh.set_active(active);
-                fresh.scroll = scroll;
+                fresh.keep_view(set);
+                fresh.settle_choice();
                 self.windows[i].content = WindowContent::Settings(fresh);
             }
         }
@@ -5339,6 +5530,7 @@ impl App {
                 }
                 if self.trash.as_ref().is_some_and(|v| v.empty_requested()) {
                     self.trash_modal = Some(TrashModal::ConfirmEmpty { count });
+                    self.trash_confirm_on_empty = false;
                 }
             }
         }
@@ -5369,7 +5561,27 @@ impl App {
     /// End move the chosen thread, Enter restores into it; Esc cancels either
     /// modal.
     pub(crate) fn trash_modal_key(&mut self, key: &Key) {
-        use crate::trash_ui::ModalKey;
+        use crate::trash_ui::{ModalHit, ModalKey, TrashModal};
+        // C-REACH RH2: « Empty the trash? » by the keyboard, the focus starting
+        // on « Cancel »: Tab and Shift+Tab move between the two buttons, Enter
+        // or Space presses the focused one (Escape is taken before, as cancel).
+        if matches!(self.trash_modal, Some(TrashModal::ConfirmEmpty { .. })) {
+            match key {
+                Key::Named(NamedKey::Tab) => self.trash_confirm_on_empty = !self.trash_confirm_on_empty,
+                Key::Named(NamedKey::Enter) | Key::Named(NamedKey::Space) => {
+                    let hit = if self.trash_confirm_on_empty { ModalHit::Confirm } else { ModalHit::Cancel };
+                    self.trash_modal_hit(hit);
+                }
+                _ => {}
+            }
+            return;
+        }
+        // The chooser: Enter presses « Cancel » where a screen reader's Focus
+        // put the focus; any other key brings it back to the rows.
+        if std::mem::take(&mut self.trash_chooser_on_cancel) && matches!(key, Key::Named(NamedKey::Enter)) {
+            self.cancel_trash_modal_inner();
+            return;
+        }
         let Some(step) = self.trash_modal.as_mut().map(|m| m.key(key)) else { return };
         match step {
             ModalKey::Open => {}
@@ -5417,9 +5629,18 @@ impl App {
 
     /// A click while a trash modal is open: it consumes every click.
     fn handle_trash_modal_click(&mut self, p: Point, w: f64, h: f64) {
-        use crate::trash_ui::{modal_hit, ModalHit, TrashModal};
+        use crate::trash_ui::modal_hit;
         let Some(modal) = self.trash_modal.as_ref() else { return };
         let hit = modal_hit(modal, w, h, p);
+        self.trash_modal_hit(hit);
+    }
+
+    /// What a click on the trash modal hit, also from its keys and a screen
+    /// reader's Click (C-REACH RH1, RH2): one path for every hand.
+    fn trash_modal_hit(&mut self, hit: crate::trash_ui::ModalHit) {
+        use crate::trash_ui::{ModalHit, TrashModal};
+        self.trash_confirm_on_empty = false;
+        self.trash_chooser_on_cancel = false;
         let (Some(docs), Some(_)) = (self.docs.clone(), self.db.as_ref()) else {
             self.trash_modal = None;
             return;
@@ -5448,6 +5669,8 @@ impl App {
     /// Cancel or Esc on a trash modal: nothing restored, nothing purged.
     fn cancel_trash_modal_inner(&mut self) {
         self.trash_modal = None;
+        self.trash_confirm_on_empty = false;
+        self.trash_chooser_on_cancel = false;
         if let Some(view) = self.trash.as_mut() {
             view.cancel_empty();
         }
@@ -5702,7 +5925,8 @@ impl App {
     /// (N1b).
     fn set_this_device_name(&mut self, name: &str) {
         if let Err(e) = crate::device_name::save(self.persona, name) {
-            self.set_notice("Device not renamed", &format!("This device's name could not be saved: {e}"));
+            tracing::warn!("this device's name could not be saved: {e}");
+            self.set_notice("Device not renamed", "This device's name could not be saved.");
             return;
         }
         self.device_name = name.to_string();
@@ -5732,7 +5956,9 @@ impl App {
                 return;
             }
             Err(e) => {
-                self.set_notice("Device not renamed", &e);
+                // C-READ RD1: the error to the log, a sentence to the notice.
+                tracing::warn!("a paired device's new name couldn't be saved: {e}");
+                self.set_notice("Device not renamed", "The new name couldn't be saved.");
                 return;
             }
         }
@@ -6032,8 +6258,8 @@ impl App {
             return;
         }
         self.load_workspace_now();
-        // C-MERGE MG3, the words (the Fable maille, by delegation of Céline,
-        // 2026-11-17): the document did not go where it was dropped.
+        // C-MERGE MG3, the words (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the
+        // project owner (2026-11-14)): the document did not go where it was dropped.
         if let Some((name, e)) = ended {
             let end = e.live_end.map(|(_, n)| n).unwrap_or_default();
             let name = name.trim();
@@ -6094,12 +6320,58 @@ impl App {
         self.unsaved_prompt = Some(UnsavedPrompt { doc_id, then, title, body, said, focus });
     }
 
+    /// C-SEND SN10: a key for the Chat's « Copy this reply »: Tab and Shift+Tab move between the
+    /// composer and each reply's control; Enter or Space on one copies its reply; Esc goes back to the
+    /// composer. Any other key goes back to the composer, which takes it. True when it took the key.
+    fn chat_copy_key(&mut self, key: &Key, shift: bool) -> bool {
+        let top = self.windows.len().saturating_sub(1);
+        let Some(WindowContent::Chat(c)) = self.windows.get_mut(top).map(|w| &mut w.content) else { return false };
+        match key {
+            Key::Named(NamedKey::Tab) => {
+                c.tab_copy(shift);
+                true
+            }
+            Key::Named(NamedKey::Enter | NamedKey::Space) if c.copy_focus.is_some() => {
+                let k = c.copy_focus.unwrap_or_default();
+                self.chat_copy(top, k);
+                true
+            }
+            Key::Named(NamedKey::Escape) if c.copy_focus.is_some() => {
+                c.copy_focus = None;
+                true
+            }
+            _ => {
+                c.copy_focus = None;
+                false
+            }
+        }
+    }
+
+    /// C-SEND SN10: the reply `k` of the Chat in window `wi`, copied whole through the shell's one
+    /// clipboard state, as its fields copy.
+    fn chat_copy(&mut self, wi: usize, k: usize) {
+        let Some(WindowContent::Chat(c)) = self.windows.get_mut(wi).map(|w| &mut w.content) else { return };
+        let Some(text) = c.msgs.get(k).filter(|m| m.role == crate::panels::Role::Assistant).map(|m| m.text.clone()) else { return };
+        c.copy_focus = Some(k);
+        use sovereign_editor::host::Clipboard;
+        crate::clip::FieldClipboard.write(sovereign_editor::host::ClipboardWrite {
+            text,
+            sovereign: None,
+            privacy: sovereign_editor::host::ClipboardPrivacy { exclude_from_history: true, exclude_from_cloud_sync: true, exclude_from_monitoring: true },
+            clear_after: None,
+        });
+    }
+
     /// Close window `wi` (its × button, or Esc). A document window's editor
     /// decides (E4: nothing unsaved is lost): nothing unsaved, it closes;
     /// unsaved, the editor saves and the window closes once saved; a failed
     /// save asks (the unsaved prompt).
     fn request_close_window(&mut self, wi: usize) {
         if self.v2_request_close(wi) {
+            return;
+        }
+        // C-SEND SN4: an inbox whose compose window holds something written asks first.
+        if !self.compose_lets_window_close(wi) {
             return;
         }
         self.windows.remove(wi);
@@ -6732,17 +7004,11 @@ impl App {
             return;
         }
 
-        // The status-bar notice opens what it is about (C-WIRE 13 / 12).
+        // The status-bar notice opens what it is about (C-WIRE 13 / 12,
+        // C-REACH RH3).
         if let Some(r) = self.status_notice_rect {
             if r.contains(p) {
-                let alerts = !self.alert_notices.is_empty()
-                    || self.orphan_count > 0
-                    || self.unreadable_count > 0
-                    || !self.could_not_check.is_empty();
-                let kind = if alerts { WindowKind::Alerts } else { WindowKind::Devices };
-                if self.window_index_of(kind).is_none() {
-                    self.focus_or_toggle(kind);
-                }
+                self.open_what_the_notice_is_about();
                 return;
             }
         }
@@ -6785,6 +7051,11 @@ impl App {
                     self.open_log_window();
                     return;
                 }
+                // C-SEND SN10: « Copy this reply » below a reply of the assistant's.
+                if let Some(k) = c.copy_rects.iter().find(|(r, _)| r.contains(p)).map(|(_, k)| *k) {
+                    self.chat_copy(wi, k);
+                    return;
+                }
             }
             // Doc header buttons (History) live in the header bar.
             let doc_btns = match &self.windows[wi].content {
@@ -6809,12 +7080,13 @@ impl App {
             // History window: select a version row, or confirm a restore. Handled
             // here (not in the content match) because restore needs `&mut self`.
             if matches!(&self.windows[wi].content, WindowContent::History(_)) {
-                let (selected, scroll, n, offered) = match &self.windows[wi].content {
-                    WindowContent::History(hp) => (hp.selected, hp.scroll, hp.commits.len(), hp.offers_restore()),
+                let (selected, scroll, n, offered, list) = match &self.windows[wi].content {
+                    WindowContent::History(hp) => (hp.selected, hp.scroll, hp.commits.len(), hp.offers_restore(), hp.list_vp(body)),
                     _ => unreachable!(),
                 };
-                // HR4: the bar, and its click, only for a version that is offered.
-                let (list, bar) = hist_split(body, offered);
+                // HR4: the bar, and its click, only for a version that is offered; the list under the
+                // keys line (C-READ RD6), as drawn.
+                let (_, bar) = hist_split(body, offered);
                 if let (Some(sel), Some(bar)) = (selected, bar) {
                     if hist_restore_rect(bar).contains(p) {
                         let (doc_id, commit_id) = match &self.windows[wi].content {
@@ -6842,12 +7114,13 @@ impl App {
             // Models window: per-row R / Q / Del. Handled here (reassign/delete
             // need &mut self).
             if matches!(&self.windows[wi].content, WindowContent::Models(_)) {
-                let scroll = match &self.windows[wi].content {
-                    WindowContent::Models(mp) => mp.scroll,
-                    _ => 0.0,
+                // Under the keys line (RH8), as drawn.
+                let (scroll, top) = match &self.windows[wi].content {
+                    WindowContent::Models(mp) => (mp.scroll, mp.list_top(body)),
+                    _ => (0.0, body.y0),
                 };
-                let rel = py - body.y0 + scroll;
-                if rel >= 28.0 {
+                let rel = py - top + scroll;
+                if py >= top && rel >= 28.0 {
                     let idx = ((rel - 28.0) / MODEL_ROW_H).floor();
                     let n = match &self.windows[wi].content {
                         WindowContent::Models(mp) => mp.models.len(),
@@ -6855,7 +7128,7 @@ impl App {
                     };
                     if idx >= 0.0 && (idx as usize) < n {
                         let idx = idx as usize;
-                        let row_top = body.y0 - scroll + 28.0 + idx as f64 * MODEL_ROW_H;
+                        let row_top = top - scroll + 28.0 + idx as f64 * MODEL_ROW_H;
                         let row = Rect::new(body.x0, row_top, body.x1, row_top + MODEL_ROW_H);
                         let fname = match &self.windows[wi].content {
                             WindowContent::Models(mp) => mp.models[idx].filename.clone(),
@@ -6863,11 +7136,7 @@ impl App {
                         };
                         for (br, kind) in model_row_buttons(row) {
                             if br.contains(p) {
-                                match kind {
-                                    ModelBtn::Router => self.assign_model(&fname, true),
-                                    ModelBtn::Reasoning => self.assign_model(&fname, false),
-                                    ModelBtn::Delete => self.delete_model(&fname),
-                                }
+                                self.model_press(&fname, kind);
                                 return;
                             }
                         }
@@ -6877,19 +7146,20 @@ impl App {
             }
             // PII dashboard: per-row Keep / Dismiss / Delete (needs &mut self).
             if matches!(&self.windows[wi].content, WindowContent::Pii(_)) {
-                let scroll = match &self.windows[wi].content {
-                    WindowContent::Pii(pp) => pp.scroll,
-                    _ => 0.0,
+                // Under the keys line (RH7), as drawn.
+                let (scroll, top) = match &self.windows[wi].content {
+                    WindowContent::Pii(pp) => (pp.scroll, pp.list_top(body)),
+                    _ => (0.0, body.y0),
                 };
-                let rel = py - body.y0 + scroll;
+                let rel = py - top + scroll;
                 let idx = (rel / PII_ROW_H).floor();
                 let n = match &self.windows[wi].content {
                     WindowContent::Pii(pp) => pp.rows.len(),
                     _ => 0,
                 };
-                if idx >= 0.0 && (idx as usize) < n {
+                if py >= top && idx >= 0.0 && (idx as usize) < n {
                     let idx = idx as usize;
-                    let row_top = body.y0 - scroll + idx as f64 * PII_ROW_H;
+                    let row_top = top - scroll + idx as f64 * PII_ROW_H;
                     let row = Rect::new(body.x0, row_top, body.x1, row_top + PII_ROW_H);
                     let id = match &self.windows[wi].content {
                         WindowContent::Pii(pp) => pp.rows[idx].id.clone(),
@@ -6897,11 +7167,7 @@ impl App {
                     };
                     for (br, kind) in pii_row_buttons(row) {
                         if br.contains(p) {
-                            match kind {
-                                PiiBtn::Confirm => self.review_pii(&id, sovereign_db::schema::ReviewState::Confirmed),
-                                PiiBtn::Dismiss => self.review_pii(&id, sovereign_db::schema::ReviewState::Dismissed),
-                                PiiBtn::Delete => self.delete_pii(&id),
-                            }
+                            self.pii_press(&id, kind);
                             return;
                         }
                     }
@@ -6961,49 +7227,25 @@ impl App {
                     }
                     return;
                 }
-                // Settings → Trash: a row's action (restore, restore all, empty).
-                let trash_hit = match &self.windows[wi].content {
-                    WindowContent::Settings(set) if set.tabs.get(set.active).is_some_and(|t| t.starts_with("Trash")) => {
-                        let actions = crate::trash_ui::settings_rows(self.trash.as_ref()).1;
-                        let mut ry = body.y0 + SET_TAB_H + 4.0 - set.scroll;
-                        let mut found = None;
-                        for (i, (header, _key, _val)) in set.rows_src.iter().enumerate() {
-                            let rh = if *header { SET_HDR_H } else { SET_ROW_H };
-                            if Rect::new(body.x0, ry, body.x1, ry + rh).contains(p) {
-                                found = actions.get(i).cloned().flatten();
-                                break;
-                            }
-                            ry += rh;
-                        }
-                        Some(found)
-                    }
-                    _ => None,
-                };
-                if let Some(action) = trash_hit {
-                    if let Some(action) = action {
-                        self.trash_row_action(action);
-                    }
-                    return;
-                }
-                let mut hit: Option<&str> = None;
+                // A row that acts (RH6): on Profile, « Theme » and « Bubble style »; on the
+                // trash's tab, a row's restore, restore all, empty. Under the tab bar and the keys
+                // line, as drawn.
+                let mut hit = None;
                 if let WindowContent::Settings(set) = &self.windows[wi].content {
-                    let mut ry = body.y0 + SET_TAB_H + 4.0 - set.scroll;
-                    for (header, key, _val) in &set.rows_src {
+                    let top = set.list_top(body);
+                    let acting = set.acting();
+                    let mut ry = top + 4.0 - set.scroll;
+                    for (i, (header, _key, _val)) in set.rows_src.iter().enumerate() {
                         let rh = if *header { SET_HDR_H } else { SET_ROW_H };
-                        if !*header
-                            && (key == "Bubble style" || key == "Theme")
-                            && Rect::new(body.x0, ry, body.x1, ry + rh).contains(p)
-                        {
-                            hit = Some(if key == "Theme" { "Theme" } else { "Bubble style" });
+                        if py >= top && Rect::new(body.x0, ry, body.x1, ry + rh).contains(p) {
+                            hit = acting.iter().find(|(r, _)| *r == i).map(|(_, a)| a.clone());
                             break;
                         }
                         ry += rh;
                     }
                 }
-                match hit {
-                    Some("Theme") => self.toggle_theme(),
-                    Some("Bubble style") => self.bubble_picker = true,
-                    _ => {}
+                if let Some(act) = hit {
+                    self.settings_act(act);
                 }
                 return;
             }
@@ -7057,18 +7299,11 @@ impl App {
             // for navigation + spawning the reliability/save work).
             if matches!(&self.windows[wi].content, WindowContent::Browser(_)) {
                 let c = browser_chrome(bounds);
-                if c.back.contains(p) {
-                    self.browser_js("history.back()");
-                } else if c.forward.contains(p) {
-                    self.browser_js("history.forward()");
-                } else if c.reload.contains(p) {
-                    self.browser_js("location.reload()");
-                } else if c.go.contains(p) {
-                    self.browser_navigate(wi);
-                } else if c.assess.contains(p) {
-                    self.browser_assess(wi);
-                } else if c.save.contains(p) {
-                    self.browser_save(wi);
+                let hit = crate::panels::BrowserCtl::ORDER
+                    .into_iter()
+                    .find(|ctl| *ctl != crate::panels::BrowserCtl::Field && ctl.rect(&c).contains(p));
+                if let Some(ctl) = hit {
+                    self.browser_press(wi, ctl);
                 }
                 return;
             }
@@ -7112,7 +7347,8 @@ impl App {
                     }
                 }
                 WindowContent::Search(sp) => {
-                    let (_input, results) = search_split(body);
+                    // Under the line above the results (RH10), as drawn.
+                    let results = sp.results_area(body);
                     if results.contains(p) {
                         let row = ((py - results.y0 + sp.scroll) / SEARCH_ROW_H).floor();
                         // C-HOST AT8: the result row carries the document's
@@ -7189,11 +7425,16 @@ impl App {
         ModelsPanel::new(models, trust)
     }
 
-    /// Rebuild any open Models window (after a reassign / delete).
+    /// Rebuild any open Models window (after a reassign / delete), keeping its scroll and its chosen
+    /// model (RH8).
     fn refresh_models_panels(&mut self) {
         for i in 0..self.windows.len() {
             if matches!(&self.windows[i].content, WindowContent::Models(_)) {
-                self.windows[i].content = WindowContent::Models(self.build_models_panel());
+                let mut fresh = self.build_models_panel();
+                if let WindowContent::Models(old) = &self.windows[i].content {
+                    fresh.keep_view(old);
+                }
+                self.windows[i].content = WindowContent::Models(fresh);
             }
         }
     }
@@ -7236,7 +7477,10 @@ impl App {
                 self.refresh_models_panels();
                 self.set_notice("Model deleted", &format!("Removed {fname}."));
             }
-            Err(e) => self.set_notice("Delete failed", &e.to_string()),
+            Err(e) => {
+                tracing::warn!("the model file {fname} couldn't be deleted: {e}");
+                self.set_notice("Delete failed", "The model file couldn't be deleted.");
+            }
         }
     }
 
@@ -7258,7 +7502,11 @@ impl App {
         self.refresh_pii_waiting();
         for i in 0..self.windows.len() {
             if matches!(&self.windows[i].content, WindowContent::Pii(_)) {
-                let Some(pp) = self.load_pii_panel() else { return };
+                let Some(mut pp) = self.load_pii_panel() else { return };
+                // Its scroll and its chosen record kept (RH7).
+                if let WindowContent::Pii(old) = &self.windows[i].content {
+                    pp.keep_view(old);
+                }
                 self.windows[i].content = WindowContent::Pii(pp);
             }
         }
@@ -7289,7 +7537,11 @@ impl App {
         match &self.p2p {
             Some(h) => {
                 let listen = h.listen_addrs().join("  ");
-                let paired = h.paired_devices(&self.rt);
+                // The paired list is kept in a map with no order of its own: the window lists it
+                // by name, then by peer id, so that its order, and the keys' order through it
+                // (RH11), stay the same from one build of the window to the next.
+                let mut paired = h.paired_devices(&self.rt);
+                paired.sort_by(|a, b| (a.1.to_lowercase(), &a.0).cmp(&(b.1.to_lowercase(), &b.0)));
                 let rows = paired
                     .into_iter()
                     .map(|(peer_id, name)| {
@@ -7318,7 +7570,11 @@ impl App {
     pub(crate) fn refresh_devices_windows(&mut self) {
         for i in 0..self.windows.len() {
             if matches!(&self.windows[i].content, WindowContent::Devices(_)) {
-                let dp = self.build_devices_panel();
+                let mut dp = self.build_devices_panel();
+                // The button that held the keyboard keeps it while it is there (RH11).
+                if let WindowContent::Devices(old) = &self.windows[i].content {
+                    dp.focus = old.focus.clone().filter(|f| dp.order().contains(f));
+                }
                 self.windows[i].content = WindowContent::Devices(dp);
             }
         }
@@ -7370,7 +7626,10 @@ impl App {
             Ok(offer) => {
                 self.pairing_modal = Some(PairingModal::new(offer.code, offer.pin));
             }
-            Err(e) => self.set_notice("Pairing", &format!("Couldn't start pairing: {e}")),
+            Err(e) => {
+                tracing::warn!("pairing couldn't start: {e}");
+                self.set_notice("Pairing", "Couldn't start pairing.");
+            }
         }
     }
 
@@ -7432,7 +7691,10 @@ impl App {
                 self.guardian_modal =
                     Some(GuardianEnrollModal::new(offer.qr_payload, offer.code, offer.slot_ordinal));
             }
-            Err(e) => self.set_notice("Recovery", &format!("Couldn't start enrollment: {e}")),
+            Err(e) => {
+                tracing::warn!("a guardian's enrollment couldn't start: {e}");
+                self.set_notice("Recovery", "Couldn't start enrollment.");
+            }
         }
     }
 
@@ -7849,7 +8111,10 @@ impl App {
             },
         };
         match result {
-            Err(e) => self.set_notice("Not saved", &format!("The review couldn't be saved: {e}")),
+            Err(e) => {
+                tracing::warn!("a personal-data review couldn't be saved: {e}");
+                self.set_notice("Not saved", "The review couldn't be saved.");
+            }
             // SW10: what the gesture left is said.
             Ok(Some(outcome)) => self.pii_review_said(state, &outcome),
             Ok(None) => {}
@@ -7890,7 +8155,8 @@ impl App {
     fn delete_pii(&mut self, id: &str) {
         if let Some(db) = self.db.clone() {
             if let Err(e) = self.rt.block_on(db.soft_delete_pii_record(id)) {
-                self.set_notice("Not deleted", &format!("The record couldn't be deleted: {e}"));
+                tracing::warn!("a personal-data record couldn't be deleted: {e}");
+                self.set_notice("Not deleted", "The record couldn't be deleted.");
             }
         }
         self.refresh_pii_panels();
@@ -8322,6 +8588,10 @@ impl App {
             }
             AlertsHit::Group(tid, a) => {
                 let Some(g) = ap.orphans().groups().iter().position(|g| g.thread_id == tid) else { return };
+                // C-READ RD5: the « all » acts on the documents its group showed in the last frame drawn.
+                if let Some(ids) = ap.drawn_group(&tid) {
+                    ap.orphans_mut().hold_shown(&tid, ids);
+                }
                 self.orphan_hit(wi, OrphanHit::Group(g, a));
             }
         }
@@ -8349,6 +8619,17 @@ impl App {
                 ap.orphans_mut().selected = Some(i);
                 let h = ap.view_h;
                 ap.bring_selected_into_view(h);
+            }
+            // C-READ RD3: the row brought into view; nothing chosen, no focus moved.
+            (Action::ScrollIntoView, AlertsGiven::Alert(doc, _)) => {
+                let Some(i) = ap.rows.iter().position(|r| r.doc_id == doc) else { return };
+                let h = ap.view_h;
+                ap.bring_alert_into_view(i, h);
+            }
+            (Action::ScrollIntoView, AlertsGiven::Line(id, _)) => {
+                let Some(i) = ap.orphans().lines().iter().position(|l| l.id == id) else { return };
+                let h = ap.view_h;
+                ap.bring_line_into_view(i, h);
             }
             (Action::Click, AlertsGiven::Alert(doc, Some(b))) => self.alerts_hit(wi, AlertsHit::Alert(doc, Some(b))),
             (Action::Click, AlertsGiven::Line(id, Some(a))) => self.alerts_hit(wi, AlertsHit::Line(id, Some(a))),
@@ -8432,11 +8713,14 @@ impl App {
                 if let WindowContent::History(hp) = &mut self.windows[top].content {
                     if !hp.commits.is_empty() {
                         let last = hp.commits.len() - 1;
-                        hp.selected = Some(match (hp.selected, down) {
+                        let i = match (hp.selected, down) {
                             (None, _) => 0,
                             (Some(i), true) => (i + 1).min(last),
                             (Some(i), false) => i.saturating_sub(1),
-                        });
+                        };
+                        hp.selected = Some(i);
+                        // C-READ RD6: the chosen version kept wholly in view.
+                        hp.bring_into_view(i);
                     }
                 }
             }
@@ -8496,7 +8780,8 @@ impl App {
             PrevBtn::Forget => {
                 if let Some(db) = self.db.clone() {
                     if let Err(e) = self.rt.block_on(db.resolve_row_recovery(&id)) {
-                        self.set_notice("Not removed", &format!("The item could not be removed from the list: {e}"));
+                        tracing::warn!("a previous value could not be removed from the list: {e}");
+                        self.set_notice("Not removed", "The item could not be removed from the list.");
                     }
                 }
             }
@@ -8541,6 +8826,34 @@ impl App {
         self.note_sync_status(peer_id, "this device runs an older version: update it to sync documents".into());
     }
 
+    /// What the status line's notice opens, by a click or a screen reader's
+    /// Click (C-REACH RH3): the Alerts window when the line holds an alert, a
+    /// document whose thread was deleted, an unreadable document or a « could
+    /// not check » line; else the personal-data window when it holds the count
+    /// of values to review; else Devices. Opened, or brought to the front when
+    /// it is already open. Decision made by Claude Fable 5.2 (2026-12-04),
+    /// based on principles set by the project owner (2026-11-14).
+    fn open_what_the_notice_is_about(&mut self) {
+        let kind = self.notice_window_kind();
+        match self.window_index_of(kind) {
+            Some(i) => self.bring_to_front(i),
+            None => self.focus_or_toggle(kind),
+        }
+    }
+
+    /// The window the status line's notice is about (C-REACH RH3's order).
+    fn notice_window_kind(&self) -> WindowKind {
+        let alerts =
+            !self.alert_notices.is_empty() || self.orphan_count > 0 || self.unreadable_count > 0 || !self.could_not_check.is_empty();
+        if alerts {
+            WindowKind::Alerts
+        } else if sovereign_ai::pii::signal::status_words(self.pii_waiting).is_some() {
+            WindowKind::Pii
+        } else {
+            WindowKind::Devices
+        }
+    }
+
     /// The notice the status bar shows (and the screen reader reads first):
     /// alerts before an older device.
     pub(crate) fn status_notice(&self) -> Option<(String, bool)> {
@@ -8549,8 +8862,8 @@ impl App {
             return rest;
         }
         // C-SUP SU2: a sync that has stopped comes first, then what the line
-        // would say without it, so an alert still open is still shown (the
-        // Fable maille, by delegation of Céline, 2026-11-16).
+        // would say without it, so an alert still open is still shown (decision made by Claude Fable 5.2
+        // (2026-11-16), based on principles set by the project owner (2026-11-14)).
         Some(match rest {
             Some((rest, _)) => (format!("{SYNC_STOPPED_STATUS}; {rest}"), true),
             None => (SYNC_STOPPED_STATUS.to_string(), true),
@@ -8916,6 +9229,11 @@ impl App {
     /// C-COMMS CM26: the account form, opened by `e` while mail is switched on (CM23), its lines
     /// the persona's accounts.
     fn open_comms_form(&mut self) {
+        // CM29: mail did not open; the form on the sentence.
+        if let (true, Some(part)) = (self.mail_switch, self.mail_unopened) {
+            self.comms_form = Some(crate::account_form::AccountForm::unopened(part));
+            return;
+        }
         if !self.mail_switch || self.mail_host.is_none() {
             return;
         }
@@ -8944,6 +9262,9 @@ impl App {
     /// too, so nothing writes under another persona's identity): the session
     /// goes on as when the service is unavailable, with a notice.
     fn install_document_service(&mut self, store: Arc<sovereign_db::encrypted::EncryptedGraphDB>) {
+        // C-PHONE PH5: the phone library's tables, built on a thread of their own from the unlock on,
+        // so that no frame of the window builds them.
+        sovereign_ai::pii::phone::warm_phone_tables();
         self.v2_leave_store();
         // C-SWEEP SW1: the previous session's sweep ends with it.
         if let Some(task) = self.pii_sweep_task.take() {
@@ -9384,8 +9705,9 @@ impl App {
                     (false, "Nickname".into(), nickname),
                     (false, "Designation".into(), designation),
                     (true, "Appearance".into(), String::new()),
-                    (false, "Theme".into(), format!("{}  \u{00b7}  click to toggle", self.theme_name)),
-                    (false, "Bubble style".into(), format!("{}  \u{00b7}  click to change", self.bubble_style.label())),
+                    // RH6: the hints say what the row does, not which hand does it.
+                    (false, "Theme".into(), format!("{}  \u{00b7}  toggles", self.theme_name)),
+                    (false, "Bubble style".into(), format!("{}  \u{00b7}  changes", self.bubble_style.label())),
                 ],
             ),
             (
@@ -9457,8 +9779,22 @@ impl App {
         let mut tabs = tabs;
         tabs.insert(6, ("Recovery".into(), self.build_recovery_rows()));
         // C-DOC adoption step 5 (S5-11): the trash, beside Recovery, with its count.
-        tabs.insert(7, (crate::trash_ui::tab_label(self.trash.as_ref()), crate::trash_ui::settings_rows(self.trash.as_ref()).0));
+        let (trash_rows, trash_acts) = crate::trash_ui::settings_rows(self.trash.as_ref());
+        tabs.insert(7, (crate::trash_ui::tab_label(self.trash.as_ref()), trash_rows));
+        // RH6: what the rows that act do, on Profile and on the trash's tab.
+        use crate::panels::SettingsAct;
+        let profile_acts = tabs[0]
+            .1
+            .iter()
+            .map(|(header, key, _)| match (*header, key.as_str()) {
+                (false, "Theme") => Some(SettingsAct::Theme),
+                (false, "Bubble style") => Some(SettingsAct::Bubble),
+                _ => None,
+            })
+            .collect();
         let mut panel = SettingsPanel::new(tabs);
+        panel.set_acts(0, profile_acts);
+        panel.set_acts(7, trash_acts.into_iter().map(|a| a.map(SettingsAct::Trash)).collect());
         // Debug aid (headless verification): open on a specific tab index.
         if let Some(Ok(i)) = crate::dev::var("SHELL_SETTINGS_TAB").map(|s| s.parse::<usize>()) {
             panel.set_active(i);
@@ -9471,6 +9807,10 @@ impl App {
     /// idea as the synthetic canvas, so the contact-first UI is exercisable
     /// without a logged-in workspace. Logged-in shows real data (even if empty).
     fn build_inbox(&self) -> Option<Inbox> {
+        // C-COMMS CM29: mail did not open: the sentence in place of the list.
+        if let (true, Some(part)) = (self.mail_switch, self.mail_unopened) {
+            return Some(Inbox::for_mail(crate::mail_inbox::MailInbox::unopened(crate::account_form::unopened_sentence(part))));
+        }
         // C-COMMS CM27: with mail on, the inbox reads the persona's mail store.
         if self.mail_host.is_some() {
             return Some(Inbox::for_mail(self.mail_inbox_list()));
@@ -9556,7 +9896,8 @@ impl App {
             anyhow::Ok(())
         });
         if let Err(e) = seeded {
-            self.set_notice("Starter lanes", &format!("Some starter lanes couldn't be created: {e}"));
+            tracing::warn!("some starter lanes couldn't be created: {e}");
+            self.set_notice("Starter lanes", "Some starter lanes couldn't be created.");
         }
     }
 
@@ -9741,6 +10082,16 @@ impl App {
             }
             self.auth_followed = Some(now);
             let (top, bottom) = crate::panels::auth_focus_span(w, h, n, link, self.auth_form.focus);
+            let m = crate::panels::AUTH_MARGIN;
+            if bottom - self.auth_scroll > h - m {
+                self.auth_scroll = bottom - (h - m);
+            }
+            if top - self.auth_scroll < m {
+                self.auth_scroll = top - m;
+            }
+        }
+        // C-READ RD3: a node a screen reader asked to bring into view; the focus stays where it is.
+        if let Some((top, bottom)) = self.auth_scroll_to.take() {
             let m = crate::panels::AUTH_MARGIN;
             if bottom - self.auth_scroll > h - m {
                 self.auth_scroll = bottom - (h - m);
@@ -10019,7 +10370,8 @@ impl App {
         if self.persona != Some(CorePersona::Duress) {
             return;
         }
-        // Name by name (the Fable maille by delegation of Céline, DEL-0006):
+        // Name by name (decision made by Claude Fable 5.2, based on principles set by the project owner
+        // (2026-11-14), DEL-0006):
         // the device name when it has no file of its own; the profile whole
         // when it has none, else only a missing nickname.
         if crate::device_name::path_of(self.persona).is_some_and(|p| !p.exists()) {
@@ -10329,8 +10681,9 @@ impl App {
         // persona's identity (its identity dir — the same file for the
         // primary, which onboarding creates).
         let dir = sovereign_core::sovereign_dir();
-        // Lot 0.3: anything that fails to persist is reported once set-up ends.
-        let mut setup_errors: Vec<String> = Vec::new();
+        // Lot 0.3: anything that fails to persist is reported once set-up ends. C-READ RD1: by what
+        // was not saved, its error to the log.
+        let mut not_saved: Vec<&'static str> = Vec::new();
         {
             use sovereign_core::profile::{DevicePreferences, UserProfile};
             let id_dir = sovereign_core::auth::identity_profile_dir(&dir, persona);
@@ -10341,12 +10694,18 @@ impl App {
                 bubble_style: wiz.bubble,
             };
             if let Err(e) = prefs.save(&dir) {
-                setup_errors.push(format!("profile: {e}"));
+                {
+                tracing::warn!("set-up: profile not saved: {e}");
+                not_saved.push("profile");
+            }
             }
             let mut q = UserProfile::load(&id_dir).unwrap_or_else(|_| UserProfile::default_new());
             q.nickname = nickname;
             if let Err(e) = q.save(&id_dir) {
-                setup_errors.push(format!("profile: {e}"));
+                {
+                tracing::warn!("set-up: profile not saved: {e}");
+                not_saved.push("profile");
+            }
             }
             // C-AREA AR2 (Céline, 2026-11-13: « la persona de contrainte a des
             // noms d'appareil et nom de profil random générés automatiquement »):
@@ -10355,11 +10714,17 @@ impl App {
             if persona == CorePersona::Primary {
                 let duress_dir = sovereign_core::auth::identity_profile_dir(&dir, CorePersona::Duress);
                 if let Err(e) = UserProfile::ensure_drawn_in(&duress_dir) {
-                    setup_errors.push(format!("profile: {e}"));
+                    {
+                tracing::warn!("set-up: profile not saved: {e}");
+                not_saved.push("profile");
+            }
                 }
                 if crate::device_name::path_of(Some(CorePersona::Duress)).is_some_and(|p| !p.exists()) {
                     if let Err(e) = crate::device_name::save(Some(CorePersona::Duress), &crate::device_name::generated()) {
-                        setup_errors.push(format!("this device's name: {e}"));
+                        {
+                tracing::warn!("set-up: this device's name not saved: {e}");
+                not_saved.push("this device's name");
+            }
                     }
                 }
             }
@@ -10368,7 +10733,10 @@ impl App {
         // (blank: the default stays).
         if let Some(name) = crate::device_name::clean(&wiz.device_name) {
             if let Err(e) = crate::device_name::save(Some(persona), &name) {
-                setup_errors.push(format!("this device's name: {e}"));
+                {
+                tracing::warn!("set-up: this device's name not saved: {e}");
+                not_saved.push("this device's name");
+            }
             } else {
                 self.device_name = name;
             }
@@ -10379,7 +10747,10 @@ impl App {
                 .map_err(|e| e.to_string())
                 .and_then(|c| c.save(&dir.join("crypto").join("canary.store")).map_err(|e| e.to_string()));
             if let Err(e) = saved {
-                setup_errors.push(format!("canary phrase: {e}"));
+                {
+                tracing::warn!("set-up: canary phrase not saved: {e}");
+                not_saved.push("canary phrase");
+            }
             }
         }
 
@@ -10406,15 +10777,22 @@ impl App {
             match self.docs.clone() {
                 Some(docs) => {
                     if let Err(e) = self.rt.block_on(sovereign_ai::seed::seed_if_empty(db.as_ref(), &docs)) {
-                        setup_errors.push(format!("sample documents: {e}"));
+                        {
+                tracing::warn!("set-up: sample documents not saved: {e}");
+                not_saved.push("sample documents");
+            }
                     }
                     if let Err(e) =
                         self.rt.block_on(sovereign_ai::seed::seed_pii_if_empty(db.as_ref(), &docs, &account_key))
                     {
-                        setup_errors.push(format!("sample PII: {e}"));
+                        tracing::warn!("set-up: sample PII not saved: {e}");
+                        not_saved.push("sample PII");
                     }
                 }
-                None => setup_errors.push("sample documents: no document service".into()),
+                None => {
+                    tracing::warn!("set-up: sample documents not saved: no document service");
+                    not_saved.push("sample documents");
+                }
             }
         } else {
             self.seed_starter_lanes();
@@ -10424,10 +10802,13 @@ impl App {
         self.start_p2p();
         // After the start: the list is said nowhere else, so it wins over a
         // failed start's notice; the stop stays in the status line, and its
-        // notice returns at the first gesture that needs the node (the Fable
-        // maille, by delegation of Céline, 2026-11-16).
-        if !setup_errors.is_empty() {
-            self.set_notice("Set-up incomplete", &format!("Not saved:\n{}", setup_errors.join("\n")));
+        // notice returns at the first gesture that needs the node (decision made by Claude Fable 5.2 (2026-11-16),
+        // based on principles set by the project owner (2026-11-14)).
+        // Each thing once, in the order it failed.
+        let mut seen = std::collections::HashSet::new();
+        not_saved.retain(|w| seen.insert(*w));
+        if !not_saved.is_empty() {
+            self.set_notice("Set-up incomplete", &format!("Not saved:\n{}", not_saved.join("\n")));
         }
         // H-shell1: don't print the persona kind (see login path).
         let _ = persona;
@@ -10435,7 +10816,7 @@ impl App {
         // B5b: the setup is complete once everything above is in place; a
         // step that failed leaves the marker unwritten, so the first login
         // says so (as lot 1 does on the phone).
-        if setup_errors.is_empty() {
+        if not_saved.is_empty() {
             if let Err(e) = crate::crypto::mark_setup_complete() {
                 eprintln!("sovereign-shell: could not write the setup marker: {e}");
             }
@@ -10576,6 +10957,8 @@ impl App {
             }
         }
         sp.scroll = 0.0;
+        // RH10: new results, none chosen; the query holds the keys.
+        sp.chosen = None;
     }
 
     /// Recompute results for every open Search window (used after a debug-open
@@ -10592,25 +10975,39 @@ impl App {
     /// via the adapter; the OS screen reader consumes it.
     pub(crate) fn build_a11y_tree(&mut self) -> TreeUpdate {
         const ROOT: NodeId = NodeId(0);
-        // The thread chooser's ids (the prompt has `1 << 61`, the document editor `1 << 62`).
-        const ORPHAN_CHOOSER_NS: u64 = 1 << 60;
+        // The thread chooser's ids (`ORPHAN_CHOOSER_NS`, module level: a screen
+        // reader's actions name them too; the prompt has `1 << 61`, the
+        // document editor `1 << 62`).
         // The lane labels' buttons (`LANE_LABEL_NS`, module level: the
         // screen reader's actions name them too), and the rename field's tree
         // (THREAD-name R4).
         const LANE_RENAME_NS: u64 = 1 << 58;
         // The Rename field of Settings → Devices (v0.0.12 item 19, N6).
         const DEVICE_RENAME_NS: u64 = 1 << 56;
-        // The trash's modal: its thread chooser or Empty confirmation (item 9, T4).
-        const TRASH_MODAL_NS: u64 = 1 << 55;
+        // The trash's modal (`TRASH_MODAL_NS`, module level, as above).
         // The top window's composer or search query (K5): the field's own
         // tree, inlined under its id range at `field_at` among the items.
         const CHAT_FIELD_NS: u64 = 1 << 57;
+        // C-SEND SN10: what keeps each reply's « Copy this reply » its own id.
+        const CHAT_COPY_SALT: u64 = 1 << 40;
         let mut field_tree = if self.locked {
             None
         } else {
             self.top_field_mut().map(|f| crate::new_thread::inline_tree(f.accessibility_tree(), CHAT_FIELD_NS))
         };
         let mut field_at: Option<usize> = None;
+        // C-REACH RH5 to RH11: the tree of the window on top, when it is one the second part
+        // reaches, inlined at `reach_at` among the items (after the field, when both are there).
+        let mut reach_tree = if self.locked { None } else { self.reach_tree() };
+        let mut reach_at: Option<usize> = None;
+        // C-READ RD3: the Chat's messages among the items (item, message), and their nodes.
+        let mut chat_msg_at: Vec<(usize, usize)> = Vec::new();
+        // C-SEND SN10: each reply's « Copy this reply » among the items (item, message).
+        let mut chat_copy_at: Vec<(usize, usize)> = Vec::new();
+        let mut chat_copy_ids: Vec<(NodeId, usize)> = Vec::new();
+        let mut chat_copy_focus: Option<NodeId> = None;
+        let mut chat_msg_ids: Vec<(NodeId, usize)> = Vec::new();
+        let mut locked_nodes: Vec<(NodeId, String)> = Vec::new();
         // v0.0.12 rc2 (V0012-rc2-setup-step-announced, N1, N2, N4): a locked
         // screen — the wizard's step, the login or the join form — has its
         // ids in a range of its own (`LOCKED_SCREEN_NS | key << 32`), so every
@@ -10623,6 +11020,9 @@ impl App {
         let mut screen: Option<(usize, u64, String)> = None;
         // (role, label, value, focused)
         let mut items: Vec<(AkRole, String, String, bool)> = Vec::new();
+        // C-REACH RH3: the status line's notice among the items, and its node.
+        let mut notice_at: Option<usize> = None;
+        let mut notice_node: Option<NodeId> = None;
         // SY1, SY2: the items announced when they appear, with their live
         // setting other than the default (assertive for an Alert, polite for
         // a Status), and what makes one of them a new node although its name
@@ -10631,6 +11031,8 @@ impl App {
         let mut salt_at: Vec<(usize, u64)> = Vec::new();
         let mut chat_shown = false;
         let mut search_shown = false;
+        // C-TREE TR5: the window whose opened message this tree carries, by its index.
+        let mut inbox_in_tree: Option<usize> = None;
 
         // The pairing offer, the guardian enrolment and the recovery wizard
         // are modal dialogs of their own, announced first (`b_dialogs`, below).
@@ -10639,6 +11041,13 @@ impl App {
         if !self.locked {
             if let Some((text, is_alert)) = self.status_notice() {
                 let role = if is_alert { AkRole::Alert } else { AkRole::Status };
+                // C-REACH RH3: the notice carries Click, as a click opens what
+                // it is about; not while that window is already on top, where
+                // a Click would change nothing (RH1).
+                let kind = self.notice_window_kind();
+                if self.windows.last().map(|w| w.content.kind()) != Some(kind) {
+                    notice_at = Some(items.len());
+                }
                 items.push((role, text, String::new(), false));
             }
         }
@@ -10691,7 +11100,15 @@ impl App {
                         if !mine && m.role != crate::panels::Role::Listed && i >= said.new_from {
                             live_at.push((items.len(), Live::Polite));
                         }
+                        // C-READ RD3: each message, brought into view by a screen reader.
+                        chat_msg_at.push((items.len(), i));
                         items.push((AkRole::Label, format!("{who}: {}", m.text), String::new(), false));
+                        // C-SEND SN10: a reply of the assistant's can be copied whole.
+                        if chat.copies(i) {
+                            salt_at.push((items.len(), CHAT_COPY_SALT + i as u64));
+                            chat_copy_at.push((items.len(), i));
+                            items.push((AkRole::Button, crate::panels::COPY_REPLY.into(), String::new(), chat.copy_focus == Some(i)));
+                        }
                     }
                     if chat.pending {
                         if said.thinking_new {
@@ -10708,7 +11125,13 @@ impl App {
                 WindowContent::Inbox(ib) => {
                     if let Some(m) = &ib.mail {
                         // C-COMMS CM27: the inbox's own tree, its focus the window's.
-                        field_tree = Some(crate::new_thread::inline_tree(m.accessibility_tree(), crate::mail_inbox::MAIL_INBOX_NS));
+                        // C-TREE TR5: for a screen reader that runs, an opened message's pieces it holds
+                        // already are not sent again.
+                        let mut built = 0;
+                        let up = m.accessibility_tree_with(self.a11y_incremental, &mut built);
+                        self.a11y_pieces_built += built;
+                        inbox_in_tree = Some(extra);
+                        field_tree = Some(crate::new_thread::inline_tree(up, crate::mail_inbox::MAIL_INBOX_NS));
                         field_at = Some(items.len());
                     } else {
                         items.push((AkRole::Label, "Inbox".into(), String::new(), false));
@@ -10717,19 +11140,17 @@ impl App {
                         }
                     }
                 }
-                WindowContent::Settings(set) => {
+                WindowContent::Settings(_) => {
                     items.push((AkRole::Label, "Settings".into(), String::new(), false));
-                    for line in set.a11y_lines() {
-                        items.push((AkRole::Label, line, String::new(), false));
-                    }
+                    // RH5, RH6: the tab list, the keys line and the tab panel.
+                    reach_at = Some(items.len());
                 }
                 WindowContent::Search(sp) => {
                     search_shown = true;
                     items.push((AkRole::Label, "Search".into(), String::new(), false));
                     field_at = Some(items.len());
-                    for (_, title) in &sp.results {
-                        items.push((AkRole::Label, title.clone(), String::new(), false));
-                    }
+                    // RH10: the results, a list box after the query.
+                    reach_at = Some(items.len());
                     // SY1: the number of results, once typing has paused; a
                     // new node at each pause, so that the same number is said
                     // again. Nothing drawn.
@@ -10754,44 +11175,20 @@ impl App {
                     // inlined below (never a label holding the body, E2/E8).
                     items.push((AkRole::Label, "Document".into(), String::new(), false));
                 }
-                WindowContent::History(hp) => {
-                    items.push((AkRole::Label, format!("History of {}", hp.doc_title), String::new(), false));
-                    for line in hp.a11y_lines() {
-                        items.push((AkRole::Label, line, String::new(), false));
-                    }
-                }
-                WindowContent::Models(mp) => {
-                    for line in mp.a11y_lines() {
-                        items.push((AkRole::Label, line, String::new(), false));
-                    }
-                }
-                WindowContent::Pii(pp) => {
-                    items.push((AkRole::Label, "PII dashboard".into(), String::new(), false));
-                    for line in pp.a11y_lines() {
-                        items.push((AkRole::Label, line, String::new(), false));
-                    }
-                }
+                // C-READ RD6: History's own tree, its versions list items with « Use this version ».
+                WindowContent::History(_) => reach_at = Some(items.len()),
+                // RH7, RH8: the window's own tree, its rows list items with their buttons.
+                WindowContent::Models(_) | WindowContent::Pii(_) => reach_at = Some(items.len()),
                 WindowContent::Alerts(ap) => {
                     // C-ALRT AL1: the window's own tree, its focus the selected row (AL3).
                     field_tree = Some(crate::new_thread::inline_tree(ap.accessibility_tree(), crate::panels::ALERTS_NS));
                     field_at = Some(items.len());
                 }
-                WindowContent::PreviousValues(pv) => {
-                    items.push((AkRole::Label, "Previous values".into(), String::new(), false));
-                    for line in pv.a11y_lines() {
-                        items.push((AkRole::Label, line, String::new(), false));
-                    }
-                }
-                WindowContent::Browser(br) => {
-                    for line in br.a11y_lines() {
-                        items.push((AkRole::Label, line, String::new(), false));
-                    }
-                }
-                WindowContent::Devices(dp) => {
-                    items.push((AkRole::Label, "Devices & Sync".into(), String::new(), false));
-                    // v0.0.12 item 19: N4's sentence and the Rename buttons (N6).
-                    items.extend(dp.a11y_items());
-                }
+                // C-READ RD6: the window's own tree, its previous values list items with their buttons.
+                WindowContent::PreviousValues(_) => reach_at = Some(items.len()),
+                // RH9, RH11 (and N6's Rename buttons, RH1): the window's own tree, its controls in
+                // the drawn order.
+                WindowContent::Browser(_) | WindowContent::Devices(_) => reach_at = Some(items.len()),
             }
             if extra > 0 {
                 items.push((AkRole::Label, format!("{extra} more window(s) open"), String::new(), false));
@@ -10835,6 +11232,17 @@ impl App {
             self.a11y_search = SearchSaid::default();
         }
 
+        // C-TREE TR5: an opened message not in this tree has left it, and the screen reader drops its
+        // pieces with it; what was kept of them is forgotten, so that they are sent again when it returns.
+        for (wi, w) in self.windows.iter().enumerate() {
+            if let WindowContent::Inbox(ib) = &w.content {
+                if let Some(m) = &ib.mail {
+                    if inbox_in_tree != Some(wi) {
+                        m.a11y_sent.borrow_mut().forget();
+                    }
+                }
+            }
+        }
         let mut nodes: Vec<(NodeId, Node)> = Vec::with_capacity(items.len() + 1);
         let mut child_ids: Vec<NodeId> = Vec::with_capacity(items.len());
         let mut focus = ROOT;
@@ -10888,6 +11296,17 @@ impl App {
                     nodes.extend(field_nodes);
                     child_ids.push(root);
                     focus = field_focus;
+                }
+            }
+            // C-REACH RH5 to RH11: the window's own nodes, after the field; the chosen row or
+            // the focused control holds the focus.
+            if reach_at == Some(i) {
+                if let Some((root, reach_nodes, reach_focus)) = reach_tree.take() {
+                    nodes.extend(reach_nodes);
+                    child_ids.push(root);
+                    if let Some(f) = reach_focus {
+                        focus = f;
+                    }
                 }
             }
             let Some((role, label, value, foc)) = items.next() else { break };
@@ -10954,8 +11373,31 @@ impl App {
                     wiz_control_ids.push((id, *t));
                 }
             }
+            if notice_at == Some(i) {
+                n.add_action(Action::Click);
+                notice_node = Some(id);
+            }
+            if let Some((_, k)) = chat_msg_at.iter().find(|(at, _)| *at == i) {
+                n.add_action(Action::ScrollIntoView);
+                chat_msg_ids.push((id, *k));
+            }
+            if let Some((_, k)) = chat_copy_at.iter().find(|(at, _)| *at == i) {
+                // A child of a reply that is said when it comes: the control itself is not said.
+                n.set_live(Live::Off);
+                n.add_action(Action::Focus);
+                chat_copy_ids.push((id, *k));
+                if foc {
+                    chat_copy_focus = Some(id);
+                }
+            }
             if foc {
                 focus = id;
+            }
+            // C-READ RD3: each node of the locked screens' card, brought into view by a screen reader.
+            if screen_at.is_some_and(|at| i >= at) && auth_form_shown {
+                n.add_action(Action::ScrollIntoView);
+                let said = if role == AkRole::Label { n.value() } else { n.label() };
+                locked_nodes.push((id, said.unwrap_or_default().to_string()));
             }
             nodes.push((id, n));
             if screen_at.is_some_and(|at| i >= at) {
@@ -10979,8 +11421,17 @@ impl App {
             nodes.push((group_id, g));
             child_ids.push(group_id);
         }
-        if let Some((child, ed_focus, _)) = self.v2_a11y_slot() {
-            nodes.push((editor_v2::EDITOR_CONTAINER, editor_v2::container_node(child)));
+        if let Some((child, ed_focus, wi)) = self.v2_a11y_slot() {
+            // C-READ RD2: the container placed where the editor is drawn.
+            let at = match self.windows.get(wi).map(|w| &w.content) {
+                Some(WindowContent::Doc(d)) => d.editor_pane().map(|p| p.editor_rect),
+                _ => None,
+            };
+            let n = match at {
+                Some(r) => editor_v2::container_node_at(child, r),
+                None => editor_v2::container_node(child),
+            };
+            nodes.push((editor_v2::EDITOR_CONTAINER, n));
             child_ids.push(editor_v2::EDITOR_CONTAINER);
             if let Some(f) = ed_focus {
                 focus = f;
@@ -11054,7 +11505,11 @@ impl App {
             // modal dialog with its list of threads, or the Empty trash
             // confirmation.
             shell_a11y::OnTop::TrashModal => {
-                top_tree = self.trash_modal.as_ref().map(|m| crate::new_thread::inline_tree(m.accessibility_tree(), TRASH_MODAL_NS));
+                let (on_empty, on_cancel) = (self.trash_confirm_on_empty, self.trash_chooser_on_cancel);
+                top_tree = self
+                    .trash_modal
+                    .as_ref()
+                    .map(|m| crate::new_thread::inline_tree(m.accessibility_tree_focused(on_empty, on_cancel), TRASH_MODAL_NS));
             }
             // The Rename field of Settings → Devices (N6): a text input named
             // "This device's name" or "Name of {name}".
@@ -11090,6 +11545,14 @@ impl App {
             shell_a11y::OnTop::Compose => {}
         }
         if let Some((window, w_nodes, w_focus)) = top_tree {
+            // C-REACH RH1: while a dialog is on top, no node under it offers an
+            // action, the lanes' labels included; each offers it again when
+            // the dialog closes (the next tree). Decision made by Claude Fable
+            // 5.2 (2026-12-08), based on principles set by the project owner
+            // (2026-11-14).
+            for (_, n) in nodes.iter_mut() {
+                n.clear_actions();
+            }
             nodes.extend(w_nodes);
             child_ids.push(window);
             focus = w_focus;
@@ -11103,6 +11566,20 @@ impl App {
             nodes.push((id, n));
             child_ids.push(id);
         }
+        // C-SEND SN10: a reply's « Copy this reply » the keyboard is on holds the focus, over the
+        // composer's.
+        if let Some(f) = chat_copy_focus {
+            focus = f;
+        }
+        // C-SEND SN10: each « Copy this reply » is its reply's child, so that the chat's lines stay one
+        // run of siblings (CM25 reads a report so) and the control comes right after its reply.
+        for (copy, k) in &chat_copy_ids {
+            let Some(reply) = chat_msg_ids.iter().find(|(_, m)| m == k).map(|(id, _)| *id) else { continue };
+            child_ids.retain(|c| c != copy);
+            if let Some((_, n)) = nodes.iter_mut().find(|(id, _)| *id == reply) {
+                n.push_child(*copy);
+            }
+        }
         let mut root = Node::new(AkRole::Window);
         root.set_label("Sovereign");
         root.set_children(child_ids);
@@ -11114,6 +11591,10 @@ impl App {
         // coordinates to the window's physical pixels.
         crate::a11y_bounds::place(&mut all, self.scale * self.ui_scale);
         self.a11y_root_focus = focus;
+        self.a11y_chat_msgs = chat_msg_ids;
+        self.a11y_chat_copies = chat_copy_ids;
+        self.a11y_locked_nodes = locked_nodes;
+        self.a11y_notice_node = notice_node;
         self.a11y_show_node = show_node;
         self.a11y_link_node = link_node;
         self.a11y_auth_fields = auth_fields;
@@ -11156,6 +11637,14 @@ impl App {
                 }
                 if action == Action::Click && self.a11y_show_node == Some(target) {
                     self.toggle_locked_reveal();
+                }
+                // C-READ RD3: « scroll into view » on a node of the card, by where the last frame drew it.
+                if action == Action::ScrollIntoView {
+                    if let Some((_, said)) = self.a11y_locked_nodes.iter().find(|(id, _)| *id == target) {
+                        if let Some(r) = crate::a11y_bounds::first_drawn(said) {
+                            self.auth_scroll_to = Some((r.y0 + self.auth_scroll, r.y1 + self.auth_scroll));
+                        }
+                    }
                 }
                 // SY7: the recovery link, inert while a derivation runs.
                 if self.a11y_link_node == Some(target) && self.auth_job.is_none() && !self.auth_form.busy {
@@ -11210,6 +11699,31 @@ impl App {
                 self.picker_a11y_action(target, action);
             }
             shell_a11y::OnTop::Workspace => self.workspace_a11y_action(target, action),
+            // C-REACH RH1: the trash's dialogs, the orphan chooser and the
+            // new-thread dialog take a screen reader's Click as the click on the
+            // same control, and its Focus as the keys' focus.
+            shell_a11y::OnTop::TrashModal if ns == TRASH_MODAL_NS => {
+                use crate::trash_ui::ModalA11y;
+                let Some(step) = self.trash_modal.as_mut().map(|m| m.a11y(target.0 & !TRASH_MODAL_NS, action)) else { return };
+                match step {
+                    ModalA11y::Hit(hit) => self.trash_modal_hit(hit),
+                    ModalA11y::FocusConfirm(on_empty) => self.trash_confirm_on_empty = on_empty,
+                    ModalA11y::FocusChooserCancel(on_cancel) => self.trash_chooser_on_cancel = on_cancel,
+                    ModalA11y::Nothing => {}
+                }
+            }
+            shell_a11y::OnTop::OrphanChooser if ns == ORPHAN_CHOOSER_NS => {
+                let Some(step) = self.orphan_modal.as_mut().map(|m| m.a11y(target.0 & !ORPHAN_CHOOSER_NS, action)) else {
+                    return;
+                };
+                self.orphan_chooser_step(step);
+            }
+            shell_a11y::OnTop::NewThread if target.0 & crate::new_thread::PROMPT_NS != 0 => {
+                let local = target.0 & !crate::new_thread::PROMPT_NS;
+                if let Some(step) = self.new_thread_prompt.as_mut().map(|p| p.a11y(local, action)) {
+                    self.prompt_step(step);
+                }
+            }
             // C-COMMS CM26: the account form and its dialogs.
             shell_a11y::OnTop::EmailSetup if ns == crate::account_form::ACCOUNT_FORM_NS => {
                 if let Some(form) = &mut self.comms_form {
@@ -11256,6 +11770,47 @@ impl App {
         if self.menu_a11y_action(target, action) {
             return;
         }
+        // C-REACH RH3: the status line's notice, as a click on it.
+        if action == Action::Click && self.a11y_notice_node == Some(target) {
+            self.open_what_the_notice_is_about();
+            return;
+        }
+        // C-READ RD3: a run of the open document's text brought into view; the caret stays.
+        if action == Action::ScrollIntoView && self.editor_scroll_into_view(target) {
+            return;
+        }
+        // C-SEND SN10: a reply copied whole by a screen reader's action on its « Copy this reply ».
+        if let Some((_, k)) = self.a11y_chat_copies.iter().find(|(id, _)| *id == target).copied() {
+            let top = self.windows.len().saturating_sub(1);
+            match action {
+                Action::Click => self.chat_copy(top, k),
+                Action::Focus => {
+                    if let Some(WindowContent::Chat(c)) = self.windows.last_mut().map(|w| &mut w.content) {
+                        c.copy_focus = Some(k);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+        // C-READ RD3: a Chat's message brought into view; nothing else changes.
+        if action == Action::ScrollIntoView {
+            if let Some((_, k)) = self.a11y_chat_msgs.iter().find(|(id, _)| *id == target).copied() {
+                if let Some(w) = self.windows.last_mut() {
+                    let view_h = crate::panels::chat_split(window_chrome(w.bounds).2).0.height();
+                    if let WindowContent::Chat(c) = &mut w.content {
+                        c.bring_into_view(k, view_h);
+                    }
+                }
+                return;
+            }
+        }
+        // C-REACH RH1, RH5 to RH11: the controls and rows of Settings, the personal-data, models,
+        // search, browser and Devices windows, resolved by what each node stood for.
+        if target.0 & !((1u64 << 32) - 1) == reach::REACH_NS {
+            self.reach_a11y_action(target.0 & ((1u64 << 32) - 1), action);
+            return;
+        }
         let Some(label) = self
             .lane_labels
             .iter()
@@ -11288,6 +11843,59 @@ impl App {
         self.v2_a11y_updates(true, self.a11y_root_focus)
     }
 
+    /// C-TREE: one frame's accessibility work, a screen reader asking for the tree (`reader`) or not:
+    /// the updates the adapter receives, the number of the tree's builds, and the pieces of long texts
+    /// built. Without a screen reader, nothing is built or given (TR1); the first frame after one asks
+    /// is a start, its tree whole and nothing in it said of its own (TR2).
+    pub(crate) fn a11y_frame(&mut self, reader: bool) -> (Vec<TreeUpdate>, usize, usize) {
+        if !reader {
+            self.a11y_running = false;
+            // The editor sends nothing; at the next start it sends its whole tree again.
+            let _ = self.v2_a11y_updates(false, self.a11y_root_focus);
+            return (Vec::new(), 0, 0);
+        }
+        if !self.a11y_running {
+            self.a11y_running = true;
+            self.a11y_start();
+        }
+        self.a11y_pieces_built = 0;
+        self.a11y_incremental = true;
+        let root = self.build_a11y_tree();
+        self.a11y_incremental = false;
+        let mut updates = vec![root];
+        updates.extend(self.v2_a11y_updates(true, self.a11y_root_focus));
+        (updates, 1, self.a11y_pieces_built)
+    }
+
+    /// C-TREE TR2: a screen reader starts: what the shell had kept of what it said is forgotten, so that
+    /// nothing shown before the start is announced at it.
+    fn a11y_start(&mut self) {
+        self.a11y_chat = None;
+        self.a11y_search = SearchSaid::default();
+        // It holds no piece of any text yet.
+        for w in &self.windows {
+            if let WindowContent::Inbox(ib) = &w.content {
+                if let Some(m) = &ib.mail {
+                    m.a11y_sent.borrow_mut().forget();
+                }
+            }
+        }
+    }
+
+    /// C-TREE TR6 and TR8's seam: the limit, in characters, where the code holds it.
+    #[cfg(test)]
+    pub(crate) fn tree_text_limit() -> usize {
+        sovereign_editor::TREE_TEXT_LIMIT
+    }
+
+    /// C-TREE's seam: one frame of `render`'s work before the graphics card, on a view of `w`×`h`, the
+    /// screen reader asking for the tree or not.
+    #[cfg(test)]
+    pub(crate) fn frame_before_gpu(&mut self, w: f64, h: f64, screen_reader: bool) -> (Vec<TreeUpdate>, usize, usize) {
+        self.build_scene(w, h);
+        self.a11y_frame(screen_reader)
+    }
+
     pub(crate) fn render(&mut self) {
         let (pw, ph, scale) = match &self.state {
             RenderState::Active { window, .. } => {
@@ -11318,10 +11926,29 @@ impl App {
         self.framed.reset();
         self.framed.append(&self.scene, Some(Affine::scale(total)));
 
-        // Push the accessibility tree (a no-op when no screen reader is active).
-        // Then the open document's editor nodes (`v2_push_a11y`).
-        let a11y = self.build_a11y_tree();
-        self.v2_push_a11y(a11y);
+        // C-TREE: the accessibility tree is built only when a screen reader asks for it (TR1): inside
+        // the adapter's own call, which it makes only while one is active; then the open document's
+        // editor nodes. A frame where it is not asked builds nothing.
+        let mut adapter = self.adapter.take();
+        let mut asked = false;
+        if let Some(a) = adapter.as_mut() {
+            let mut rest = Vec::new();
+            a.update_if_active(|| {
+                asked = true;
+                let (updates, _, _) = self.a11y_frame(true);
+                let mut it = updates.into_iter();
+                let first = it.next().expect("a frame that builds the tree gives its root update");
+                rest = it.collect();
+                first
+            });
+            for u in rest {
+                a.update_if_active(|| u);
+            }
+        }
+        if !asked {
+            self.a11y_frame(false);
+        }
+        self.adapter = adapter;
 
         let RenderState::Active { surface, window } = &mut self.state else {
             return;
@@ -11884,8 +12511,8 @@ impl App {
     ///
     /// P2P ends as it ends anywhere: Shutdown, then its own grace
     /// (`NODE_STOP_GRACE`), while the App still holds its handle. `bound`
-    /// applies to what follows (the Fable maille, by delegation of Céline,
-    /// 2026-11-17): the App's own handles are dropped, its tasks cancelled,
+    /// applies to what follows (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the
+    /// project owner (2026-11-14)): the App's own handles are dropped, its tasks cancelled,
     /// and its runtime is given `bound` to end; a blocking task still running
     /// then is left behind rather than waited for.
     pub(crate) fn close_before_exit(mut self, bound: std::time::Duration) -> ExitClose {
@@ -11920,7 +12547,8 @@ impl App {
 }
 
 /// C6: how long the exit gives the shell's tasks and runtime to end, after
-/// P2P's own grace (the Fable maille, by delegation of Céline, 2026-11-17).
+/// P2P's own grace (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project owner
+/// (2026-11-14)).
 pub(crate) const EXIT_CLOSE_BOUND: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Headless one-frame render to a PNG (no window / no desktop needed) — the D6

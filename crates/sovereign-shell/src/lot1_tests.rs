@@ -689,8 +689,8 @@ fn d2_moving_to_the_trash_treats_the_document_as_unsaved() {
 // trash (the review lists app.rs:2927, `trash_document`, under "trashing
 // all"). The orphans' "Trash all" has no unsaved guard at all today (review
 // finding 22), for any document, so this test also asks for finding 22's
-// guard on that path. Written for the literal reading; Céline/laptop to say
-// whether it belongs to this lot.
+// guard on that path. Written for the literal reading; the project owner or the
+// contract's author to say whether it belongs to this lot.
 #[test]
 fn d2_the_orphans_trash_all_treats_the_document_as_unsaved() {
     let (mut h, a, _b, docs) = discard_then_cancel("d2-trash-all");

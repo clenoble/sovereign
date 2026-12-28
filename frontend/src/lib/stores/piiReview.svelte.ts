@@ -6,7 +6,7 @@
  *    2026-11-17). Checkboxes select one record or several; the gestures act on
  *    the selection, never on a whole type (Céline, 2026-11-17).
  *  - The status: `{n} personal data to review` while suspected values wait.
- *  - The notice at login, in the Fable maille's words (role `status` on the
+ *  - The notice at login, in the words decided by Claude Fable 5.2 (role `status` on the
  *    phone), shown only when no other notice is due: it yields to the setup
  *    notice, the migration notice and the sync-stopped notice.
  *

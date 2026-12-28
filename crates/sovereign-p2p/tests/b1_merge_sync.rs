@@ -299,8 +299,8 @@ async fn mg5_an_undo_made_on_the_other_device_travels() {
 
 // ------------------------------------------- b1-tests-v3: the row hash --
 //
-// The shape agreed for MG4 (PANDA2's proposal 1, with WSL's shape and the
-// laptop's reading, 2026-11-17): the row hash stays as it was (name,
+// The shape agreed for MG4 (a first proposal, given its shape and read by two
+// other instances, 2026-11-17): the row hash stays as it was (name,
 // description, the thread's stamp), and the merge stamp travels in a manifest
 // list of its own beside `thread_stamps`. So a v0.0.12 peer, which drops the
 // merge fields, hashes a merged thread as a v0.0.13 device does, and the row

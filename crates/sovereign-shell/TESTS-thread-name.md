@@ -81,7 +81,7 @@ Red reasons: **todo** = a stub panics; **assert** = the assertion fails on today
 | N6 | `n6_a_name_already_used_is_accepted` — two threads, same name | todo |
 | N6 | `n6_the_prompt_takes_a_used_name_as_typed` | todo |
 
-## Readings chosen (the implementer may not change them; the maille may)
+## Readings chosen (the implementer may not change them; the coordinating instance may)
 
 - **The `+` button** keeps opening the canvas menu (spec ch. 12, *Context menu*: the `+`
   opens the menu, which also holds *New document*); its *New lane* row opens the prompt. In

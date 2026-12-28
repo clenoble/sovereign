@@ -2,7 +2,7 @@
 
 *Written 2026-10-10, before the service exists, against spec ch. 03, *Document service —
 contract (C-DOC)*; amended 2026-10-11 with Céline's decisions (see *Decided 2026-10-11*).
-Author: Claude Opus 5.5 (laptop, worktree `docs/contract-tests`).
+Author: Claude Opus 5.5 (worktree `docs/contract-tests`).
 Whoever builds the service makes this suite pass **without modifying `tests/`** (see
 *Changing tests/* for the one mechanical exception).*
 

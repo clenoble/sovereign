@@ -3,7 +3,7 @@
 //! selection as an AccessKit text selection. A password field exposes bullets
 //! only.
 
-use accesskit::{Action, Node, NodeId, Role, TextPosition, TextSelection, Tree, TreeId, TreeUpdate};
+use accesskit::{Action, Affine, Node, NodeId, Rect, Role, TextPosition, TextSelection, Tree, TreeId, TreeUpdate};
 use unicode_segmentation::UnicodeSegmentation;
 
 pub(crate) const ROOT_ID: NodeId = NodeId(1);
@@ -17,6 +17,38 @@ pub(crate) const TITLE_RUN_ID: NodeId = NodeId(5);
 pub(crate) const TITLE_PLACEHOLDER: &str = "Untitled";
 /// Run ids are allocated from here on.
 pub(crate) const RUN_BASE: u64 = 16;
+/// C-TREE TR7: the lines at the edges of the part of a long text held.
+pub(crate) const BEFORE_ID: NodeId = NodeId(6);
+pub(crate) const AFTER_ID: NodeId = NodeId(7);
+pub(crate) const MORE_BEFORE: &str = "More text comes before: Page Up.";
+pub(crate) const MORE_FOLLOWS: &str = "More text follows: Page Down.";
+/// The most characters of a piece (C-TREE TR4), its line break aside.
+pub(crate) const PIECE_MAX: usize = 1_000;
+
+/// A run's text cut into pieces of at most [`PIECE_MAX`] characters (C-TREE TR4), each cut at its last
+/// white space where there is one, as an opened message's long line is drawn: the texts, joined, are
+/// the run's. A run's closing line break stays with its last piece, outside the count.
+pub(crate) fn pieces(text: &str) -> Vec<String> {
+    let (body, nl) = match text.strip_suffix('\n') {
+        Some(b) => (b, true),
+        None => (text, false),
+    };
+    let mut out = Vec::new();
+    let mut rest = body;
+    while rest.chars().count() > PIECE_MAX {
+        let end = rest.char_indices().nth(PIECE_MAX).map(|(b, _)| b).unwrap_or(rest.len());
+        let cut = rest[..end].char_indices().rev().find(|(_, c)| c.is_whitespace()).map(|(b, c)| b + c.len_utf8()).filter(|b| *b > 0).unwrap_or(end);
+        out.push(rest[..cut].to_string());
+        rest = &rest[cut..];
+    }
+    out.push(rest.to_string());
+    if nl {
+        if let Some(last) = out.last_mut() {
+            last.push('\n');
+        }
+    }
+    out
+}
 
 /// One text run: the displayed text of a unit (and the line break after it).
 pub(crate) struct Run {
@@ -92,6 +124,28 @@ pub(crate) struct TreeInput<'a> {
     pub title: Option<TitleNode<'a>>,
     /// The title field holds the caret.
     pub title_focused: bool,
+    /// A document editor's places (ch. 12, C-READ RD2): where its nodes are drawn, so that a screen
+    /// reader's highlight follows the reading. `None` for a field, whose host places it.
+    pub places: Option<Places>,
+    /// C-TREE TR7: while the text is held in part, the sentence that says so (the text node's
+    /// description), and where among the children the edge lines go, when text comes before the part
+    /// and follows it: a piece held apart from the part (the caret's, a selection's end) is beyond them.
+    pub says: Option<String>,
+    pub before: Option<usize>,
+    pub after: Option<usize>,
+}
+
+/// Where a document editor's nodes are drawn, in the editor's coordinates (C-READ RD2).
+pub(crate) struct Places {
+    /// The title field, when its nodes are sent.
+    pub title: Rect,
+    /// The page's scroll of the body: the text node's transform from the document's coordinates (where
+    /// its runs are placed) to the editor's.
+    pub body_dy: f64,
+    /// The body's part in view, in the document's coordinates.
+    pub text: Rect,
+    /// Each run sent, by its node: its place in the document's coordinates.
+    pub runs: Vec<(NodeId, Rect)>,
 }
 
 pub(crate) fn build(input: TreeInput<'_>) -> TreeUpdate {
@@ -124,10 +178,14 @@ pub(crate) fn build(input: TreeInput<'_>) -> TreeUpdate {
             n
         };
         n.set_children(vec![TITLE_RUN_ID]);
-        nodes.push((TITLE_ID, n));
         let mut r = Node::new(Role::TextRun);
         r.set_value(shown);
         r.set_character_lengths(t.run.lens.clone());
+        if let Some(p) = &input.places {
+            n.set_bounds(p.title);
+            r.set_bounds(p.title);
+        }
+        nodes.push((TITLE_ID, n));
         nodes.push((TITLE_RUN_ID, r));
     }
     let mut text = Node::new(input.role);
@@ -138,7 +196,29 @@ pub(crate) fn build(input: TreeInput<'_>) -> TreeUpdate {
         text.set_read_only();
     }
     text.add_action(Action::Focus);
-    text.set_children(input.children);
+    if let Some(p) = &input.places {
+        // C-READ RD2, RD3: the runs are placed in the document's coordinates, moved by the page's scroll; a
+        // run can be brought into view.
+        text.set_transform(Affine::translate((0.0, p.body_dy)));
+        text.set_bounds(p.text);
+    }
+    if let Some(says) = &input.says {
+        text.set_description(says.clone());
+    }
+    let mut children = input.children;
+    if let Some(at) = input.after {
+        children.insert(at.min(children.len()), AFTER_ID);
+        let mut n = Node::new(Role::Label);
+        n.set_value(MORE_FOLLOWS);
+        nodes.push((AFTER_ID, n));
+    }
+    if let Some(at) = input.before {
+        children.insert(at.min(children.len()), BEFORE_ID);
+        let mut n = Node::new(Role::Label);
+        n.set_value(MORE_BEFORE);
+        nodes.push((BEFORE_ID, n));
+    }
+    text.set_children(children);
     if let Some(((an, ac), (fnode, fc))) = input.selection {
         text.set_text_selection(TextSelection {
             anchor: TextPosition { node: an, character_index: ac },
@@ -150,6 +230,12 @@ pub(crate) fn build(input: TreeInput<'_>) -> TreeUpdate {
         let mut n = Node::new(Role::TextRun);
         n.set_value(r.text.clone());
         n.set_character_lengths(r.lens.clone());
+        if let Some(p) = &input.places {
+            if let Some((_, b)) = p.runs.iter().find(|(i, _)| *i == id) {
+                n.set_bounds(*b);
+            }
+            n.add_action(Action::ScrollIntoView);
+        }
         nodes.push((id, n));
     }
     TreeUpdate {

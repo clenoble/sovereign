@@ -30,7 +30,7 @@
 //! - Every bounds a node carries lie inside the window, on a screen that fits it; a dialog's contain its children's.
 //!   On a screen taller than the window (the join form at UI scale 2, which SY10 lets scroll), a node drawn below or
 //!   above the view is drawn outside the window, and its true bounds leave it: there the window is judged for the
-//!   nodes drawn inside it (the laptop's reading of SY4, agreed by its author, 2026-11-26). A node with children (the
+//!   nodes drawn inside it (a second reading of SY4, agreed by its author, 2026-11-26). A node with children (the
 //!   form's group) is drawn wherever they are, so on such a screen it is judged by holding its children, not by the
 //!   window. The other checks hold everywhere.
 //! - « Every node the shell draws carries its bounds » holds for the whole session, not only its first frames: a

@@ -42,6 +42,9 @@ pub(crate) struct ThreadChooser {
     pub(crate) selected: usize,
     /// Index into `threads` of the first visible row.
     pub(crate) top: usize,
+    /// The focus is on « Cancel » (a screen reader's Focus put it there),
+    /// not on the chosen row (C-REACH RH1).
+    on_cancel: bool,
 }
 
 /// What an input asks of the shell.
@@ -68,7 +71,7 @@ struct Geom {
 
 impl ThreadChooser {
     pub(crate) fn new(target: OrphanTarget, title: String, threads: Vec<(String, String)>) -> Self {
-        ThreadChooser { target, title, threads, selected: 0, top: 0 }
+        ThreadChooser { target, title, threads, selected: 0, top: 0, on_cancel: false }
     }
 
     fn visible(&self) -> usize {
@@ -110,8 +113,12 @@ impl ThreadChooser {
     /// A key, while the chooser is open (it owns the keyboard).
     pub(crate) fn key(&mut self, key: &Key) -> ChooserStep {
         let page = VISIBLE_ROWS;
+        // Enter presses « Cancel » where a screen reader's Focus put the focus;
+        // any other key brings it back to the rows.
+        let on_cancel = std::mem::take(&mut self.on_cancel);
         match key {
             Key::Named(NamedKey::Escape) => ChooserStep::Cancel,
+            Key::Named(NamedKey::Enter) if on_cancel => ChooserStep::Cancel,
             Key::Named(NamedKey::Enter) => self.choose(self.selected),
             Key::Named(NamedKey::ArrowDown) => {
                 self.select(self.selected + 1);
@@ -160,6 +167,32 @@ impl ThreadChooser {
         let by0 = panel.y1 - 16.0 - 34.0;
         let cancel = Rect::new(panel.x1 - 16.0 - 130.0, by0, panel.x1 - 16.0, by0 + 34.0);
         Geom { panel, rows, cancel }
+    }
+
+    /// A screen reader's action on the node `local` of the chooser's tree
+    /// (C-REACH RH1): a Click on a row moves into its thread and on « Cancel »
+    /// closes, as a click does; a Focus on a row chooses it, as the arrows do.
+    pub(crate) fn a11y(&mut self, local: u64, action: Action) -> ChooserStep {
+        match (action, local) {
+            (Action::Click, 3) => ChooserStep::Cancel,
+            (Action::Focus, 3) => {
+                self.on_cancel = true;
+                ChooserStep::Open
+            }
+            (_, n) if n >= 16 && ((n - 16) as usize) < self.threads.len() => {
+                let i = (n - 16) as usize;
+                match action {
+                    Action::Click => self.choose(i),
+                    Action::Focus => {
+                        self.on_cancel = false;
+                        self.select(i);
+                        ChooserStep::Open
+                    }
+                    _ => ChooserStep::Open,
+                }
+            }
+            _ => ChooserStep::Open,
+        }
     }
 
     /// A click: a row moves into its thread; Cancel or a click outside closes.
@@ -270,7 +303,7 @@ impl ThreadChooser {
             o.add_action(Action::Focus);
             nodes.push((option(i), o));
         }
-        let focus = if self.threads.is_empty() { CANCEL } else { option(self.selected) };
+        let focus = if self.threads.is_empty() || self.on_cancel { CANCEL } else { option(self.selected) };
         TreeUpdate { nodes, tree: Some(Tree::new(DIALOG)), tree_id: TreeId::ROOT, focus }
     }
 }

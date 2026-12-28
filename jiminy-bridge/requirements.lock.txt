@@ -1,4 +1,4 @@
-# pip freeze of the working jiminy-bridge venv — Python 3.12.10, Windows/PANDA2, 2026-07-08.
+# pip freeze of the working jiminy-bridge venv — Python 3.12.10, Windows, 2026-07-08.
 # NOTE: contains full opencv-python (not headless) — see drift flag in requirements.txt.
 absl-py==2.4.0
 aiohappyeyeballs==2.6.1

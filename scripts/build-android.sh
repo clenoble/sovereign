@@ -54,7 +54,7 @@ DEBUG_ARG=""
 if [ "$MODE" = debug ]; then DEBUG_ARG="--debug"; fi
 
 # The builder's paths stay out of the APK's native library (v0.0.13 scope, the
-# builder paths; Celine, 2026-11-17; the APK included by PANDA2, 2026-11-17), as
+# builder paths; Celine, 2026-11-17; the APK included by the release owner, 2026-11-17), as
 # in release-shell-linux.sh: --remap-path-prefix through --config, which cargo
 # ADDS to the linker option .cargo/config.toml sets for this target (a
 # RUSTFLAGS variable would REPLACE it), the most specific prefix last; and the

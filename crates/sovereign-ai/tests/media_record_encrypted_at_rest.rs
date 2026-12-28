@@ -100,7 +100,7 @@ async fn store_on_disk(profile: &Path, keys: &Keys) -> Arc<EncryptedGraphDB> {
     ))
 }
 
-// The media store, the record (v2.0.85): a neutralised former path holding a marker is in the record; no file under the profile holds the marker in clear; and the record is on disk: reopened under the same profile and keys, it still holds the entry (claude-coord 0032: without the reopen, a record kept in memory would pass).
+// The media store, the record (v2.0.85): a neutralised former path holding a marker is in the record; no file under the profile holds the marker in clear; and the record is on disk: reopened under the same profile and keys, it still holds the entry (without the reopen, a record kept in memory would pass).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn media_record_holds_no_path_in_clear_under_the_profile() {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();

@@ -14,8 +14,7 @@
 //! gate CI and `_prepublish` run), as the other source scans of
 //! `sovereign-core/tests/` are. It reads the sources, it runs nothing.
 //!
-//! **What it counts, exactly** (precisions of claude-coord `from-laptop/0224`
-//! and `from-fable-2nde-position/0011`):
+//! **What it counts, exactly** (precisions of two readings):
 //! - **The scanned code:** every `crates/<crate>/src/**/*.rs`, *outside test
 //!   code*. Test code is: a file named `*_tests.rs` or `tests.rs`; a file a
 //!   `#[cfg(test)]` (or `#[cfg(all(test, …))]`) module declaration points at

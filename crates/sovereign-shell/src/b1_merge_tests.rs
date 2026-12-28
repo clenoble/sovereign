@@ -16,8 +16,9 @@
 //! `drop_card_on_lane`, `new_document`, the context menu's rows, the notice,
 //! `build_a11y_tree`, `status_text`, `open_thread_chooser`, `orphan_start`).
 //!
-//! The words are the contract's, compared whole (the Fable maille, by
-//! delegation of Céline, 2026-11-17). Dates are the device's local day
+//! The words are the contract's, compared whole (Decision made by Claude Fable
+//! 5.2 (2026-11-17), based on principles set by the project owner
+//! (2026-11-14)). Dates are the device's local day
 //! (`chrono::Local`), as MG2 says.
 //!
 //! Written before the code by the B1 test author; the implementer does not
@@ -35,8 +36,9 @@ use crate::canvas::x_of_ts;
 const MARK: &str = "merged into '{target}' on {date}";
 /// « '{title}' is now in '{target}' ('{name}' was merged into it). »
 const MOVED: &str = "'{title}' is now in '{target}' ('{name}' was merged into it).";
-/// When the thread it was merged into has ended too (the Fable maille, by
-/// delegation of Céline, 2026-11-17): « '{title}' is now in '{live end}'
+/// When the thread it was merged into has ended too (Decision made by Claude
+/// Fable 5.2 (2026-11-17), based on principles set by the project owner
+/// (2026-11-14)): « '{title}' is now in '{live end}'
 /// ('{name}' was merged into '{target}', which has ended too). »
 const MOVED_CHAIN: &str = "'{title}' is now in '{live end}' ('{name}' was merged into '{target}', which has ended too).";
 /// « '{name}' has ended (merged into '{target}'), and no live thread takes
@@ -247,11 +249,12 @@ fn mg3_a_drop_on_an_ended_lane_goes_to_its_live_end_with_a_notice() {
     );
 }
 
-/// MG3, a chain (b1-tests-v2; the Fable maille, by delegation of Céline,
-/// 2026-11-17): Thread 000 into Thread 001, then Thread 001 into Thread 002.
-/// A drop on Thread 000's lane goes to the live end, Thread 002, and the
-/// notice names both: « '{title}' is now in '{live end}' ('{name}' was merged
-/// into '{target}', which has ended too). »
+/// MG3, a chain (b1-tests-v2; Decision made by Claude Fable 5.2 (2026-11-17),
+/// based on principles set by the project owner (2026-11-14)): Thread 000 into
+/// Thread 001, then Thread 001 into Thread 002. A drop on Thread 000's lane
+/// goes to the live end, Thread 002, and the notice names both: « '{title}' is
+/// now in '{live end}' ('{name}' was merged into '{target}', which has ended
+/// too). »
 ///
 /// Red today: the merge deletes the source (no lane).
 #[test]

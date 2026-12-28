@@ -1,8 +1,8 @@
 //! v0.0.13 item C4 — **a write retried after a no-match always asks** (spec ch. 08, *Action
-//! targets*, RT1-RT5; Céline, 2026-11-18, choosing « A retried write always asks »; RT4's words, the
-//! Fable maille, by delegation of Céline, 2026-11-18). Written before the code by its test author
-//! (PR-0011); the implementer does not edit this file. A test that looks wrong is reported, not
-//! worked around.
+//! targets*, RT1-RT5; the project owner, 2026-11-18, choosing « A retried write always asks »; RT4's
+//! words: Decision made by Claude Fable 5.2 (2026-11-18), based on principles set by the project
+//! owner (2026-11-14)). Written before the code by its test author (PR-0011); the implementer does
+//! not edit this file. A test that looks wrong is reported, not worked around.
 //!
 //! Every test runs one chat turn through `execute_action("chat")`, the model scripted to call
 //! tools in order, each proposal answered as the test says.
@@ -18,7 +18,8 @@
 use super::assistant_harness::*;
 use super::*;
 
-/// RT4's words (the Fable maille, by delegation of Céline, 2026-11-18).
+/// RT4's words (Decision made by Claude Fable 5.2 (2026-11-18), based on principles set by the project
+/// owner (2026-11-14)).
 const ASKED_BECAUSE: &str = "Asked because a name in this request was not found.";
 
 fn tool_call(name: &str, args: serde_json::Value) -> String {

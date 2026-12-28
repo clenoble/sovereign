@@ -177,6 +177,23 @@ impl Fx {
         format!("{} ({} documents)", g.label, g.ids.len())
     }
 
+    /// The group's button `a` as the tree names it (C-READ RD5): « Move all of “{name}” to a thread… », « All of
+    /// “{name}” in a new thread… », « Trash all of “{name}” », the thread's name as its row « All of “{name}” »
+    /// shows it.
+    fn group_button(&self, thread: &str, a: OrphanAction) -> String {
+        let g = self.panel().orphans().groups().into_iter().find(|g| g.thread_id == thread).expect("the group");
+        let shown = g
+            .label
+            .strip_prefix("All of \u{201c}")
+            .and_then(|r| r.strip_suffix('\u{201d}'))
+            .unwrap_or_else(|| panic!("setup: the group's row is « All of “{{name}}” »: {:?}", g.label));
+        match a {
+            OrphanAction::MoveTo => format!("Move all of \u{201c}{shown}\u{201d} to a thread\u{2026}"),
+            OrphanAction::NewThread => format!("All of \u{201c}{shown}\u{201d} in a new thread\u{2026}"),
+            OrphanAction::Trash => format!("Trash all of \u{201c}{shown}\u{201d}"),
+        }
+    }
+
     fn has_alert(&self, id: &str) -> bool {
         let docs = self.docs();
         self.app.rt.block_on(docs.has_alert(id)).expect("the alert reads")
@@ -533,7 +550,8 @@ fn alerts_a_documents_button_whose_document_is_gone_does_nothing() {
 fn alerts_a_groups_button_from_a_tree_given_before_a_refresh_acts_on_the_thread_it_stood_for() {
     let Waiting { mut f, groups, .. } = two_deleted_threads("group-moved");
     let t = f.give_tree();
-    let trash_all = t.button_after(&f.group_name(&groups[1].0), OrphanAction::Trash.group_label());
+    // In the tree a group's button now carries its thread's name (C-READ RD5).
+    let trash_all = t.button_after(&f.group_name(&groups[1].0), &f.group_button(&groups[1].0, OrphanAction::Trash));
     f.trashed_elsewhere(&groups[0].1.clone());
 
     f.act(trash_all, Action::Click);
@@ -550,7 +568,11 @@ fn alerts_a_groups_button_whose_thread_is_gone_does_nothing() {
     let Waiting { mut f, groups, .. } = two_deleted_threads("group-gone");
     let t = f.give_tree();
     let name = f.group_name(&groups[0].0);
-    let (trash_all, move_all) = (t.button_after(&name, OrphanAction::Trash.group_label()), t.button_after(&name, OrphanAction::MoveTo.group_label()));
+    // In the tree a group's button now carries its thread's name (C-READ RD5).
+    let (trash_all, move_all) = (
+        t.button_after(&name, &f.group_button(&groups[0].0, OrphanAction::Trash)),
+        t.button_after(&name, &f.group_button(&groups[0].0, OrphanAction::MoveTo)),
+    );
     f.trashed_elsewhere(&groups[0].1.clone());
 
     f.act(trash_all, Action::Click);

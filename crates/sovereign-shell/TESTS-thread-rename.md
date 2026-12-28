@@ -100,7 +100,7 @@ Red reasons: **todo** = a stub panics; **assert** = the assertion fails on today
 | R8 | `r8_the_name_the_thread_has_writes_nothing` — `Unchanged`, no write | todo |
 | P4 | `p4_the_label_buttons_do_not_depend_on_an_open_window` — source: `lane_label_nodes(` outside the window / canvas branch of `build_a11y_tree` | assert |
 
-## Readings chosen (the implementer may not change them; the maille may)
+## Readings chosen (the implementer may not change them; the coordinating instance may)
 
 - **The seam to S1** is a trait in the shell (`ThreadWrites`), with the binding in its own
   file (`thread_writes.rs`), so the source check on `app.rs` / `lane_rename.rs` holds whatever
@@ -130,7 +130,7 @@ Red reasons: **todo** = a stub panics; **assert** = the assertion fails on today
   `let mut nodes`). While locked, not asserted.
 - Not asserted: what a single click on a label does; the field's exact size.
 
-## Problems found in R1–R6 (for Céline, through the maille)
+## Problems found in R1–R6 (for the project owner, through the coordinating instance)
 
 *Settled 2026-10-18 (plan, main 3dc6e8e): P1 → R7, P2 → R8, P4 → the buttons are present
 whether or not a window is open; P3 noted as the shell's general accessibility gap (BACKLOG §3),

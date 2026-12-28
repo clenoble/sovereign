@@ -41,15 +41,15 @@ ignore = [
     # overflow dropping recursive types, async-entrypoint not enforced, component
     # handle tables uncapped. Same path, same HARD PRECONDITION, raised: bump to
     # wasmtime >= 48.0.6 / >= 49.0.3 before wasm-plugins is wired in. Traced on
-    # PANDA2 and WSL: wasmtime is in neither the shell nor the APK.
+    # the Windows and the Linux builds: wasmtime is in neither the shell nor the APK.
     "RUSTSEC-2026-0359",
     "RUSTSEC-2026-0362",
     "RUSTSEC-2026-0363",
     # wasmtime 44.0.2, accepted 2026-10-21 (Céline) on the same grounds — Cranelift
     # on aarch64 can jump to a wrong target on a large Wasm `br_table`. Same path,
     # same HARD PRECONDITION, raised: bump to wasmtime >= 48.0.7 / >= 49.0.4 before
-    # wasm-plugins is wired in. Traced at v0.0.11 rc2 (c1b54f6) on the laptop
-    # (Windows shell) and on WSL (Linux shell, APK): wasmtime is in none of them.
+    # wasm-plugins is wired in. Traced at v0.0.11 rc2 (c1b54f6) on the Windows build
+    # (Windows shell) and on the Linux build (Linux shell, APK): wasmtime is in none of them.
     "RUSTSEC-2026-0379",
     # quick-xml 0.38.4 / 0.39.4 — quadratic duplicate-attribute check and
     # unbounded namespace allocation (DoS on attacker-controlled XML).
@@ -92,7 +92,7 @@ ignore = [
     # Seekable::decompress setting a Vec length past its capacity) — accepted
     # 2026-10-28 (Céline). In the lockfile only, through wasmtime-internal-cache 44,
     # whose cache feature no build enables: `cargo tree -i zstd` and
-    # `cargo tree -i zstd-safe` (--target all -e all) match no package on PANDA2,
+    # `cargo tree -i zstd-safe` (--target all -e all) match no package on the Windows build,
     # 2026-10-28. The fixes (zstd >= 0.14.3, zstd-safe >= 8.2.0) are major versions
     # wasmtime 44 does not accept. zstd-sys, which rocksdb does link, is on 2.1.2
     # (RUSTSEC-2026-0410 fixed). Re-trace both at every release; drop these with the
@@ -105,18 +105,18 @@ ignore = [
     # wasmtime 44.0.2 — unchecked memory in a borrowed-resource transfer. Same path,
     # same HARD PRECONDITION, raised: bump to wasmtime >= 48.0.8 / >= 49.0.5 / >= 50.0.1
     # before wasm-plugins is wired in. `cargo tree -i wasmtime -e all --target all`
-    # matches no package (WSL and PANDA2, 2026-11-04).
+    # matches no package (the Linux and the Windows builds, 2026-11-04).
     "RUSTSEC-2026-0424",
     # zip 0.6.6 — `extract` aborts on a symlink entry. Same path as the zip ignores
     # above (rustpotter -> candle-core 0.2.2), same HARD PRECONDITION. `cargo tree -i
-    # zip@0.6.6 -e all --target all` matches no package (WSL and PANDA2, 2026-11-04).
+    # zip@0.6.6 -e all --target all` matches no package (the Linux and the Windows builds, 2026-11-04).
     "RUSTSEC-2026-0429",
     # RUSTSEC-2026-0418 (libz-sys) and RUSTSEC-2026-0433 (pulldown-cmark) are fixed by
     # the lock bump of 2026-11-13 (libz-sys 1.1.31, pulldown-cmark 0.13.6), past the
     # two-week rule; their ignores are gone.
 
     # ── Accepted 2026-11-13 (Céline), the triage of the 19 advisories found by
-    # `cargo audit` on 2026-11-13 (traced on the laptop at main ba1dc18; texts read in
+    # `cargo audit` on 2026-11-13 (traced on a Windows build at main ba1dc18; texts read in
     # the local advisory-db). Two are NOT here: RUSTSEC-2026-0525 (libp2p-quic) and
     # -0538 (quinn-udp) are fixed in their own lot before rc1, so the gate stays red on
     # them until it lands.
@@ -187,7 +187,7 @@ ignore = [
     # heap on empty HTTP/2 body writes. Same path as the wasmtime ignores above, same
     # HARD PRECONDITION, raised: bump to wasmtime >= 48.0.9 / >= 49.0.6 / >= 50.0.2
     # before wasm-plugins is wired in. `cargo tree --locked -i wasmtime -e all --target
-    # all` matches no package (PANDA2, 2026-11-20).
+    # all` matches no package (the Windows build, 2026-11-20).
     "RUSTSEC-2026-0566",
     "RUSTSEC-2026-0567",
     "RUSTSEC-2026-0569",
@@ -195,7 +195,7 @@ ignore = [
     # zip 0.6.6 — AES entries returned unauthenticated when the data ends early, and
     # ZipStreamReader's local-header names. Same path as the zip 0.6.6 ignores above
     # (rustpotter -> candle-core 0.2.2), same HARD PRECONDITION. `cargo tree --locked
-    # -i zip@0.6.6 -e all --target all` matches no package (PANDA2, 2026-11-20).
+    # -i zip@0.6.6 -e all --target all` matches no package (the Windows build, 2026-11-20).
     # -0548 also names zip 9 < 9.0.5: our zip 9 is bumped to 9.4.1 in the same commit,
     # so this ID hides nothing that is compiled. Re-trace `cargo tree -i zip` at every
     # release, as above.
@@ -212,4 +212,24 @@ ignore = [
     "RUSTSEC-2026-0549",
     "RUSTSEC-2026-0550",
     "RUSTSEC-2026-0551",
+    # wasmtime 44.0.2, accepted by the project owner (2026-12-18) on the same grounds as the
+    # wasmtime ignores above, for v0.0.15 — a component's non-exported module, Cranelift's
+    # spillslot and jump offsets, fuel amplification by LICM, bulk memory without Spectre
+    # guards, GC roots from downcasts, a stale stack limit on cross-thread re-entry,
+    # self-instantiation with resources, zero-sized lists that cost no fuel, a fresh stack
+    # limit on a nested async entry, GC on another thread. Same path, same HARD PRECONDITION,
+    # raised: bump to wasmtime >= 48.0.12 / >= 50.0.5 / >= 51.0.2 before wasm-plugins is wired
+    # in. `cargo tree --locked -i wasmtime -e all --target all` matches no package (the Linux
+    # build, 2026-12-19; the Windows build, 2026-12-19).
+    "RUSTSEC-2026-0633",
+    "RUSTSEC-2026-0634",
+    "RUSTSEC-2026-0637",
+    "RUSTSEC-2026-0638",
+    "RUSTSEC-2026-0639",
+    "RUSTSEC-2026-0640",
+    "RUSTSEC-2026-0642",
+    "RUSTSEC-2026-0646",
+    "RUSTSEC-2026-0648",
+    "RUSTSEC-2026-0691",
+    "RUSTSEC-2026-0693",
 ]

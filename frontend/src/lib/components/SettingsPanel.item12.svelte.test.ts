@@ -1,6 +1,6 @@
 /**
  * v0.0.12 item 12, P4 — "Said where it is seen" (doc/plans/V0012-item12-phone-p2p.md).
- * Sentence amended on PANDA2's second-position read: the earlier "Syncs on the local
+ * Sentence amended on a second reading: the earlier "Syncs on the local
  * network only on this phone." said less than P1/P3 guarantee.
  *
  * While the phone's P2P node runs without the DNS transport (no system resolver

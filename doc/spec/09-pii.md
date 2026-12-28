@@ -106,6 +106,61 @@ The `Self` entity is the sentinel for the user's own PII.
 4. **Review threshold** — findings below **0.7** confidence are committed as `unreviewed` and stay
    readable in the source until the user confirms; findings at or above it are tokenized.
 
+### Phone numbers as they are written — contract (C-PHONE)
+
+**Status:** ◐ Built 2026-12-10, in the patterns' crate (shared by the regex stage and the redactor) and the shell,
+held by its tests at a second run, the hosts read; what the question before a send says of a number is in the tree,
+not heard. Through v0.0.14 the regex stage found a phone number only
+in one written form, three digits, three digits and four digits, with an optional « + » code. A Swiss number written
+« 079 555 01 23 » or « +41 79 555 01 23 » was not found: it stayed in clear in a document saved, the assistant read
+it, and a message sending it would leave without naming it (ch. 13, C-SEND SN6). Decided by the project owner
+(2026-12-10): before sending is switched on, phone numbers are recognised as they are written, by `phonenumber`, a
+library that knows each country's numbering, after two readings of its code on two models agreed and she accepted
+the warnings it brings into a shipped build.
+
+- **PH1 — What is found today is still found.** The regex stage's phone pattern stays; the library adds the forms it
+  misses. A value another pattern finds first (an IBAN, an AVS number, a card number) keeps that kind.
+- **PH2 — Only a candidate of our own pattern reaches the library.** A candidate is a run of ASCII digits with the
+  separators of a written number (spaces, dots, slashes, dashes, brackets, « (0) »), starting with a digit, a « + »
+  or a bracket and ending with a digit, holding 7 to 15 digits, at most 30 characters long, and not inside a longer
+  word or number. A run is never cut to fit: two numbers written one after the other with only a space between are one
+  run, read whole or not at all, a known limit. A number written with no separator (« 0795550123 ») is a candidate.
+  Nothing else of the text, no letter, no « ; » and nothing outside ASCII, is given to the library.
+- **PH3 — It is a phone number when the library says it is valid.** A candidate that starts with « + » is read with
+  no default country; any other with Switzerland as the default, which reads « 0041 » and « +41 (0)79 » too. A number
+  of another country written in its national form is found only when it also reads as a valid Swiss number, or when it
+  is written with « + » or « 00 »: a known limit, said in the notes.
+- **PH4 — No text can stop the shell through it.** Each reading by the library is held so that a failure inside it
+  reads as « not a number », and the detection goes on.
+- **PH5 — Its tables are built once, off the window's frame, and never skipped.** The library builds its tables once,
+  warmed on a thread of their own when the workspace opens. A detection asked before they are ready waits for them: it
+  never skips the library, since the question before a send rests on it, and a number missed for having come early is
+  worse than a frame late. The wait exists only in the moments after an unlock. A long text's detection follows the
+  number of its candidates. Decision made by Claude Fable 5.2 (2026-12-10), based on principles set by the project
+  owner (2026-11-14).
+- **PH6 — Where detection runs, it runs.** The same detection serves every place the regex stage serves: a save and a
+  creation, mail's ingest, the sweep, the mask toward the assistant, the question before a send (ch. 13, SN6), and the
+  redactor skill, where she asks for personal data to be taken out of a text: one detection, whoever calls it.
+  Decision made by Claude Fable 5.2 (2026-12-10), based on principles set by the project owner (2026-11-14).
+- **PH7 — The library, and what comes with it.** `phonenumber` 0.3.10 or later in its 0.3 line, its `quick-xml` at
+  0.41 or later, and `quick-xml` 0.38.4 out of the lock. The release's audit names the warnings that reach a
+  shipped build with it and says why none is reached; a line of the release checks holds both. Decided by the project
+  owner (2026-12-10).
+- **PH8 — Its tests:**
+  - PH1: what the pattern found before, still found with its kind (« 555-123-4567 », the « + » forms it took); an
+    IBAN, an AVS number and a card number keep their kinds;
+  - PH2: a text with letters, « ; » and characters outside ASCII around and inside numbers: what reaches the library
+    is only candidates as defined, read through a seam that lists them; a candidate of 6 and of 16 digits not given;
+  - PH3: « 079 555 01 23 », « +41 79 555 01 23 », « 0041 79 555 01 23 », « 079/555 01 23 », « 079.555.01.23 »,
+    « +41 (0)79 555 01 23 », a landline, « +33 6 12 34 56 78 » and « +39 02 3661 8300 » found as phone numbers; a
+    date, an amount, an order number, « 12345 » and the tests' IBAN not;
+  - PH4: arbitrary candidates, with and without the default country, never stop the detection;
+  - PH5: the tables built on a thread other than the window's, once; a detection asked before then finds the Swiss
+    number all the same;
+  - PH6: a Swiss number in a document saved, a message fetched, a message before « Send » and a text masked for the
+    assistant, found in each;
+  - PH7: the release check reads the library's version and the lock.
+
 ## Commit and review
 
 **Status:** ✅ Built — (code: `crates/sovereign-ai/src/pii/{commit,ingest}.rs`; `crates/sovereign-ai/src/docs_host.rs`).
@@ -329,7 +384,8 @@ Specified 2026-11-13, revised 2026-11-17 against the code and Céline's answers 
       and 3 messages », « 2 messages »; « them » for more than one in all, « it » for one.
 - **SW6 — A discreet signal, on both hosts** (Céline: « Un signal discret »). A count in the status
   bar shows when suspected values wait, and a notice at login says if the queue has grown since the
-  last login. No window opens by itself.
+  last login. No window opens by itself. A click on the line that shows the count, or a screen reader's Click on
+  it, opens the personal-data window when nothing the Alerts window holds is on the line (ch. 12, C-REACH RH3).
 - **SW7 — Ingest is not an act of the assistant** (D9, as Céline stated it on 2026-11-17: « C'est le
   même processus »). The sweep is the ingest that comes late; what it replaced waits for her as
   suspected, and only her review confirms it.
@@ -496,22 +552,29 @@ specified; the current button directs the user to the manual *New secret* dialog
 
 ## Share ledger
 
-**Status:** ◐ Partial — storage and per-entity view built (mobile); no shipped path records a disclosure.
+**Status:** ◐ Partial — storage and per-entity view built (mobile); mail sent from the desktop records its
+disclosures (C-SEND, built 2026-12-10), but sending is switched off, so no shipped path records one yet.
 
 (code: `crates/sovereign-app/src/pii_share_hook.rs`; `crates/sovereign-app/src/tauri_commands/pii.rs`)
 
 **Requirement.** When the user sends an outbound message, every referenced `PiiRecord` (and any newly
 detected value) produces one `ShareRecord` per recipient entity, written synchronously with the send.
-A pre-send confirmation states the count ("This message contains 2 personal items that will be logged
-to your sharing ledger"); sending is already level 4.
+A pre-send confirmation names each personal item before it leaves, by its kind and the words where it
+stands, never a count alone (for mail: ch. 13, C-SEND SN6; through v2.0.278 this line said the count); sending is
+already level 4.
 
 **Built:** the `ShareRecord` model and storage and the dashboard's *Shared* tab per entity (mobile).
 Web-form disclosures from signup capture are recorded only in the frozen Tauri desktop (not
 shipped). The email send hook is implemented but dormant with the comms channels.
 
-**Not built:** the pre-send confirmation; outbound hooks for Signal and WhatsApp; records for
-disclosures to contacts not yet attributed to an entity (`to_entity_id` is required, so these are
-skipped). Historical messages are not retroactively scanned.
+**Built for mail, sending switched off** (ch. 13, C-SEND SN6 and SN8, 2026-12-10): mail sent from the desktop
+names each personal item before it leaves, a value her records know among them, and records each disclosure with the
+send; a recipient no contact holds is recorded by its address, sealed at rest, never skipped; an entry of a send whose
+outcome is unknown says so, and an entry the store refuses is said. A value both her records know and a pattern finds
+is recorded under each of its two records.
+
+**Not built:** the pre-send confirmation and the records outside mail; outbound hooks for Signal and WhatsApp.
+Historical messages are not retroactively scanned.
 
 ## Dashboard
 

@@ -299,7 +299,7 @@ fn p2b_a_setup_that_finishes_is_complete_and_has_no_notice() {
     assert!(r.needs_login && !r.setup_incomplete);
 }
 
-// P2b in one process (PANDA2's second position, claude-coord 0137): the
+// P2b in one process (a second reading): the
 // session is installed, a later step fails, the wizard goes to the login
 // screen, and the login runs `install_session` a second time in the **same**
 // `AppState` (the key databases and the blind index are opened again by

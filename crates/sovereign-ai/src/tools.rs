@@ -689,8 +689,8 @@ async fn execute_list_threads(db: &dyn GraphDB) -> String {
     for t in &threads {
         let tid = t.id_string().unwrap_or_default();
         let count = docs.iter().filter(|d| d.thread_id == tid).count();
-        // C-MERGE (MG2, MG3; the Fable maille, by delegation of Céline,
-        // 2026-11-17): an ended thread is listed, with its mark, so the model
+        // C-MERGE (MG2, MG3; decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project
+        // owner (2026-11-14)): an ended thread is listed, with its mark, so the model
         // can say what it holds and undo its merge by name.
         if t.is_ended() {
             let target = sovereign_db::merged_into_name(db, t).await;

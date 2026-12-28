@@ -79,6 +79,19 @@ pub(crate) fn parse_tokens(body: &str) -> Vec<TokenSpan> {
     out
 }
 
+/// Each record's kind by its id, made once for a body, so that resolving its tokens follows their
+/// number, not their number times the records' (spec ch. 13, C-COMMS CM10).
+/// Should two records share an id, the first is kept, as a search from the start would find it.
+pub(crate) fn kinds_by_id(records: &[sovereign_db::schema::PiiRecord]) -> std::collections::HashMap<String, &PiiKind> {
+    let mut kinds = std::collections::HashMap::with_capacity(records.len());
+    for r in records {
+        if let Some(id) = r.id_string() {
+            kinds.entry(id).or_insert(&r.kind);
+        }
+    }
+    kinds
+}
+
 /// Type-only label rendered for `AccessLevel::Preview`: the one table every
 /// label comes from (`PiiKind::label`, spec ch. 09, SW5).
 pub fn preview_label_for_kind(kind: &PiiKind) -> &'static str {
@@ -98,14 +111,14 @@ pub fn resolve_to_preview(body: &str, records: &[sovereign_db::schema::PiiRecord
         return body.to_string();
     }
 
+    let kinds = kinds_by_id(records);
     let mut out = String::with_capacity(body.len());
     let mut cursor = 0;
     for token in &tokens {
         out.push_str(&body[cursor..token.start]);
-        let label = records
-            .iter()
-            .find(|r| r.id_string().as_deref() == Some(token.record_id.as_str()))
-            .map(|r| preview_label_for_kind(&r.kind))
+        let label = kinds
+            .get(token.record_id.as_str())
+            .map(|kind| preview_label_for_kind(kind))
             // Unknown / not-loaded token: generic placeholder, never the raw id.
             .unwrap_or("[pii]");
         out.push_str(label);

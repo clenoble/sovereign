@@ -27,8 +27,8 @@
 //! `chrono-tz` is not in the lock, so the 23- and 25-hour days come from a zone written here,
 //! `TestZone`, with fixed rules: UTC+1, and UTC+2 between two instants. Its change dates are
 //! deliberately **not** Zurich's (2026-03-29 and 2026-10-25), and its offsets are not UTC's, so an
-//! implementation that reads `Local` instead of the zone it is given fails on PANDA2, the laptop
-//! and CI alike.
+//! implementation that reads `Local` instead of the zone it is given fails on the developers'
+//! machines and CI alike.
 //!
 //! - `zone()`: spring 2026-03-08 01:00 UTC (local 02:00 -> 03:00, 2026-03-08 lasts 23 h), autumn
 //!   2026-11-01 01:00 UTC (local 03:00 -> 02:00, 2026-11-01 lasts 25 h, 02:xx occurs twice).
@@ -509,7 +509,7 @@ fn ruler_days_the_px_per_day_used_here_selects_each_interval() {
 // ---- the seam ---------------------------------------------------------------------------
 
 /// The seam reads the zone it is given, not the machine's. +05:30 is no machine's zone here
-/// (PANDA2 and the laptop are Europe/Zurich, CI is UTC).
+/// (the developers' machines are Europe/Zurich, CI is UTC).
 #[test]
 fn ruler_days_the_seam_uses_the_zone_it_is_given() {
     let ist = FixedOffset::east_opt(5 * 3600 + 1800).unwrap();

@@ -1,7 +1,8 @@
 //! v0.0.13, spec ch. 09 SW3 (« masked where it is read, for every path to the
 //! model »; content read for a prompt, titles included, is masked): **every
 //! string that becomes a tool's turn for the model has passed the read mask**
-//! (the Fable maille, by delegation of Céline, 2026-11-17).
+//! (Decision made by Claude Fable 5.2 (2026-11-17), based on principles set by
+//! the project owner (2026-11-14)).
 //!
 //! The case that shows it: a document title holding a detected personal-data
 //! value with no record yet (before the sweep: the title written straight into

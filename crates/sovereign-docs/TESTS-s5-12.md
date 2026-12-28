@@ -4,7 +4,7 @@
 against `doc/plans/C-DOC-adoption.md`, *S5-12 — a live document in a deleted thread asks:
 contract* (W1–W6), spec ch. 03 (*Thread deletion and the fallback lane*, *Soft delete and 30-day
 purge*), ch. 05 (C-WIRE), and `doc/plans/THREAD-name.md` (N1, N2, N5 for the new-thread name).
-Author: Claude Opus 5.5 (laptop, sub-agent, test author). Whoever implements S5-12 makes these
+Author: Claude Opus 5.5 (sub-agent, test author). Whoever implements S5-12 makes these
 pass **without editing the test files** below; a test that looks wrong is reported, not worked
 around.*
 

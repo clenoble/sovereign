@@ -1,5 +1,5 @@
 # Jiminy Bridge (reachy sidecar) dependencies.
-# Pinned 2026-07-08 from the working venv (Python 3.12.10, PANDA2).
+# Pinned 2026-07-08 from the working venv (Python 3.12.10, Windows).
 # Full transitive set: requirements.lock.txt.
 #
 # DRIFT FLAG: this file declares opencv-python-headless (deliberate: server

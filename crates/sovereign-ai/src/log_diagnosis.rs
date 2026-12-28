@@ -255,7 +255,8 @@ pub fn order_not_guaranteed_sentence() -> &'static str {
     "These entries come from the older format: their order and completeness are not guaranteed."
 }
 
-/// DG4, Export for an expert (the Fable maille, by delegation of Céline, 2026-11-18): makes the
+/// DG4, Export for an expert (decision made by Claude Fable 5.2 (2026-11-18), based on principles set by the project
+/// owner (2026-11-14)): makes the
 /// folder `to`, which must not exist yet (if it does, the export is refused and nothing is
 /// written), and writes into it the files of the persona's most recent quarantine as they are on
 /// disk, nothing decrypted,
@@ -283,8 +284,8 @@ pub fn export_for_an_expert(paths: &OrchestratorStatePaths, diagnosis: &Diagnosi
 /// this name.
 pub const EXPERT_TEXT_FILE: &str = "What the check found.txt";
 
-/// The sentence on sealed entries, in the text file Export writes (the Fable maille, by delegation
-/// of Céline, 2026-11-18).
+/// The sentence on sealed entries, in the text file Export writes (decision made by Claude Fable 5.2 (2026-11-18),
+/// based on principles set by the project owner (2026-11-14)).
 pub const SEALED_SENTENCE: &str = "Sealed entries can be read only with this persona's key, which Sovereign does not export.";
 
 /// Copies the files under `from` into `to`, byte for byte, keeping their names and any folder
@@ -360,7 +361,8 @@ impl Diagnosis {
     }
 }
 
-/// DG4, Delete (the Fable maille, by delegation of Céline, 2026-11-18): removes the persona's most
+/// DG4, Delete (decision made by Claude Fable 5.2 (2026-11-18), based on principles set by the project owner
+/// (2026-11-14)): removes the persona's most
 /// recent quarantine, the one the diagnosis is of, and nothing else: the live log, its record and
 /// the earlier quarantines stay. The next most recent, if any, is then the one diagnosed. The host
 /// asks her to confirm before calling it.

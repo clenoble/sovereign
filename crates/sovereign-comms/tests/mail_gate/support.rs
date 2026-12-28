@@ -255,8 +255,13 @@ pub fn any_spelling_resolver() -> Arc<dyn Resolver> {
 }
 
 /// The gate's configuration in a test: the tests' roots as the system's, the test's pinned list,
-/// the given resolver, short bounds, and the loopback allowance as asked. Everything else is the
-/// shipped configuration's.
+/// the given resolver, short bounds, the loopback allowance as asked, and sending switched off.
+/// Everything else is the shipped configuration's.
+///
+/// Sending is off here whatever the release ships: these tests hold the gate's reading rules (LG1
+/// to LG7), among them that a sending purpose is refused as sending while sending is off (LG3, and
+/// LG7's line for it). Sending switched on is held by C-SEND's own tests (`tests/mail_send/`),
+/// which set it themselves. Through v0.0.14 the shipped switch was off, so `builtin()` gave the same.
 pub fn config(pki: &Pki, resolver: Arc<dyn Resolver>, allow_loopback: bool) -> GateConfig {
     GateConfig {
         normal_roots: Roots::Only(pki.system_roots()),
@@ -264,6 +269,7 @@ pub fn config(pki: &Pki, resolver: Arc<dyn Resolver>, allow_loopback: bool) -> G
         resolver,
         timeouts: short_timeouts(),
         allow_loopback_for_tests: allow_loopback,
+        sending: false,
         ..GateConfig::builtin()
     }
 }

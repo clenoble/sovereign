@@ -175,10 +175,13 @@ fn cm24_by_domain_a_line_of_another_identifier_is_ignored() {
     assert_eq!(v(&fastmail(), &[&claim, &provider_fail]), Verdict::NotVerified, "a line of another identifier was read");
     let provider_pass = line(FASTMAIL_SERVERS[2], "pass", "example.test");
     let claim_fail = line("messagingengine.com.example", "fail", "example.test");
+    // Since CM24's second step (spec v2.0.296, decided by the project owner, 2026-12-11), the topmost
+    // `Authentication-Results` field decides: a provider's line under another identifier's is never read.
+    // Through v2.0.295 this pair verified.
     assert_eq!(
         v(&fastmail(), &[&claim_fail, &provider_pass]),
-        Verdict::Verified,
-        "a line of another identifier above the provider's took its place"
+        Verdict::NotVerified,
+        "a provider's line under a topmost line of another identifier was read (CM24's second step)"
     );
     assert_eq!(v(&fastmail(), &[&claim]), Verdict::NotVerified, "a line of another identifier, alone, verified a sender");
 }

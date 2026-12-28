@@ -1,7 +1,7 @@
 //! Contract C-LOG, second set (spec ch. 08, C-LOG), written before the code by its test author:
-//! - LG3 as decided over LG6 (the Fable maille, by delegation of Céline, 2026-11-18, for spec
-//!   v2.0.125): a log written only in plaintext from before encryption is quarantined, never
-//!   carried;
+//! - LG3 as decided over LG6 (Decision made by Claude Fable 5.2 (2026-11-18), based on principles
+//!   set by the project owner (2026-11-14), for spec v2.0.125): a log written only in plaintext from
+//!   before encryption is quarantined, never carried;
 //! - the control the same decision allows: a log longer than its record verifies when each
 //!   further entry is bound to its place (LG1, LG2);
 //! - the diagnosis, DG1-DG4 and DG6, against the types and signatures of `log_diagnosis`

@@ -315,19 +315,19 @@ A device's name is a label for people. It is not its identity: the device in a s
 id (*Stamps*, item 22), and renaming a device never changes what is stored or written next. Until
 v0.0.11 the name came only from `[p2p] device_name` in the configuration file, "Sovereign Device"
 by default, with no setting in the UI, so two devices were easily indistinguishable. Céline put
-both items in on 2026-10-23; on 2026-10-24 she approved the choices PANDA2 put to her ("je suis
-d'accord avec tes choix"). The choices below marked PANDA2's are the PANDA2 maille's.
+both items in on 2026-10-23; on 2026-10-24 she approved the choices put to her by the instance that built the lot ("je suis
+d'accord avec tes choix"). The choices below marked « chosen in the lot » are that instance's.
 - **One name per workspace.** This device's name is kept in a file of its own in the data
   directory, read at start, and it overrides the configuration's value; without it the
   configuration's value is used, then "Sovereign Device". It is the device's name, not an
-  account's: both personas read and change the same one (PANDA2's choice). So renaming the device
+  account's: both personas read and change the same one (chosen in the lot). So renaming the device
   in a duress session renames it for the primary too; nothing in that reveals the duress persona.
 - **At setup.** The first-device wizard asks for it on the step that names the AI, in a second field
-  "This device's name", and the join form in a fifth field (PANDA2's choice). It is prefilled with
+  "This device's name", and the join form in a fifth field (chosen in the lot). It is prefilled with
   the computer's name, the operating system's host name (Céline, 2026-10-24: "Le nom de
   l'ordinateur"), and editable; under it: "Your other devices and your guardians see this name."
   A blank entry means the default. The name is trimmed and kept to at most 64 grapheme clusters,
-  never cut inside one (PANDA2's choice). The join sends it in `PairHello`.
+  never cut inside one (chosen in the lot). The join sends it in `PairHello`.
 - **Renaming this device.** The Devices window's "This device" line has a Rename action: the
   editor's single-line field (Enter saves, Escape cancels, a blank entry is refused with a
   message). The new name is saved at once and is what this device sends from then on, at the
@@ -355,8 +355,8 @@ d'accord avec tes choix"). The choices below marked PANDA2's are the PANDA2 mail
   {current name}"; the Rename actions are buttons named "Rename this device" and "Rename {name}";
   the setup field is named by its visible label.
 
-Out of these items: trash rows also wrap over the next row (PANDA2's choice to leave them for a
-later lot); the phone's device name.
+Out of these items: trash rows also wrap over the next row (left for a
+later lot, as the instance that built this one chose); the phone's device name.
 
 ## Sync protocol
 
@@ -793,8 +793,8 @@ Each device bounds against its own wall clock, so two devices whose clocks are d
 delay of at most d, never a stop. A counter at its maximum moves to the next millisecond: no wrap,
 no panic. *Status:* ✅ built in v0.0.12 lot 1 (`lot1_c_stamp_bound.rs`, `lot1_clock_tests.rs`).
 
-**The device in a stamp is the device's peer id** (v0.0.12 item 22; found by PANDA2's items 14 + 19
-test author; Céline, 2026-10-24: "Dans la v0.0.12"). It is the libp2p peer id of the persona,
+**The device in a stamp is the device's peer id** (v0.0.12 item 22; found by the test author of items 14 + 19;
+the project owner, 2026-10-24: "Dans la v0.0.12"). It is the libp2p peer id of the persona,
 derived from its device key, the same id the P2P node announces: unique per workspace and persona,
 unchanged by renaming the device. Before, it was the configured display name ("Sovereign Device" by
 default on every desktop), so two devices could write equal stamps, and an equal stamp is ignored as
@@ -1003,8 +1003,8 @@ purges differ, and they are read as deletions, see* Deletions and purges*.)*
     manifest it asked for.
   - **Any later request that carries a document joins this rule.** A test lists them, and a new one
     fails until it is named.
-  - Found by the laptop maille (a peer that started every round was never refused); the way chosen
-    was proposed by the Fable maille, over an announcement remembered per peer.
+  - Found by one instance (a peer that started every round was never refused); the way chosen
+    was proposed by Claude Fable 5.2, over an announcement remembered per peer.
 - **Documents written on the old device stay there until it is updated,** then sync normally. The v2 format is already written by this build, so "keep writing
 the old form until every device is updated" is not an option.
 

@@ -1,9 +1,9 @@
 //! v0.0.12 items 14 and 19 in the native shell — devices have names (N1–N6),
 //! and History says them (R1, R2).
 //!
-//! Contract: `doc/plans/V0012-items14-19-devices.md` (as amended at the
-//! laptop's 0139 read: 64 grapheme clusters, the duress consequence, the
-//! short id from the end, the host-name prefill decided by Céline). Written
+//! Contract: `doc/plans/V0012-items14-19-devices.md` (as amended at a second
+//! reading: 64 grapheme clusters, the duress consequence, the short id from
+//! the end, the host-name prefill decided by the project owner). Written
 //! before the code, by another author: whoever implements items 14 and 19
 //! makes these pass **without editing this file**; a test that looks wrong is
 //! reported, not worked around.
@@ -650,7 +650,8 @@ fn name_before_any_login() -> String {
     crate::device_name::clean(&config_name()).unwrap_or_else(|| "Sovereign Device".to_string())
 }
 
-/// DEL-0007 (the Fable maille, by delegation of Céline, 2026-11-14), under
+/// DEL-0007 (Decision made by Claude Fable 5.2 (2026-11-14), based on
+/// principles set by the project owner (2026-11-14)), under
 /// C-AREA AR2 (v2.0.87): a fresh launch, before any login, shows the
 /// configuration's name, never `saved`, the one a persona saved.
 fn name_before_login_not(saved: &str) {
@@ -1017,7 +1018,8 @@ fn n2_the_joins_name_is_saved_trimmed_to_64_grapheme_clusters() {
     launch(module(), "name_after_login_long", p.path());
 }
 
-/// DEL-0007 (the Fable maille, by delegation of Céline, 2026-11-14), under
+/// DEL-0007 (Decision made by Claude Fable 5.2 (2026-11-14), based on
+/// principles set by the project owner (2026-11-14)), under
 /// C-AREA AR2 (v2.0.87: « On a device that has an account, before any login,
 /// no command answers or writes a persona's identity »), by the C-AREA test
 /// author (`l1c-tests-v9`): once a persona has saved this device's name — by

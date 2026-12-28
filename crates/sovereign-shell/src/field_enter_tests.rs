@@ -1,5 +1,5 @@
 //! v0.0.12 item 21, K3b (`doc/plans/V0012-item21-composer.md`, amended
-//! 2026-10-23 on the laptop's 0130): a single-line field keeps an Enter
+//! 2026-10-23): a single-line field keeps an Enter
 //! pressed while a pre-edit is showing, and the host sees only the next one —
 //! "one [test] through each of the rename and the new-thread seams, so that
 //! the three hosts inherit it". The field's own test is in

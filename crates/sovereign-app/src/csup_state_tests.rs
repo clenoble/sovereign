@@ -1,6 +1,7 @@
 //! C-SUP on the app's backend — what `AppState::node_refusal` answers
-//! (DEL-0019, the Fable maille by delegation of Céline; spec ch. 05, *The
-//! node's supervision*, SU2 and SU5), on a real `AppState`.
+//! (DEL-0019, Decision made by Claude Fable 5.2, based on principles set by
+//! the project owner (2026-11-14); spec ch. 05, *The node's supervision*, SU2
+//! and SU5), on a real `AppState`.
 //!
 //! Written before the code, by another author; the implementer does not edit
 //! this file. The `AppState` is the one `lot1_onboarding_tests::launch` builds
@@ -9,8 +10,9 @@
 //! the variable being process wide). The state goes into « stopped » through
 //! `AppState::on_sync_stopped`, what the supervisor's `on_stop` calls.
 //!
-//! A stop ends with its session (spec ch. 05, C-SUP SU4, v2.0.105; the Fable
-//! maille, by delegation of Céline, 2026-11-15; C-AREA AR4, ch. 07). The session's end is what a login (a
+//! A stop ends with its session (spec ch. 05, C-SUP SU4, v2.0.105; Decision made
+//! by Claude Fable 5.2 (2026-11-15), based on principles set by the project owner
+//! (2026-11-14); C-AREA AR4, ch. 07). The session's end is what a login (a
 //! switch) runs: `install_session_without_sync`, the login path without
 //! starting a node (no listening socket in a test), which runs
 //! `end_previous_session` (it stops the node with `stop_p2p_node` and drops the

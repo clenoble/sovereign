@@ -283,6 +283,24 @@ impl NewThreadPrompt {
         self.field.command(command);
     }
 
+    /// A screen reader's action on the node `id` of the prompt's own tree
+    /// (C-REACH RH1): a Click on *Create* is the click on it; a Focus on it, or
+    /// on the field's nodes, moves the keyboard's focus there.
+    pub(crate) fn a11y(&mut self, id: u64, action: Action) -> PromptStep {
+        match action {
+            Action::Click if id == CREATE_ID.0 => self.press_create(),
+            Action::Focus if id == CREATE_ID.0 => {
+                self.focus = Part::Create;
+                PromptStep::Open
+            }
+            Action::Focus if id & FIELD_NS != 0 => {
+                self.focus = Part::Field;
+                PromptStep::Open
+            }
+            _ => PromptStep::Open,
+        }
+    }
+
     /// The *Create* button was activated (a click or the accessibility action):
     /// [`PromptStep::Create`] when the name allows it, else nothing (N2).
     pub(crate) fn press_create(&mut self) -> PromptStep {

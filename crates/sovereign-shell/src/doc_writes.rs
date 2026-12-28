@@ -79,7 +79,8 @@ pub(crate) struct SkillInput {
 }
 
 pub(crate) async fn skill_input(docs: &DocumentService, doc_id: &str) -> Result<SkillInput, String> {
-    let view = docs.read(doc_id).await.map_err(|e| format!("Couldn't read the document: {e}"))?;
+    // C-READ RD1: a sentence, never the error's own text (`doc_error_message` logs what it does not say).
+    let view = docs.read(doc_id).await.map_err(|e| sovereign_ai::docs_host::doc_error_message(&e))?;
     Ok(SkillInput { title: view.title.clone(), fields: view_fields(&view), revision: view.revision })
 }
 

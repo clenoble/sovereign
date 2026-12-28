@@ -1,6 +1,7 @@
 /** C-SUP on the app built with P2P (spec ch. 05, *The node's supervision*):
- *  SU2, the words, the same on both hosts (the Fable maille, by delegation of
- *  Céline, 2026-11-15), and SU5, an end the session asked for says nothing.
+ *  SU2, the words, the same on both hosts (Decision made by Claude Fable 5.2
+ *  (2026-11-15), based on principles set by the project owner (2026-11-14)),
+ *  and SU5, an end the session asked for says nothing.
  *  Written before the code, by another author; the implementer does not edit
  *  this file. The backend's side (the node under supervision, the event, the
  *  restart command) is held by `crates/sovereign-app/tests/csup_call_sites.rs`.
@@ -78,7 +79,8 @@ describe('C-SUP SU5: an end the session asked for is not a stop', () => {
 		expect(syncStoppedNotice()).toBeNull();
 	});
 
-	// SU4 (spec ch. 05, v2.0.105; the Fable maille, by delegation of Céline, 2026-11-15): a stop ends with its session.
+	// SU4 (spec ch. 05, v2.0.105; Decision made by Claude Fable 5.2 (2026-11-15), based on principles set by the
+	// project owner (2026-11-14)): a stop ends with its session.
 	it('ends the stopped state with its session: from a stop, a session end leaves no status, no notice, no gesture', () => {
 		onSyncStopped();
 		expect(syncStoppedStatus(), 'precondition: the status line says it').toBe(STATUS);
@@ -164,7 +166,7 @@ describe('SU1 (Céline, 2026-11-16): where the login asks', () => {
 	});
 });
 
-describe('SU2 (the Fable maille, by delegation of Céline, 2026-11-16): the notice closes with « Dismiss »', () => {
+describe('SU2 (decided by Claude Fable 5.2, 2026-11-16): the notice closes with « Dismiss »', () => {
 	it('every screen that shows the stop’s notice closes it with a button named « Dismiss », beside « Restart sync »', () => {
 		const here = dirname(fileURLToPath(import.meta.url));
 		const root = join(here, '..', '..');

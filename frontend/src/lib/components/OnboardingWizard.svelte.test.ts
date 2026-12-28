@@ -139,6 +139,45 @@ function expectLocked(screen: Screen) {
 	}
 }
 
+// C-TALK TK6 (spec ch. 12): a failure is told in a sentence that says what did not
+// happen, and the error's own text goes to the console's log, never to what is shown.
+const SAYS_WHAT_FAILED = /n't\b|\bnot\b|\bfailed\b|\bunable\b|\bcannot\b/i;
+const SHOWN_ATTRS = ['aria-label', 'aria-description', 'aria-valuetext', 'aria-roledescription', 'title', 'alt', 'placeholder'];
+
+/** Where `raw` is shown, in any case: the page's text, an accessible name or
+ *  description, a title, a field's value. Empty when it is shown nowhere. */
+function shownAt(raw: string): string[] {
+	const out: string[] = [];
+	const needle = raw.toLowerCase();
+	if ((document.body.textContent ?? '').toLowerCase().includes(needle)) out.push('text');
+	for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
+		for (const a of SHOWN_ATTRS) {
+			if (el.getAttribute(a)?.toLowerCase().includes(needle)) out.push(`${a} of <${el.tagName.toLowerCase()}>`);
+		}
+		if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.value.toLowerCase().includes(needle)) {
+			out.push(`value of <${el.tagName.toLowerCase()}>`);
+		}
+	}
+	return out;
+}
+
+/** The text of every element that holds no other element: the page's lines. */
+function lines(): string[] {
+	return Array.from(document.body.querySelectorAll<HTMLElement>('*'))
+		.filter((e) => e.children.length === 0 && !['SCRIPT', 'STYLE'].includes(e.tagName))
+		.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim())
+		.filter((t) => t.length > 0);
+}
+
+/** A line shown since `before` that says what did not happen, and `raw` shown nowhere. */
+async function expectASentenceNotTheError(before: string[], raw: string) {
+	await waitFor(() => {
+		const fresh = lines().filter((l) => !before.includes(l));
+		expect(fresh.filter((l) => SAYS_WHAT_FAILED.test(l)), 'a new line that says what failed').not.toEqual([]);
+	});
+	expect(shownAt(raw), "the error's own text is shown nowhere").toEqual([]);
+}
+
 describe('OnboardingWizard while the account is being created (first device)', () => {
 	it('starts one creation however many times "Get Started" is pressed', async () => {
 		const screen = await toFinalStep();
@@ -191,13 +230,12 @@ describe('OnboardingWizard while the account is being created (first device)', (
 		const screen = await toFinalStep();
 		await fireEvent.click(button(screen, 'Get Started'));
 		await settle();
+		const before = lines();
 		// What the backend answers to a second request (spec ch. 07, Auth store).
 		pending.reject('Setup is already in progress');
 		await settle();
 
-		await waitFor(() =>
-			expect(screen.getByText(/Setup is already in progress/)).toBeInTheDocument()
-		);
+		await expectASentenceNotTheError(before, 'Setup is already in progress');
 	});
 
 	// Settled by the coordinator (2026-10-19, ambiguity #1 of the first report): after a
@@ -207,13 +245,14 @@ describe('OnboardingWizard while the account is being created (first device)', (
 		await fireEvent.click(button(screen, 'Get Started'));
 		await settle();
 		expectLocked(screen);
+		const before = lines();
 
 		// A generic failure (v0.0.12 P5 contract, amended 06252af): "Already onboarded" now
 		// sends to the login screen instead (P5e), so it no longer serves this test's purpose.
 		pending.reject('disk full');
 		await settle();
 
-		await waitFor(() => expect(screen.getByText(/disk full/)).toBeInTheDocument());
+		await expectASentenceNotTheError(before, 'disk full');
 		expect(button(screen, 'Get Started'), '"Get Started" after a failure').toBeEnabled();
 		expect(button(screen, 'Back'), '"Back" after a failure').toBeEnabled();
 		for (const skip of screen.queryAllByRole('button', { name: 'Skip this step' })) {

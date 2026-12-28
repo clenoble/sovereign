@@ -271,8 +271,8 @@ pub struct IngestRequest {
     /// skill, an import, the sweep). `None` for the writes that have no writer
     /// origin: the restore of a version and content received by sync (suspected,
     /// and a record that already exists keeps its state). A copy's ingest is
-    /// never given the editor's origin, though its request carries it (the
-    /// Fable maille, by delegation of Céline, 2026-11-17).
+    /// never given the editor's origin, though its request carries it (decision made by Claude Fable 5.2
+    /// (2026-11-17), based on principles set by the project owner (2026-11-14)).
     ///
     /// *Seam by the test author of lot LS(a); the service fills it.*
     pub origin: Option<crate::Origin>,

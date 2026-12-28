@@ -525,8 +525,8 @@ async fn c5_after_a_far_marker_and_a_far_decision_a_s_writes_still_reach_b() {
     assert_eq!(texts(&a.stored(&shared).await.1), vec!["edited on B"]);
 }
 
-// C5's precision (contract amended, b35e0ff, PANDA2 0134): "each device bounds
-// against its own wall clock. With two wall clocks set d apart, a device
+// C5's precision (contract amended, b35e0ff, on a second reading): "each device
+// bounds against its own wall clock. With two wall clocks set d apart, a device
 // pushed to its bound issues stamps the other refuses for up to d, retried at
 // the next sync: a delay of at most d, not a stop."
 //

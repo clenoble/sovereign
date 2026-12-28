@@ -689,6 +689,30 @@ fn every_text_drawn(app: &mut App) -> BTreeSet<String> {
     panic!("setup: the wheel reaches the opened message's keys line");
 }
 
+/// The body's text in the tree, since C-TREE (ch. 12, TR4, spec v2.0.284; brought in line by a decision made by
+/// Claude Fable 5.2, 2026-12-10, based on principles set by the project owner, 2026-11-14): under the limit, the body's
+/// node holds its pieces as its children, in order, a line each, a line over 1,000 characters cut as it is drawn
+/// (`pieces`); their texts, each made flat and joined in order, are the body as shown, `lines`.
+fn assert_body_pieces(t: &T, lines: &[String], what: &str) {
+    let text = |id: NodeId| t.node(id).and_then(|n| n.value().or(n.label())).map(flat).unwrap_or_default();
+    let reach = t.reachable();
+    let first = flat(&lines[0]);
+    let leaf = reach.iter().copied().find(|id| t.node(*id).is_some_and(|n| n.children().is_empty()) && text(*id) == first).unwrap_or_else(|| {
+        panic!("CM27 and C-TREE TR4 ({what}): the body's node holds its lines as pieces; no piece says its first line « {first} »:\n{}", t.dump())
+    });
+    let parent = reach.iter().copied().find(|id| t.node(*id).is_some_and(|n| n.children().contains(&leaf))).expect("the body's node");
+    let got: Vec<String> = t.node(parent).unwrap().children().iter().map(|c| text(*c)).collect();
+    let want: Vec<String> = lines.iter().flat_map(|l| pieces(l)).collect();
+    let long = got.iter().filter(|g| g.chars().count() > CUT).count();
+    assert_eq!(long, 0, "C-TREE TR4 ({what}): no piece of the body holds more than 1,000 characters");
+    assert!(
+        got == want,
+        "CM27 and C-TREE TR4 ({what}): the body's pieces, joined in order, are the body as shown, each line over 1,000 characters cut as it is drawn: {} pieces expected, {} held",
+        want.len(),
+        got.len()
+    );
+}
+
 /// The pieces a line is drawn as, by the contract's rule (see the header), each made flat.
 fn pieces(line: &str) -> Vec<String> {
     let mut rest: Vec<char> = line.chars().collect();
@@ -1041,11 +1065,8 @@ mod scenarios {
         let app = &mut f.app;
         open_message(app, LOU, S_LONG_LINES);
         let t = T::of(app);
-        let bodies = t.holding(&long_words());
-        assert!(!bodies.is_empty(), "CM27: the body's text in the tree is unchanged: a label holds the line of 3,599 characters whole:\n{}", t.dump());
-        for (line, what) in [(long_unbroken(), "the line of 2,500 characters"), (exactly_a_thousand(), "the line of 1,000 characters"), (long_accented(), "the line of 1,500 « é »")] {
-            assert!(!t.holding(&line).is_empty(), "CM27: the body's text in the tree is unchanged: a label holds {what} whole");
-        }
+        let lines = [FIRST_LINE.to_string(), long_words(), long_unbroken(), exactly_a_thousand(), long_accented(), LAST_LINE.to_string()];
+        assert_body_pieces(&t, &lines, "the message « Long lines »");
 
         let seen = every_text_drawn(app);
         assert!(seen.contains(FIRST_LINE) && seen.contains(LAST_LINE), "setup: the message's first and last lines are drawn");
@@ -1145,7 +1166,7 @@ mod scenarios {
 
     /// One paragraph of 150,000 characters: drawn in pieces, its first piece and « Fetch mail » drawn,
     /// no text over 1,000 characters drawn, and the frame encodes no more glyphs than with a short
-    /// message open plus `GLYPH_SLACK`, at its top and after the wheel; the tree holds it whole.
+    /// message open plus `GLYPH_SLACK`, at its top and after the wheel; the tree holds it as its pieces (C-TREE TR4).
     pub(super) fn cm27_a_paragraph_of_150000_characters_is_drawn_in_pieces_and_costs_no_more_than_a_short_message() {
         let mut f = with_mail("rc1-paragraph", deliver_paragraph);
         let app = &mut f.app;
@@ -1160,7 +1181,7 @@ mod scenarios {
         let t = T::of(app);
         assert!(t.button(HIDE).is_some(), "setup: « {S_PARAGRAPH} » opened:\n{}", t.dump());
         let p = paragraph();
-        assert!(!t.holding(&p).is_empty(), "CM27: the body's text in the tree is unchanged: a label holds the paragraph of 150,000 characters whole");
+        assert_body_pieces(&t, &[FIRST_LINE.to_string(), p.clone(), LAST_LINE.to_string()], "the paragraph of 150,000 characters");
 
         let allowed = short + GLYPH_SLACK;
         let top = glyphs(app);

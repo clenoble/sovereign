@@ -11,6 +11,7 @@ pub mod link_checker;
 pub mod markdown_editor;
 pub mod orphan_finder;
 pub mod outline_extractor;
+pub mod phone;
 pub mod pdf_export;
 pub mod pii_detector;
 pub mod plaintext_export;

@@ -177,6 +177,45 @@ function sentData(): Sent {
 	return completeCalls[0].data;
 }
 
+// C-TALK TK6 (spec ch. 12): a failure is told in a sentence that says what did not
+// happen, and the error's own text goes to the console's log, never to what is shown.
+const SAYS_WHAT_FAILED = /n't\b|\bnot\b|\bfailed\b|\bunable\b|\bcannot\b/i;
+const SHOWN_ATTRS = ['aria-label', 'aria-description', 'aria-valuetext', 'aria-roledescription', 'title', 'alt', 'placeholder'];
+
+/** Where `raw` is shown, in any case: the page's text, an accessible name or
+ *  description, a title, a field's value. Empty when it is shown nowhere. */
+function shownAt(raw: string): string[] {
+	const out: string[] = [];
+	const needle = raw.toLowerCase();
+	if ((document.body.textContent ?? '').toLowerCase().includes(needle)) out.push('text');
+	for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
+		for (const a of SHOWN_ATTRS) {
+			if (el.getAttribute(a)?.toLowerCase().includes(needle)) out.push(`${a} of <${el.tagName.toLowerCase()}>`);
+		}
+		if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.value.toLowerCase().includes(needle)) {
+			out.push(`value of <${el.tagName.toLowerCase()}>`);
+		}
+	}
+	return out;
+}
+
+/** The text of every element that holds no other element: the page's lines. */
+function lines(): string[] {
+	return Array.from(document.body.querySelectorAll<HTMLElement>('*'))
+		.filter((e) => e.children.length === 0 && !['SCRIPT', 'STYLE'].includes(e.tagName))
+		.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim())
+		.filter((t) => t.length > 0);
+}
+
+/** A line shown since `before` that says what did not happen, and `raw` shown nowhere. */
+async function expectASentenceNotTheError(before: string[], raw: string) {
+	await waitFor(() => {
+		const fresh = lines().filter((l) => !before.includes(l));
+		expect(fresh.filter((l) => SAYS_WHAT_FAILED.test(l)), 'a new line that says what failed').not.toEqual([]);
+	});
+	expect(shownAt(raw), "the error's own text is shown nowhere").toEqual([]);
+}
+
 // ---------------------------------------------------------------------------
 // P5a — Next at the duress step (6)
 // ---------------------------------------------------------------------------
@@ -479,9 +518,10 @@ describe('P5e — after the account exists, the login screen', () => {
 		const screen = await toDuressStep();
 		await createFromHere(screen);
 		expect(completeCalls).toHaveLength(1);
+		const before = lines();
 		pending.reject('Disk is full');
 		await settle();
-		await waitFor(() => expect(screen.getByText(/Disk is full/)).toBeInTheDocument());
+		await expectASentenceNotTheError(before, 'Disk is full');
 		expect(app.authState).toBe('onboarding');
 	});
 

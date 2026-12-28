@@ -1,7 +1,7 @@
 /** v0.0.12 — the app wizard's duress and canary steps get the password step's "show" toggle
  *  (spec ch. 12, K3–K5, v2.0.69; contract `doc/plans/V0012-phone-show.md`).
  *
- *  Written from the contract only, before the code, by another author (PANDA2): whoever
+ *  Written from the contract only, before the code, by another author: whoever
  *  implements makes these pass without editing this file. A test that looks wrong is reported,
  *  never worked around.
  *

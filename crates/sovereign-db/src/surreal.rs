@@ -1814,6 +1814,25 @@ impl GraphDB for SurrealGraphDB {
         Ok(())
     }
 
+    async fn set_share_record_to_address_encryption(
+        &self,
+        id: &str,
+        to_address_ciphertext: &str,
+        to_address_nonce: &str,
+    ) -> DbResult<()> {
+        let (table, key) = parse_and_validate(id, "share_record")?;
+        let _: Option<ShareRecord> = self
+            .db
+            .query("UPDATE type::thing($table, $key) SET to_address = $address, to_address_nonce = $nonce")
+            .bind(("table", table.to_string()))
+            .bind(("key", key.to_string()))
+            .bind(("address", to_address_ciphertext.to_string()))
+            .bind(("nonce", to_address_nonce.to_string()))
+            .await?
+            .take(0)?;
+        Ok(())
+    }
+
     async fn list_all_share_records(&self) -> DbResult<Vec<ShareRecord>> {
         let mut result = self
             .db

@@ -24,10 +24,10 @@
 //! tokenizer. A call is measured with the estimate the codebase already uses
 //! to budget prompts, the formatter's `chars_per_token()`:
 //! `ceil(chars(prompt) / chars_per_token) + max_tokens <= n_ctx`. (Amended
-//! 2026-10-25, claude-coord 0160: production measures with a 15 % margin,
+//! 2026-10-25, after a second reading: production measures with a 15 % margin,
 //! `ceil(1.15 × chars / chars_per_token)`; this file checks the old, weaker
 //! bound, and the margin is pinned in `orchestrator_summarize_margin_tests.rs`.
-//! Comment updated by the contract author, laptop.) An
+//! Comment updated by the contract author.) An
 //! implementation counting tokens more generously than that estimate fails
 //! here; one counting with a real tokenizer should still budget at least as
 //! conservatively.

@@ -10,7 +10,7 @@ import { restoreInitialStates } from './sessionStores.svelte';
  * state (the viewport, the theme and the bubble style read before login)
  * and what the login itself sets (`app.authState`).
  *
- * Its signature is the test author's (claude-coord from-windows/0249); the
+ * Its signature is the test author's; the
  * login (`LoginScreen.svelte`) calls it. Its test is
  * `$lib/stores/c_area_reset.svelte.test.ts`; the initial states are kept in
  * `$lib/sessionStores.svelte.ts`.

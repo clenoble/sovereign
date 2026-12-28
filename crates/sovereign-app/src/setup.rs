@@ -314,7 +314,7 @@ fn load_or_create_salt(dir: &std::path::Path) -> Result<Vec<u8>> {
     Ok(s)
 }
 
-// rc2 Q2 (laptop's second position): the salt restored from auth.store. The
+// rc2 Q2 (a second reader's finding): the salt restored from auth.store. The
 // tests, written before the code; the implementer does not edit them. A child
 // of this module because `load_or_create_salt` is private here.
 #[cfg(all(test, feature = "encryption"))]

@@ -313,7 +313,7 @@ pub trait ModelJudge: Send + Sync {
     /// the content's id (her dismissals of that document reach the model as
     /// written, every other detected value as its label). The queue's pass
     /// calls this one. No default: a judge that forgets it does not compile
-    /// (the Fable maille's read of the seam, 2026-11-17).
+    /// (a second reader's reading of the seam, 2026-11-17).
     ///
     /// *Signature by the test author of lot LS(a); the wiring and the masking
     /// are the implementer's.*

@@ -587,6 +587,9 @@ pub async fn seed_pii_if_empty<T: sovereign_db::GraphDB + ?Sized>(
             shared_at,
             channel: channel.clone(),
             via_url_nonce: None,
+            to_address: None,
+            to_address_nonce: None,
+            not_confirmed: false,
         };
         db.create_share_record(record).await?;
     }

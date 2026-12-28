@@ -92,7 +92,7 @@ pub struct RecoveryHandle {
 /// addrs, all resolved by the caller (from the recovery card /
 /// seed-relay resolution). Overwrites any prior in-progress recovery.
 ///
-/// NOTE (contract §2 divergence, flagged to PANDA2): the contract sketched
+/// NOTE (contract §2 divergence, flagged to the contract's author): the contract sketched
 /// `start_recovery(account_hint)`; the engine needs the owner tag +
 /// resolved addresses, so the real signature carries them. Command name
 /// unchanged.
@@ -171,7 +171,7 @@ pub async fn cancel_recovery() -> Result<(), String> {
 }
 
 /// Error prefix the wizard matches with `startsWith` to tell "retype your
-/// passphrase" apart from a real failure (agreed with PANDA2, coord 0035).
+/// passphrase" apart from a real failure (agreed with the contract's author).
 #[allow(dead_code)] // referenced under cfg(all(p2p, encryption)) only
 pub const WRONG_PASSPHRASE_SENTINEL: &str = "wrong-passphrase:";
 

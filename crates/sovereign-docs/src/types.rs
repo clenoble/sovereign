@@ -116,8 +116,8 @@ pub enum Origin {
     Import,
     /// C-SWEEP SW1 (ch. 09): the background personal-data sweep, the ingest
     /// that comes late. Its version is tagged `pii-sweep` and shown to her as
-    /// « Personal-data sweep » (the Fable maille, by delegation of Céline,
-    /// 2026-11-17). What it replaces is suspected.
+    /// « Personal-data sweep » (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the
+    /// project owner (2026-11-14)). What it replaces is suspected.
     PiiSweep,
     /// C-SWEEP SW5: her review in the personal-data window (a dismissal
     /// restoring a value, the take-back of a dismissal). Its version is tagged

@@ -4,6 +4,13 @@
 	import type { ModelEntry } from '$lib/api/commands';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { onMount } from 'svelte';
+	import ConfirmQuestion from './ConfirmQuestion.svelte';
+	import { Asker } from '$lib/question.svelte';
+	import { markedName } from '$lib/marked';
+
+	// C-TALK TK5: the page's own question, and the list the focus goes to when a model is deleted.
+	const asker = new Asker();
+	let listEl: HTMLDivElement | undefined = $state();
 
 	let models = $state<ModelEntry[]>([]);
 	let loading = $state(false);
@@ -15,7 +22,8 @@
 		try {
 			models = await scanModels();
 		} catch (e) {
-			error = String(e);
+			console.error('scan_models failed:', e);
+			error = "The models couldn't be read.";
 		}
 		loading = false;
 	}
@@ -29,18 +37,25 @@
 			await assignModelRole(filename, role);
 			await refresh();
 		} catch (e) {
-			error = String(e);
+			console.error('assign_model_role failed:', e);
+			error = "The model's role couldn't be given.";
 		}
 	}
 
 	async function handleDelete(filename: string) {
-		if (!confirm(`Delete model "${filename}"?`)) return;
+		// The file name came from a file: shown with its marks; the action keeps the real name (TK5).
+		if (!(await asker.ask(`Delete model "${markedName(filename)}"?`, 'Delete'))) {
+			await asker.giveBack();
+			return;
+		}
 		try {
 			await deleteModel(filename);
 			await refresh();
 		} catch (e) {
-			error = String(e);
+			console.error('delete_model failed:', e);
+			error = "The model file couldn't be deleted.";
 		}
+		await asker.giveBack(listEl);
 	}
 
 	function formatSize(mb: number): string {
@@ -69,13 +84,13 @@
 			<p class="error">{error}</p>
 		{/if}
 
-		<div class="model-list">
+		<div class="model-list" tabindex="-1" bind:this={listEl}>
 			{#if loading}
 				<p class="hint">Scanning...</p>
 			{:else if models.length === 0}
 				<p class="hint">No .gguf models found</p>
 			{:else}
-				{#each models as model}
+				{#each models as model (model.filename)}
 					<div class="model-row">
 						<div class="model-info">
 							<span class="model-name" class:active-router={model.is_router} class:active-reasoning={model.is_reasoning}>
@@ -116,6 +131,10 @@
 
 		<button class="refresh-btn" onclick={refresh}>Refresh</button>
 	</div>
+{/if}
+
+{#if asker.open}
+	<ConfirmQuestion question={asker.open.question} verb={asker.open.verb} onanswer={asker.answer} />
 {/if}
 
 <style>

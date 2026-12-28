@@ -1,5 +1,5 @@
-//! A release binary never trusts the builder's folder (decided by PANDA2 as
-//! release owner, 2026-11-17). `AppConfig::project_root` took, first, the
+//! A release binary never trusts the builder's folder (decided by the release
+//! owner, 2026-11-17). `AppConfig::project_root` took, first, the
 //! workspace two levels above `CARGO_MANIFEST_DIR` when it held `config/` or
 //! `models/`, before the executable's own folder: a release binary run on a
 //! machine where the builder's path exists would load that folder's
@@ -209,7 +209,7 @@ fn project_root_passes_the_build_kind_to_project_root_from() {
 
 // ---- A phone never looks for the builder's folder ----
 //
-// Decided by PANDA2 as release owner, 2026-11-17: a phone build (target_os
+// Decided by the release owner, 2026-11-17: a phone build (target_os
 // android or ios) never looks for the builder's folder, debug or release; a
 // phone's sandbox never holds it. The published APK is a debug build (Céline,
 // 2026-10-17), so the debug lookup alone would reach it. A test binary runs on

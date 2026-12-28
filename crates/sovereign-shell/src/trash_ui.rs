@@ -78,7 +78,7 @@ pub(crate) fn settings_rows(view: Option<&TrashView>) -> (Vec<(bool, String, Str
     if !rest.is_empty() {
         push((true, "In the trash".into(), String::new()), None);
         for l in rest {
-            push(line_row(l, "click to restore"), Some(TrashRowAction::RestoreOne(l.id.clone())));
+            push(line_row(l, "restores"), Some(TrashRowAction::RestoreOne(l.id.clone())));
         }
     }
     push((true, "Empty".into(), String::new()), None);
@@ -152,6 +152,27 @@ pub(crate) enum ModalKey {
     Cancel,
 }
 
+/// The modal's local tree ids a screen reader acts on: « Cancel », « Empty
+/// trash », and the chooser's rows from `MODAL_OPTION` on.
+const MODAL_CANCEL: u64 = 3;
+const MODAL_CONFIRM: u64 = 5;
+const MODAL_OPTION: u64 = 16;
+
+/// The empty-trash confirmation's keys, said in the dialog (C-REACH RH2).
+const CONFIRM_KEYS: &str = "Tab moves between the two buttons, Enter or Space presses the focused one, Escape cancels.";
+
+/// What a screen reader's action on the modal's tree asks (C-REACH RH1): a
+/// Click is what a click on the same control is; a Focus moves the focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ModalA11y {
+    Hit(ModalHit),
+    /// The confirmation's focus: on « Empty trash » (`true`) or « Cancel ».
+    FocusConfirm(bool),
+    /// The chooser's focus: on « Cancel » (`true`) or its chosen row.
+    FocusChooserCancel(bool),
+    Nothing,
+}
+
 const MW: f64 = 440.0;
 const ROW_H: f64 = 32.0;
 /// How many thread rows are drawn at once; the rest scroll.
@@ -207,7 +228,8 @@ impl TrashModal {
     }
 
     /// A key while the modal is open (it owns the keyboard). The Empty trash
-    /// confirmation answers Esc only: purging is a click (K7).
+    /// confirmation's keys, which need where its focus is, are the shell's
+    /// (`App::trash_modal_key`, C-REACH RH2); here it answers Esc.
     pub(crate) fn key(&mut self, key: &Key) -> ModalKey {
         if matches!(key, Key::Named(NamedKey::Escape)) {
             return ModalKey::Cancel;
@@ -230,6 +252,36 @@ impl TrashModal {
         ModalKey::Open
     }
 
+    /// A screen reader's action on the node `local` of the modal's tree
+    /// (C-REACH RH1): a Click on a row, « Cancel » or « Empty trash » is the
+    /// click on it; a Focus on a row chooses it, on a button moves the focus.
+    pub(crate) fn a11y(&mut self, local: u64, action: Action) -> ModalA11y {
+        let confirm = matches!(self, TrashModal::ConfirmEmpty { .. });
+        match (action, local) {
+            (Action::Click, MODAL_CANCEL) => ModalA11y::Hit(ModalHit::Cancel),
+            (Action::Click, MODAL_CONFIRM) if confirm => ModalA11y::Hit(ModalHit::Confirm),
+            (Action::Focus, MODAL_CANCEL) if confirm => ModalA11y::FocusConfirm(false),
+            (Action::Focus, MODAL_CONFIRM) if confirm => ModalA11y::FocusConfirm(true),
+            (Action::Focus, MODAL_CANCEL) => ModalA11y::FocusChooserCancel(true),
+            (_, n) if n >= MODAL_OPTION && !confirm => {
+                let i = (n - MODAL_OPTION) as usize;
+                let TrashModal::ChooseThread { threads, .. } = self else { return ModalA11y::Nothing };
+                if i >= threads.len() {
+                    return ModalA11y::Nothing;
+                }
+                match action {
+                    Action::Click => ModalA11y::Hit(ModalHit::Thread(i)),
+                    Action::Focus => {
+                        self.select(i);
+                        ModalA11y::FocusChooserCancel(false)
+                    }
+                    _ => ModalA11y::Nothing,
+                }
+            }
+            _ => ModalA11y::Nothing,
+        }
+    }
+
     /// Whether `p` is over the modal's panel (the wheel scrolls it there).
     pub(crate) fn contains(&self, w: f64, h: f64, p: Point) -> bool {
         modal_geom(self, w, h).0.contains(p)
@@ -240,13 +292,22 @@ impl TrashModal {
     /// and focused) and a Cancel button; the confirmation, what it will do and
     /// its two buttons, the focus on Cancel. The ids are local; the shell moves
     /// them into its own range (`new_thread::inline_tree`).
+    #[cfg_attr(not(test), allow(dead_code))] // read by the tests; the shell keeps its focus (`accessibility_tree_focused`)
     pub(crate) fn accessibility_tree(&self) -> TreeUpdate {
+        self.accessibility_tree_focused(false, false)
+    }
+
+    /// The tree with the focus where the keys or a screen reader left it
+    /// (C-REACH RH1, RH2): the confirmation's on « Empty trash » when
+    /// `on_empty`, else on « Cancel »; the chooser's on « Cancel » when
+    /// `on_cancel`, else on its chosen row.
+    pub(crate) fn accessibility_tree_focused(&self, on_empty: bool, on_cancel: bool) -> TreeUpdate {
         const DIALOG: NodeId = NodeId(1);
         const LIST: NodeId = NodeId(2);
-        const CANCEL: NodeId = NodeId(3);
+        const CANCEL: NodeId = NodeId(MODAL_CANCEL);
         const HINT: NodeId = NodeId(4);
-        const CONFIRM: NodeId = NodeId(5);
-        let option = |i: usize| NodeId(16 + i as u64);
+        const CONFIRM: NodeId = NodeId(MODAL_CONFIRM);
+        let option = |i: usize| NodeId(MODAL_OPTION + i as u64);
         let button = |label: &str| {
             let mut b = Node::new(Role::Button);
             b.set_label(label.to_string());
@@ -282,17 +343,21 @@ impl TrashModal {
                     o.add_action(Action::Focus);
                     nodes.push((option(i), o));
                 }
-                if threads.is_empty() {
+                if threads.is_empty() || on_cancel {
                     CANCEL
                 } else {
                     option(*selected)
                 }
             }
             TrashModal::ConfirmEmpty { .. } => {
-                hint.set_value(body);
+                hint.set_value(format!("{body} {CONFIRM_KEYS}"));
                 dialog.set_children(vec![HINT, CONFIRM, CANCEL]);
                 nodes.push((CONFIRM, button("Empty trash")));
-                CANCEL
+                if on_empty {
+                    CONFIRM
+                } else {
+                    CANCEL
+                }
             }
         };
         nodes.push((CANCEL, button("Cancel")));

@@ -234,7 +234,10 @@ Mail's engine is written behind it from its first line.
   AT13).
 - **LG3 — Sending is refused.** The gate refuses any request whose purpose is sending, and any connection to a
   submission port (25, 465, 587) whatever its stated purpose. So « read-only » is a property of the build, tested
-  at the gate, and not only of an interface (C-COMMS CM1, CM23).
+  at the gate, and not only of an interface (C-COMMS CM1, CM23). **From v0.0.15** (ch. 13, C-SEND SN2, built
+  2026-12-10, sending switched off): while a release switches sending on, a sending purpose passes to port 465 only, to a
+  pinned submission server, with every check of LG4 and LG5; ports 25 and 587 stay refused for every purpose, and
+  with sending switched off this line holds as written.
 - **LG4 — TLS from the first byte; the provider's authority pinned, on top of normal validation; the credential
   last.**
   - **Implicit TLS only** (IMAP on port 993): no plain connection, and no upgrade of a plain one in place.

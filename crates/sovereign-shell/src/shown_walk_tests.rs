@@ -1,6 +1,6 @@
-//! The walk of what she sees (a trial, observe mode; the Fable maille's proposal
-//! of 2026-11-17, agreed by the four mailles; Céline, 2026-11-18: « ok pour
-//! lancer l'essai »).
+//! The walk of what she sees (a trial, observe mode; Claude Fable 5.2's proposal
+//! of 2026-11-17, agreed by the four instances; the trial started on the
+//! project owner's word, 2026-11-18).
 //!
 //! A walk on the desktop, end to end: each launch is this test binary in a
 //! child process, on a real profile of its own (`SOVEREIGN_DATA_DIR`), with a
@@ -36,8 +36,8 @@ const TARGET: &str = "Walk target";
 /// two after it, which the walk breaks.
 const LOG_READABLE: &str = "Walk readable turn";
 const LOG_BROKEN: &str = "WALKBROKENMARK";
-/// The control below the quarantine notice (the Fable maille, by delegation of Céline,
-/// 2026-11-18).
+/// The control below the quarantine notice (Decision made by Claude Fable 5.2 (2026-11-18), based on
+/// principles set by the project owner (2026-11-14)).
 const SHOW_READABLE: &str = "Show what remains readable";
 
 // ============================================================ the launches
@@ -249,11 +249,12 @@ fn mg2_an_ended_lane_says_its_mark_after_a_relaunch() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// C-LOG, DG3 (spec ch. 08; the window's place decided by the Fable maille, by delegation of
-/// Céline, 2026-11-18): after a relaunch over a log broken between launches, the control below
-/// the quarantine notice opens the window. What is spoken shows the first turn, which still
-/// verifies, counts the two from the break on, and speaks the broken part's marker nowhere. Held
-/// on a real profile, with a real setup, a real login and the log under its real key.
+/// C-LOG, DG3 (spec ch. 08; the window's place: Decision made by Claude Fable 5.2 (2026-11-18),
+/// based on principles set by the project owner (2026-11-14)): after a relaunch over a log broken
+/// between launches, the control below the quarantine notice opens the window. What is spoken
+/// shows the first turn, which still verifies, counts the two from the break on, and speaks the
+/// broken part's marker nowhere. Held on a real profile, with a real setup, a real login and the
+/// log under its real key.
 #[test]
 fn dg3_the_window_after_a_relaunch_shows_what_still_verifies() {
     let base = tempfile::Builder::new().prefix("sov-shown-walk-log-").tempdir().expect("a temporary base").keep();

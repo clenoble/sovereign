@@ -1,5 +1,4 @@
-//! rc2, Q2 of the laptop's second position (claude-coord
-//! `from-laptop/0108-rc2-second-position.md`), the shell's half, settled by the
+//! rc2, Q2 of a second reading, the shell's half, settled by the
 //! coordinator (2026-10-19): the shell gets the seam
 //! `crate::crypto::load_or_create_salt_in(crypto_dir: &Path) -> anyhow::Result<Vec<u8>>`
 //! with the app's rule — store present and salt missing → the file is restored

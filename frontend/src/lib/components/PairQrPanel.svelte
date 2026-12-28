@@ -171,7 +171,8 @@
 			answered = replace === null ? 'kept' : 'replaced';
 			if (replace !== null) onDevicesChanged?.();
 		} catch (e) {
-			error = String(e);
+			console.error('same-name answer failed:', e);
+			error = "Your answer couldn't be saved.";
 		}
 		answering = false;
 	}
@@ -203,7 +204,10 @@
 			});
 		} catch (e) {
 			// C-SUP, DEL-0019: while sync is stopped, the stop's notice and its gesture.
-			if (!answeredSyncStopped(e)) error = String(e);
+			if (!answeredSyncStopped(e)) {
+				console.error('pairing offer failed:', e);
+				error = "The pairing code couldn't be made.";
+			}
 		}
 		loading = false;
 	}
@@ -215,7 +219,8 @@
 			copied = true;
 			setTimeout(() => (copied = false), 2000);
 		} catch (e) {
-			error = `Copy failed: ${e}`;
+			console.error('copy failed:', e);
+			error = "The pairing code couldn't be copied.";
 		}
 	}
 

@@ -7,8 +7,9 @@
 //! by vitest (`SyncAlerts.couldNotCheck.svelte.test.ts`), the desktop shell by
 //! `sovereign-shell/src/could_not_check_tests.rs`.
 //!
-//! What was decided (2026-11-17, the Fable maille by delegation of Céline; the
-//! scope by PANDA2, the contract's author: the three lists of the Alerts, on
+//! What was decided (Decision made by Claude Fable 5.2 (2026-11-17), based on
+//! principles set by the project owner (2026-11-14); the scope by the
+//! contract's author: the three lists of the Alerts, on
 //! both hosts):
 //! - a list that cannot be read is said, never shown as empty: the command
 //!   returns no list and the sentence of `sovereign-docs`

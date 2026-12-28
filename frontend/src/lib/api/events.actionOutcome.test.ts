@@ -4,8 +4,8 @@
  * (`ActionOutcome::summary_line`), and composes no outcome word itself. Only a
  * real change reads as done; a failure says so once, with no second message.
  *
- * Written at PANDA2's second position on the assistant lot: the lot's tests
- * covered the shell and the payload, not this listener (laptop, claude-coord 0155).
+ * Written at a second reading of the assistant lot: the lot's tests
+ * covered the shell and the payload, not this listener.
  * The summaries below are what `summary_line` gives for each outcome.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';

@@ -2,8 +2,8 @@
 //! device's identity in its stamps is its libp2p peer id, not its display
 //! name (D1, D6).
 //!
-//! Contract: `doc/plans/V0012-item22-device-identity.md` (finding: claude-coord
-//! `from-windows/0142-device-identity-finding.md`). Written before the code,
+//! Contract: `doc/plans/V0012-item22-device-identity.md` (the finding: by the
+//! items 14 and 19 tests' author, 2026-10-24). Written before the code,
 //! by another author: whoever implements item 22 makes these pass **without
 //! editing this file**; a test that looks wrong is reported, not worked around.
 //!

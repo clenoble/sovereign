@@ -1068,9 +1068,10 @@ impl App {
                 Some(Box::new(p))
             }
             Err(e) => {
-                // The editor's refusal: its reader's message, which never
-                // contains document text (`sovereign_docformat::FormatError`).
-                self.set_notice(NOTICE_TITLE, &format!("This document can't be shown: {e}."));
+                // The editor's refusal: its reader's message goes to the log,
+                // never into the notice (C-READ RD1).
+                tracing::warn!("a document can't be shown: {e}");
+                self.set_notice(NOTICE_TITLE, "This document can't be shown.");
                 None
             }
         }
@@ -1624,6 +1625,11 @@ impl App {
             let WindowContent::Doc(d) = &mut w.content else { continue };
             let Some(p) = d.v2.as_mut() else { continue };
             let pending = p.take_a11y();
+            // C-TREE TR5: the pieces the editor built for the tree, counted where they are given.
+            let built = p.editor.take_a11y_built();
+            if active && top == Some(i) {
+                self.a11y_pieces_built += built;
+            }
             if !active || top != Some(i) {
                 p.a11y_sent = false;
                 continue;
@@ -1639,10 +1645,12 @@ impl App {
                 let root_local = full.tree.as_ref().map(|t| t.root).unwrap_or(full.focus);
                 p.a11y_root = Some(root_local);
                 p.a11y_focus = Some(full.focus);
-                nodes.push((EDITOR_CONTAINER, container_node(Some(map_node(root_local)))));
+                nodes.push((EDITOR_CONTAINER, container_node_at(Some(map_node(root_local)), p.editor_rect)));
                 nodes.extend(remap_nodes(full.nodes));
                 p.a11y_sent = true;
             }
+            // The whole tree a start asks for builds its pieces too (C-TREE TR5).
+            self.a11y_pieces_built += p.editor.take_a11y_built();
             if nodes.is_empty() {
                 continue;
             }
@@ -1714,6 +1722,33 @@ pub(crate) fn container_node(child: Option<accesskit::NodeId>) -> accesskit::Nod
         n.set_children(vec![c]);
     }
     n
+}
+
+/// The editor's container placed where the editor is drawn (C-READ RD2): its transform moves the editor's
+/// own coordinates, in which its nodes carry their places, to the scene's, which the tree's root scales to
+/// the window's physical pixels.
+pub(crate) fn container_node_at(child: Option<accesskit::NodeId>, editor_rect: vello::kurbo::Rect) -> accesskit::Node {
+    let mut n = container_node(child);
+    n.set_transform(accesskit::Affine::translate((editor_rect.x0, editor_rect.y0)));
+    n
+}
+
+impl App {
+    /// C-READ RD3: a screen reader's « scroll into view » on a run of the open document's text (a node of
+    /// the editor's range): the page scrolls until it is wholly in view; the caret does not move. Whether
+    /// the node was the editor's.
+    pub(crate) fn editor_scroll_into_view(&mut self, target: accesskit::NodeId) -> bool {
+        if target.0 & EDITOR_NS == 0 {
+            return false;
+        }
+        let local = accesskit::NodeId(target.0 & !EDITOR_NS);
+        if let Some(WindowContent::Doc(d)) = self.windows.last_mut().map(|w| &mut w.content) {
+            if let Some(p) = d.editor_pane_mut() {
+                p.editor.scroll_run_into_view(local);
+            }
+        }
+        true
+    }
 }
 
 /// The editor's nodes with every node reference moved into the shell's range

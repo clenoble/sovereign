@@ -81,7 +81,7 @@ pub use unlock_migration::{
 // What the Alerts window and the app's Alerts say in a list's place when that
 // list could not be read (spec ch. 03, *What cannot be read is never shown as
 // empty*): one wording, for both hosts. The words were decided on 2026-11-17
-// by the Fable maille, by delegation of Céline.
+// by Claude Fable 5.2, based on principles set by the project owner (2026-11-14).
 
 /// Said in place of the alerts on changes from paired devices when they
 /// could not be read.
@@ -97,10 +97,10 @@ pub const COULD_NOT_CHECK_UNREADABLE: &str = "Could not check for unreadable doc
 
 // What a document's History says when it cannot be read, whole or one version
 // (spec ch. 03, *What cannot be read is never shown as empty*; item C5 of
-// v0.0.13, decided 2026-11-18 by the Fable maille, by delegation of Céline):
+// v0.0.13, decided 2026-11-18 by Claude Fable 5.2, based on principles set by the project owner (2026-11-14)):
 // worded here, for every host; the frontend holds no copy. The first sentence
-// is the spec's; the two others were decided on 2026-11-18 by the Fable
-// maille, by delegation of Céline: a singular and a plural, never « (s) »,
+// is the spec's; the two others were decided on 2026-11-18 by Claude Fable 5.2, based on principles set by the
+// project owner (2026-11-14): a singular and a plural, never « (s) »,
 // which a screen reader says or drops.
 
 /// Said in place of a document's versions when they could not be read, never

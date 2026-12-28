@@ -4,7 +4,8 @@
 //! window opens by itself. The count seen at the last login lives in the
 //! persona's area (SW4): its own store.
 //!
-//! The words (the Fable maille, by delegation of Céline, 2026-11-17): the
+//! The words (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project owner
+//! (2026-11-14)): the
 //! status bar's part is `{n} personal data to review`; the notice's title is
 //! `Personal data to review`, its body `{k} more since your last login, {n} in
 //! all. They wait in the PII dashboard.` The count at the last login is renewed

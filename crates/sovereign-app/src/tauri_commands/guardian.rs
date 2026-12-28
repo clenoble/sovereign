@@ -74,9 +74,8 @@ pub struct GuardianRosterDto {
 ///   the real one ([`stretch_enroll_key`]), armed nowhere, with nothing read
 ///   from or written to the recovery store.
 ///
-/// Signature by the C-AREA test author (`l1c-tests-v10`; claude-coord
-/// from-fable-2nde-position/0062, from-windows/0302, from-laptop/0285); its
-/// body is the implementer's.
+/// Signature by the C-AREA test author (`l1c-tests-v10`); its body is the
+/// implementer's.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) async fn begin_guardian_enrollment_in(state: &AppState) -> Result<BeginEnrollmentResult, String> {
     #[cfg(all(feature = "p2p", feature = "encryption"))]

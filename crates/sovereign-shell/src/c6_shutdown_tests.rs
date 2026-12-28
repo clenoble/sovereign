@@ -17,11 +17,12 @@
 //!   with it) and so are the ones its two database tasks held, though they still
 //!   ran when the close started; the report says so.
 //! - **Not held here: that the RocksDB files are closed when `main` returns.**
-//!   Measured on PANDA2, 2026-11-17 (a throwaway probe, not committed):
-//!   surrealdb 2.6.5 keeps a store whose indexes were defined (`init_schema`)
-//!   open after its last handle is dropped, runtime ended or not (its path still
-//!   refused a second open 15 s later). A test that reopens the store after the
-//!   close could not pass; the shell can only release what it holds.
+//!   Measured on a Windows development machine, 2026-11-17 (a throwaway probe,
+//!   not committed): surrealdb 2.6.5 keeps a store whose indexes were defined
+//!   (`init_schema`) open after its last handle is dropped, runtime ended or not
+//!   (its path still refused a second open 15 s later). A test that reopens the
+//!   store after the close could not pass; the shell can only release what it
+//!   holds.
 //! - **G2, P2P first:** the P2P node is asked to stop (it receives Shutdown,
 //!   or sees its command channel close) rather than cut off, and at that moment
 //!   the App still holds its own handle on the store.

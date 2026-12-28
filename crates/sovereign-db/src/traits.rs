@@ -681,6 +681,17 @@ pub trait GraphDB: Send + Sync {
         via_url_nonce: &str,
     ) -> DbResult<()>;
 
+    /// Internal setter for the encrypted `to_address` field on ShareRecord (ch. 13, C-SEND SN8).
+    /// A store that seals nothing never needs it.
+    async fn set_share_record_to_address_encryption(
+        &self,
+        _id: &str,
+        _to_address_ciphertext: &str,
+        _to_address_nonce: &str,
+    ) -> DbResult<()> {
+        Err(DbError::Query("this store does not seal a share record's address".into()))
+    }
+
     /// List share records where `to_entity_id == entity_id`. Used by
     /// the dashboard's Shared tab on the entity-detail panel. Order:
     /// most-recently-shared first.

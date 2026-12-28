@@ -82,7 +82,7 @@ Design choices carried by specific skills:
   which one, and the answer is remembered (ch. 03, *Two threads of the name sought*; built in
   v0.0.13, item 9). It needs database access, so it does not run in the native shell (ch. 12).
 - **HTML Export escapes the document's text.** **Built in v0.0.13** (the review's item 23, merged
-  2026-11-18; specified 2026-11-18, written by PANDA2). Raw HTML in a document's body, inline or as a block
+  2026-11-18; specified 2026-11-18, written by the release owner). Raw HTML in a document's body, inline or as a block
   (`<script>`, `<img onerror=…>`, `<iframe>`), is exported as text, shown as written, never as
   markup. The title, in `<title>` and wherever the page shows it, is escaped the same way. Markdown's
   own formatting (headings, lists, tables, emphasis, links, code) is still rendered. A link whose
@@ -144,7 +144,7 @@ Skills never see the whole database or the orchestrator.
 | `find_or_create_thread(name, description)` | thread id |
 
 **`find_or_create_thread` takes the exact name** (v0.0.12 item 6; Céline, 2026-10-24: "Nom exact
-seulement, sinon il demande"; carried to find-or-create on 2026-10-25, a reading of the mailles
+seulement, sinon il demande"; carried to find-or-create on 2026-10-25, a reading of the instances
 with the test author, since a skill cannot be asked). It returns the live thread
 whose name equals the given one, ignoring case and surrounding spaces — "Work" never returns "Work
 Archive". With none, the host's bridge creates the thread through the document service, stamped,

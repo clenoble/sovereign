@@ -1,6 +1,6 @@
 //! Spec ch. 12, *Accessibility*, L6 (v0.0.13 rc2): the key is said with the field. Céline, 2026-11-20, « 20. A
 //! corriger sans révéler », on the gap « The login form's "Alt+F8 to show" is read in scan mode only, not when
-//! the password field takes focus »; the way is WSL's (2026-11-19): the hint as the field's description.
+//! the password field takes focus »; the way is the implementer's (2026-11-19): the hint as the field's description.
 //!
 //! - On the login and join forms, each secret field's description in the tree is the form's drawn hint, whole and
 //!   as drawn, so a screen reader reads it when the field takes the focus.

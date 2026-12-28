@@ -1,6 +1,6 @@
 //! Spec ch. 12, SQ11 (v2.0.142): only the window on top answers.
-//! - **The rule:** SQ2's rule for every window the shell draws as a modal. The Fable maille's, by delegation of
-//!   Céline (2026-11-14), on 2026-11-19.
+//! - **The rule:** SQ2's rule for every window the shell draws as a modal. Decision made by Claude Fable
+//!   5.2 (2026-11-19), based on principles set by the project owner (2026-11-14).
 //! - **The order:** Céline's, the same day: « toute fenêtre avec auto-résolution après délai doit être au-dessus.
 //!   Si jamais deux de ces fenêtres sont déclenchées en même temps, la 2eme attend la fin de la première pour
 //!   apparaître ». That is, first the window with a deadline, since C-WAIT the assistant's question (the action confirmation or the injection prompt,

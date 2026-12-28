@@ -559,7 +559,8 @@ mod tests {
     /// never adopted through earned trust (Céline, 2026-11-17: « jamais
     /// d'adoption de doc externe sans action explicite de l'utilisateur, donc
     /// jamais via la confiance acquise »). The rule sits where earned trust is
-    /// granted (the Fable maille, by delegation, 2026-11-17): a verified tracker
+    /// granted (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project owner
+    /// (2026-11-14)): a verified tracker
     /// with five fresh approvals of `adopt` never grants it, whatever the
     /// workflow; the same approvals of `move_document` do.
     ///

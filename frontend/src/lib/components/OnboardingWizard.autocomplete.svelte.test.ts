@@ -12,8 +12,8 @@
  *    2026-11-17: « Oui, le remplir »).
  *  Spec ch. 12, K6 (v2.0.109).
  *
- *  Written before the code, by another author than whoever implements it (the laptop maille, as
- *  C9's test author): whoever implements makes these pass without editing this file. A test that
+ *  Written before the code, by another author than whoever implements it (C9's test
+ *  author): whoever implements makes these pass without editing this file. A test that
  *  looks wrong is reported, never worked around.
  *
  *  Same harness as `OnboardingWizard.p5.svelte.test.ts` and `OnboardingWizard.show.svelte.test.ts`:

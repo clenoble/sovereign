@@ -267,7 +267,7 @@ fn n4_scrolling_stops_at_the_first_and_the_last_lane() {
 }
 
 /// N4: "When all lanes fit on screen, there is no vertical scroll at all: the
-/// wheel does not drift three lanes" (PANDA2 0141).
+/// wheel does not drift three lanes".
 #[test]
 fn n4_no_vertical_scroll_when_all_lanes_fit() {
     let mut l = lanes("n4-fit", 3);

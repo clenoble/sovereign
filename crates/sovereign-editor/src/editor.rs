@@ -403,6 +403,11 @@ pub struct Editor {
     title_h: f32,
     /// The title's accessible nodes changed since they were last sent.
     title_a11y_dirty: bool,
+    /// The page's scroll the accessibility tree was last placed at (C-READ RD2).
+    a11y_scroll: Option<f32>,
+    /// C-TREE TR5: the pieces built for the tree since the host last asked (a piece only moved is sent
+    /// again, not built).
+    a11y_built: usize,
     /// A press on the title is being dragged.
     drag_title: bool,
     title_placeholder: Option<parley::Layout<view::Brush>>,
@@ -480,6 +485,8 @@ impl Editor {
             part: EditorPart::Body,
             title_h: 0.0,
             title_a11y_dirty: false,
+            a11y_scroll: None,
+            a11y_built: 0,
             drag_title: false,
             title_placeholder: None,
             body_scene: vello::Scene::new(),
@@ -1107,6 +1114,12 @@ impl Editor {
         if self.title_field.is_some() {
             self.paint_title(scene);
         }
+        // C-READ RD2: a document editor's nodes are placed in the page; when it scrolls, the title and the
+        // text node are sent again (the runs move with the text node's transform).
+        if self.a11y_active && self.field.is_none() && self.a11y_scroll != Some(self.scroll_y) {
+            self.a11y_dirty = true;
+            self.title_a11y_dirty = true;
+        }
         if self.a11y_active && self.a11y_dirty {
             let u = self.build_a11y(false);
             self.host.accessibility.update(u);
@@ -1168,31 +1181,7 @@ impl Editor {
             view::fill(scene, accent, 0.0, 0.0, 3.0, vh as f64);
         }
         let scroll = self.body_scroll();
-        // Which units are on screen depends on their heights, which are only
-        // known once laid out: lay out what looks visible, then look again.
-        let mut visible: Vec<(usize, usize, f32)> = vec![];
-        for _ in 0..64 {
-            visible.clear();
-            self.view.walk(&self.doc, |b, u, y, h| {
-                if y > scroll + vh {
-                    return false;
-                }
-                if y + h >= scroll {
-                    visible.push((b, u, y));
-                }
-                true
-            });
-            let need: Vec<(usize, usize)> =
-                visible.iter().filter(|(b, u, _)| !self.view.has_layout(&self.doc, *b, *u)).map(|(b, u, _)| (*b, *u)).collect();
-            if need.is_empty() {
-                break;
-            }
-            self.with_env(|v, env, doc| {
-                for (b, u) in need {
-                    v.ensure_layout(env, doc, b, u);
-                }
-            });
-        }
+        let visible = self.lay_out_visible();
         let (sa, sb) = self.ordered();
         let (ia, ib) = (self.doc.index_of(sa.block), self.doc.index_of(sb.block));
         let pre = self.preedit_at();
@@ -1275,6 +1264,11 @@ impl Editor {
     /// The editor's whole accessibility tree (for the platform adapter's
     /// initial request). Incremental updates go to the
     /// [`crate::host::AccessibilitySink`].
+    /// C-TREE TR5: the pieces of the text built for the tree since the last call.
+    pub fn take_a11y_built(&mut self) -> usize {
+        std::mem::take(&mut self.a11y_built)
+    }
+
     pub fn accessibility_tree(&mut self) -> accesskit::TreeUpdate {
         self.a11y_active = true;
         self.build_a11y(true)
@@ -1288,8 +1282,34 @@ impl Editor {
         self.a11y_dirty = false;
         let mask = self.field == Some(FieldKind::Password);
         let n = self.doc.blocks().len();
+        // C-READ RD2: a document editor's units, where the page lays them out (top, height), in the
+        // document's coordinates.
+        let document = self.field.is_none();
+        let mut placed_at: std::collections::HashMap<(usize, usize), (f32, f32)> = std::collections::HashMap::new();
+        // A run that moved is sent again when it is in view or near it (one view above and below): out of
+        // view it keeps its last place, as an edit there would send it anyway, so that an edit or a scroll
+        // in a long document sends what is near, never the whole document.
+        let mut near = (0.0f32, 0.0f32);
+        if document {
+            if full {
+                // The whole tree is placed as the next frame will draw it.
+                self.lay_out_visible();
+            }
+            self.view.walk(&self.doc, |idx, u, y, h| {
+                placed_at.insert((idx, u), (y, h));
+                true
+            });
+            self.a11y_scroll = Some(self.scroll_y);
+            let (scroll, vh) = (self.body_scroll(), self.body_h());
+            near = (scroll - vh, scroll + 2.0 * vh);
+        }
+        let mut run_places: Vec<(accesskit::NodeId, accesskit::Rect)> = vec![];
+        let (vw, vh, _) = self.viewport;
         let mut children = vec![];
         let mut send: std::collections::HashSet<u64> = std::collections::HashSet::new();
+        // Every piece of the text, in order (C-TREE TR4): its unit, its place among the unit's pieces,
+        // its characters, and the characters of its run before it.
+        let mut all: Vec<(usize, usize, usize, usize, usize)> = vec![];
         for idx in 0..n {
             let block = self.doc.blocks()[idx].share();
             let nu = self.view.unit_count(&self.doc, idx);
@@ -1330,22 +1350,151 @@ impl Editor {
                         t.push('\n');
                     }
                     let id = self.view.alloc_a11y_id();
+                    // Its pieces: one, with the run's own id, unless it is longer than 1,000 characters.
+                    let texts = a11y::pieces(&t);
+                    let mut parts = Vec::with_capacity(texts.len());
+                    let mut start = 0usize;
+                    for (k, pt) in texts.into_iter().enumerate() {
+                        let pid = if k == 0 { id } else { self.view.alloc_a11y_id() };
+                        let run = a11y::Run::new(pt);
+                        let len = run.lens.len();
+                        parts.push(view::A11yPart { id: pid, run, start, sent: false, placed: None });
+                        start += len;
+                    }
                     self.view.block_view(&self.doc, idx).units[u].a11y =
-                        Some(Box::new(view::A11yRun { id, map, run: a11y::Run::new(t), nl, sent: false }));
+                        Some(Box::new(view::A11yRun { id, map, run: a11y::Run::new(t), nl, sent: false, parts }));
                 }
-                let a = self.view.block_view(&self.doc, idx).units[u].a11y.as_mut().expect("built");
-                children.push(accesskit::NodeId(a.id));
-                if full || !a.sent {
-                    send.insert(a.id);
-                    a.sent = true;
+                let a = self.view.block_view(&self.doc, idx).units[u].a11y.as_ref().expect("built");
+                let whole = a.run.lens.len().max(1);
+                for (k, part) in a.parts.iter().enumerate() {
+                    all.push((idx, u, k, part.run.lens.len(), part.start.min(whole)));
                 }
             }
         }
+        // The pieces held (C-TREE TR6): all of them under the limit; past it, those in view and near
+        // them, the view's in the middle, up to the limit's characters, the caret's always among them.
+        let total: usize = all.iter().map(|p| p.3).sum();
+        let mut before = Vec::with_capacity(all.len() + 1);
+        before.push(0usize);
+        for p in &all {
+            before.push(before.last().copied().unwrap_or(0) + p.3);
+        }
+        let chars = |a: usize, b: usize| before[b] - before[a];
+        let place_of = |p: &(usize, usize, usize, usize, usize), runs: usize| -> Option<(f32, f32)> {
+            let (y, h) = placed_at.get(&(p.0, p.1)).copied()?;
+            let f0 = p.4 as f32 / runs.max(1) as f32;
+            let f1 = (p.4 + p.3) as f32 / runs.max(1) as f32;
+            Some((y + h * f0, (h * (f1 - f0)).max(1.0)))
+        };
+        let run_len = |ed: &mut Editor, p: &(usize, usize, usize, usize, usize)| -> usize {
+            ed.view.block_view(&ed.doc, p.0).units[p.1].a11y.as_ref().map(|a| a.run.lens.len()).unwrap_or(1)
+        };
+        let mut held = (0usize, all.len());
+        let mut apart: Vec<usize> = vec![];
+        if document && total > crate::TREE_TEXT_LIMIT && !all.is_empty() {
+            let limit = crate::TREE_TEXT_LIMIT;
+            let (scroll, vh) = (self.body_scroll(), self.body_h());
+            let mut view: Option<(usize, usize)> = None;
+            for (k, p) in all.iter().enumerate() {
+                let runs = run_len(self, p);
+                if let Some((y, h)) = place_of(p, runs) {
+                    if y + h >= scroll && y <= scroll + vh {
+                        view = Some(match view {
+                            Some((a, _)) => (a, k + 1),
+                            None => (k, k + 1),
+                        });
+                    }
+                }
+            }
+            let (va, vb) = view.unwrap_or((0, 1));
+            let (a, b) = if chars(va, vb) >= limit {
+                let b = (va + 1..=vb).take_while(|b| chars(va, *b) <= limit).last().unwrap_or(va + 1);
+                (va, b)
+            } else {
+                let half = (limit - chars(va, vb)) / 2;
+                let mut a = va;
+                while a > 0 && chars(a - 1, va) <= half {
+                    a -= 1;
+                }
+                let mut b = vb;
+                while b < all.len() && chars(a, b + 1) <= limit {
+                    b += 1;
+                }
+                while a > 0 && chars(a - 1, b) <= limit {
+                    a -= 1;
+                }
+                (a, b)
+            };
+            held = (a, b);
+            // The caret's piece and a selection's other end are held too, apart from the part when they
+            // are away from it, nothing between (C-TREE TR6: the caret and the selection are always in a
+            // piece held).
+            for (p, aff) in [(self.sel.focus, self.aff), (self.sel.anchor, Affinity::Downstream)] {
+                let at = self.doc.index_of(p.block).map(|idx| {
+                    let u = self.view.unit_index(&self.doc, idx, p.offset, aff);
+                    let ci = self.view.block_view(&self.doc, idx).units[u].a11y.as_ref().map(|a| a.run.char_index(a.map.m2d(p.offset))).unwrap_or(0);
+                    all.iter().rposition(|q| q.0 == idx && q.1 == u && q.4 <= ci).unwrap_or(0)
+                });
+                if let Some(k) = at.filter(|k| (*k < held.0 || *k >= held.1) && !apart.contains(k)) {
+                    apart.push(k);
+                }
+            }
+            apart.sort_unstable();
+        }
+        let mut self_built = 0usize;
+        for (k, p) in all.iter().enumerate() {
+            let is_held = (k >= held.0 && k < held.1) || apart.contains(&k);
+            let runs = run_len(self, p);
+            let place = place_of(p, runs);
+            let a = self.view.block_view(&self.doc, p.0).units[p.1].a11y.as_mut().expect("built");
+            let part = &mut a.parts[p.2];
+            if !is_held {
+                // Out of the tree: sent again whole when it comes back.
+                part.sent = false;
+                continue;
+            }
+            children.push(accesskit::NodeId(part.id));
+            let moved = document && place != part.placed && place.is_some_and(|(y, h)| y + h >= near.0 && y <= near.1);
+            if full || !part.sent || moved {
+                if full || !part.sent {
+                    self_built += 1;
+                }
+                send.insert(part.id);
+                part.sent = true;
+                a.sent = true;
+                if let Some((y, h)) = place {
+                    part.placed = Some((y, h));
+                    let x1 = (vw - PAD as f64).max(PAD as f64 + 1.0);
+                    run_places.push((accesskit::NodeId(part.id), accesskit::Rect { x0: PAD as f64, y0: y as f64, x1, y1: (y + h) as f64 }));
+                }
+            }
+        }
+        self.a11y_built += self_built;
+        let partial = held.0 > 0 || held.1 < all.len();
+        let says = partial.then(|| {
+            format!(
+                "Long text: the part near the view is here, characters {} to {} of {}. Page Down and Page Up bring the rest.",
+                before[held.0] + 1,
+                before[held.1],
+                total
+            )
+        });
+        // The edge lines among the children: the pieces held apart before the part come first.
+        let n_before = apart.iter().filter(|k| **k < held.0).count();
+        let edge_before = (partial && held.0 > 0).then_some(n_before);
+        let edge_after = (partial && held.1 < all.len()).then_some(n_before + (held.1 - held.0));
         let locate = |p: Position, aff: Affinity, ed: &mut Editor| -> (accesskit::NodeId, usize) {
             let Some(idx) = ed.doc.index_of(p.block) else { return (a11y::EMPTY_RUN_ID, 0) };
             let u = ed.view.unit_index(&ed.doc, idx, p.offset, aff);
             match ed.view.block_view(&ed.doc, idx).units[u].a11y.as_ref() {
-                Some(a) => (accesskit::NodeId(a.id), a.run.char_index(a.map.m2d(p.offset))),
+                Some(a) => {
+                    // The piece that holds the character, and the character within it (C-TREE TR4).
+                    let ci = a.run.char_index(a.map.m2d(p.offset));
+                    match a.parts.iter().rev().find(|part| part.start <= ci) {
+                        Some(part) => (accesskit::NodeId(part.id), ci - part.start),
+                        None => (accesskit::NodeId(a.id), ci),
+                    }
+                }
                 None => (a11y::EMPTY_RUN_ID, 0),
             }
         };
@@ -1369,8 +1518,10 @@ impl Editor {
             if let Some(bv) = self.view.peek(b) {
                 for uv in &bv.units {
                     if let Some(a) = &uv.a11y {
-                        if send.remove(&a.id) {
-                            runs.push((accesskit::NodeId(a.id), &a.run));
+                        for part in &a.parts {
+                            if send.remove(&part.id) {
+                                runs.push((accesskit::NodeId(part.id), &part.run));
+                            }
                         }
                     }
                 }
@@ -1408,7 +1559,86 @@ impl Editor {
             has_title: self.title_field.is_some(),
             title,
             title_focused: self.in_title(),
+            places: document.then(|| {
+                // The editor's coordinates: the title at the page's top, moved by the scroll; the body's
+                // document coordinates moved by the body's scroll (`body_caret_rect`).
+                let (s, th) = (self.scroll_y as f64, self.title_h as f64);
+                let body_dy = -(self.body_scroll() as f64);
+                let top = (th - s).max(0.0);
+                a11y::Places {
+                    title: accesskit::Rect { x0: 0.0, y0: -s, x1: vw, y1: th - s },
+                    body_dy,
+                    text: accesskit::Rect { x0: 0.0, y0: top - body_dy, x1: vw, y1: vh.max(top) - body_dy },
+                    runs: run_places,
+                }
+            }),
+            says,
+            before: edge_before,
+            after: edge_after,
         })
+    }
+
+    /// The units on screen, laid out: which they are depends on their heights, which are only known once
+    /// laid out, so what looks visible is laid out, then looked at again. (block, unit, document y).
+    fn lay_out_visible(&mut self) -> Vec<(usize, usize, f32)> {
+        let scroll = self.body_scroll();
+        let vh = self.body_h();
+        let mut visible: Vec<(usize, usize, f32)> = vec![];
+        for _ in 0..64 {
+            visible.clear();
+            self.view.walk(&self.doc, |b, u, y, h| {
+                if y > scroll + vh {
+                    return false;
+                }
+                if y + h >= scroll {
+                    visible.push((b, u, y));
+                }
+                true
+            });
+            let need: Vec<(usize, usize)> =
+                visible.iter().filter(|(b, u, _)| !self.view.has_layout(&self.doc, *b, *u)).map(|(b, u, _)| (*b, *u)).collect();
+            if need.is_empty() {
+                break;
+            }
+            self.with_env(|v, env, doc| {
+                for (b, u) in need {
+                    v.ensure_layout(env, doc, b, u);
+                }
+            });
+        }
+        visible
+    }
+
+    /// C-READ RD3: brings the run `node` of the document's text wholly into view, as a screen reader's
+    /// « scroll into view » asks: the page scrolls; the caret does not move, and the view stops following
+    /// it, as after the wheel. Whether `node` is one of its runs.
+    pub fn scroll_run_into_view(&mut self, node: accesskit::NodeId) -> bool {
+        let mut at: Option<(usize, usize)> = None;
+        for (idx, b) in self.doc.blocks().iter().enumerate() {
+            if let Some(bv) = self.view.peek(b) {
+                if let Some(u) = bv.units.iter().position(|uv| uv.a11y.as_ref().is_some_and(|a| a.id == node.0 || a.parts.iter().any(|p| p.id == node.0))) {
+                    at = Some((idx, u));
+                    break;
+                }
+            }
+        }
+        let Some((idx, u)) = at else { return false };
+        let y = self.view.unit_y(&self.doc, idx, u) + self.title_h;
+        let h = self.view.block_view(&self.doc, idx).units[u].height;
+        let vh = self.body_h();
+        let target = if y < self.scroll_y {
+            y - PAD
+        } else if y + h > self.scroll_y + vh {
+            y + h - vh + PAD
+        } else {
+            self.scroll_y
+        };
+        let dy = (target - self.scroll_y) as f64;
+        if dy != 0.0 {
+            self.scroll_by(dy);
+        }
+        self.follow_caret = false;
+        true
     }
 
     // ================================================================ reading state

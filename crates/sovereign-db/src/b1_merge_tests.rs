@@ -17,8 +17,9 @@
 //! fields are the « types and signatures » commit's; how the document service
 //! writes them is tested in `sovereign-docs/tests/b1_merge_service.rs`.
 //!
-//! The words are the contract's, compared whole (the Fable maille, by
-//! delegation of Céline, 2026-11-17).
+//! The words are the contract's, compared whole (Decision made by Claude Fable
+//! 5.2 (2026-11-17), based on principles set by the project owner
+//! (2026-11-14)).
 //!
 //! Written before the code by the B1 test author; the implementer does not
 //! edit this file. A test that looks wrong is reported, not worked around.

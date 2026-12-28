@@ -696,6 +696,9 @@ pub async fn commit_signup_capture(
             shared_at: now,
             channel: ShareChannel::Web,
             via_url_nonce: None,
+            to_address: None,
+            to_address_nonce: None,
+            not_confirmed: false,
         };
         match state.db.create_share_record(share).await {
             Ok(_) => share_count += 1,
@@ -989,7 +992,8 @@ pub struct PiiSignalDto {
     pub status: Option<String>,
 }
 
-/// The notice at login (SW6), in the Fable maille's words.
+/// The notice at login (SW6), in the words decided by Claude Fable 5.2, based on principles set by the
+/// project owner (2026-11-14).
 #[derive(Debug, Clone, Serialize)]
 pub struct PiiNoticeDto {
     pub title: String,

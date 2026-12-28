@@ -3,9 +3,9 @@
 Sovereign GE is an experimental prototype. It is not yet suited to protecting data whose loss or disclosure would
 harm you.
 
-## Supported version
+## Before you write
 
-Only the latest release is supported. Before reporting, please check that the problem is still present in it.
+Please check that the problem is still present in the latest release.
 
 ## Reporting a vulnerability
 

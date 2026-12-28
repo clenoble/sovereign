@@ -640,14 +640,14 @@ async fn purge_marker_round_trip() {
 // ------------------------------------------------- M8: the store record --
 //
 // C-DOC adoption step 6, **M8 — the store record is sealed at rest**
-// (`doc/plans/C-DOC-adoption.md`; PANDA2's second position, claude-coord
-// from-windows/0113). The one-time migration's record holds counts about the
-// persona's content (`converted: 412` says how many documents the user had):
-// through `EncryptedGraphDB`, `put_store_record` leaves no readable value in
-// the raw store, and `get_store_record` through the same layer gives the value
-// back. The record is read only after unlock, so this is about the disk, not
-// about reading before unlock. Written before the code by the step-6 test
-// author; the implementer does not edit these tests.
+// (`doc/plans/C-DOC-adoption.md`; a second reading). The one-time migration's
+// record holds counts about the persona's content (`converted: 412` says how
+// many documents the user had): through `EncryptedGraphDB`, `put_store_record`
+// leaves no readable value in the raw store, and `get_store_record` through
+// the same layer gives the value back. The record is read only after unlock,
+// so this is about the disk, not about reading before unlock. Written before
+// the code by the step-6 test author; the implementer does not edit these
+// tests.
 
 /// A record like the migration's, with values no other row would hold. The
 /// counts are long on purpose: a sealed value encoded in base64 or hex must

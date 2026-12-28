@@ -36,7 +36,7 @@
 //!
 //! **Readings of these tests', not the rules' words** (reported with them):
 //! - « the authserv-id of the topmost line, which is the provider's name »: the one most messages'
-//!   topmost line carries is `provider_id`, the one value the output prints (PANDA2, 2026-11-27). A
+//!   topmost line carries is `provider_id`, the one value the output prints (the tests' author, 2026-11-27). A
 //!   topmost line with another id is counted, its id never printed: a sender can write a line that
 //!   a provider does not remove, and its id is then the sender's words. « Whether it is the same in
 //!   every message » is read from `with_another_topmost_id` and `without_line`, both zero.
@@ -81,3 +81,6 @@ mod imap_server;
 mod support;
 
 mod sv;
+
+// CM24's mends in v0.0.15, first step (v2.0.264): the survey measures where each provider's lines stand.
+mod cm24_mends_survey;

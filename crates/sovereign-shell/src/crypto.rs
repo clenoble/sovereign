@@ -45,8 +45,8 @@ pub(crate) fn recovery_store_for(
 }
 
 /// Notice shown when guardian enrollment is asked for without the KEK. It takes the shell's one
-/// form for a gesture refused for lack of a session (the Fable maille, by delegation of Céline,
-/// 2026-11-16; spec ch. 01, *General rules*).
+/// form for a gesture refused for lack of a session (decision made by Claude Fable 5.2 (2026-11-16), based on
+/// principles set by the project owner (2026-11-14); spec ch. 01, *General rules*).
 pub(crate) const ENROLL_NEEDS_LOGIN: &str = "The workspace is locked: log in to enroll a guardian.";
 /// Notice shown when guardian enrollment (or pairing, sync) needs the P2P node
 /// and it is not running.

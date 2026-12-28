@@ -1,6 +1,6 @@
 <!--
-	C-LOG's host lot (spec ch. 08, DG3 and DG4; the Fable maille, by delegation of Céline,
-	2026-11-18): what remains readable of a quarantined conversation log, read-only, for her
+	C-LOG's host lot (spec ch. 08, DG3 and DG4; decision made by Claude Fable 5.2 (2026-11-18), based on principles set
+	by the project owner (2026-11-14)): what remains readable of a quarantined conversation log, read-only, for her
 	only, with « Keep it » and « Delete it… ». The app has no Export (Céline, 2026-11-18:
 	« Mettre l'export du téléphone au backlog »).
 
@@ -30,12 +30,13 @@
 		try {
 			readable = await quarantinedLogReadable();
 		} catch (e) {
-			error = String(e);
+			console.error('quarantined log read failed:', e);
+			error = "What remains readable couldn't be read.";
 		}
 		loaded = true;
 	}
 
-	/** The decided words for the entries from the break on (the Fable maille, 2026-11-18). */
+	/** The decided words for the entries from the break on (decided by Claude Fable 5.2, 2026-11-18). */
 	function notShown(n: number): string {
 		return n === 1
 			? '1 entry is not shown: from the break on, it no longer verifies.'
@@ -53,7 +54,8 @@
 		try {
 			await deleteQuarantinedLog(true);
 		} catch (e) {
-			error = String(e);
+			console.error('quarantined log delete failed:', e);
+			error = "The log couldn't be deleted.";
 			return;
 		}
 		pushSystem('The quarantined log was deleted.');

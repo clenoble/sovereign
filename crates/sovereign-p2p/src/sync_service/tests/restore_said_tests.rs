@@ -9,8 +9,9 @@
 //!
 //! A child of the sync service's test module, for its two-device helpers.
 //!
-//! v2: a restore that answers late is not « Not restored » (the Fable maille,
-//! by delegation of Céline, 2026-11-18): the host's wait for the node runs out,
+//! v2: a restore that answers late is not « Not restored » (Decision made by
+//! Claude Fable 5.2 (2026-11-18), based on principles set by the project owner
+//! (2026-11-14)): the host's wait for the node runs out,
 //! and the notice says the node may still carry it out.
 
 use super::*;

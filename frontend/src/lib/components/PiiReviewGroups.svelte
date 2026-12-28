@@ -33,7 +33,8 @@
 		try {
 			await gesture();
 		} catch (e) {
-			error = String(e);
+			console.error('pii review gesture failed:', e);
+			error = "The review couldn't be saved.";
 		} finally {
 			busy = false;
 		}

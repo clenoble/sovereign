@@ -129,6 +129,13 @@ pub(crate) fn drawn(text: &str) -> Vec<Rect> {
     FRAME.with(|f| f.borrow().iter().filter(|(t, _)| *t == want).map(|(_, r)| *r).collect())
 }
 
+/// Where the last frame first drew `text` (its white space flattened): a node's place on the locked
+/// screens' card, for a screen reader's « scroll into view » (C-READ RD3).
+pub(crate) fn first_drawn(text: &str) -> Option<Rect> {
+    let want = flat(text);
+    FRAME.with(|f| f.borrow().iter().find(|(t, _)| *t == want).map(|(_, r)| *r))
+}
+
 /// A new frame starts: what the last one drew is forgotten.
 pub(crate) fn new_frame() {
     FRAME.with(|f| f.borrow_mut().clear());
@@ -216,6 +223,12 @@ pub(crate) fn place(nodes: &mut [(NodeId, Node)], total: f64) {
         if depth < 64 {
             for c in n.children() {
                 if let Some(cb) = bounds_of(*c, nodes, index, own, done, depth + 1) {
+                    // A child with a transform (a scrolled text, C-TREE TR4) is placed in its own
+                    // coordinates: its box, in the parent's, goes through that transform.
+                    let cb = match index.get(c).and_then(|&ci| nodes[ci].1.transform()) {
+                        Some(t) => t.transform_rect_bbox(cb),
+                        None => cb,
+                    };
                     b = Some(match b {
                         Some(a) => union(a, cb),
                         None => cb,

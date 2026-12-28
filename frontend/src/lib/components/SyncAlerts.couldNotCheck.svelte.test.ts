@@ -5,8 +5,9 @@
  *  looks wrong is reported, not worked around. The Rust side is tested in
  *  `crates/sovereign-app/src/could_not_check_tests.rs`.
  *
- *  What was decided (2026-11-17, the Fable maille by delegation of Céline; the
- *  scope by PANDA2, the contract's author: the three lists of the Alerts, on
+ *  What was decided (Decision made by Claude Fable 5.2 (2026-11-17), based on
+ *  principles set by the project owner (2026-11-14); the scope by the
+ *  contract's author: the three lists of the Alerts, on
  *  both hosts):
  *  - a list that cannot be read is said in its section's place, where its
  *    rows would be, never shown as an empty list;
@@ -215,7 +216,8 @@ describe.each(['desktop', 'mobile'] as const)('SyncAlerts (%s) — a list that c
 		const said = notices(container).filter((n) => (n.textContent ?? '').includes(SENTENCE[which]));
 		expect(said.length, `a live region says “${SENTENCE[which]}”`).toBe(1);
 		// A failure is said with role="alert", as the app says every failure; status is for what
-		// waits (the Fable maille, by delegation of Céline, 2026-11-17).
+		// waits (Decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the
+		// project owner (2026-11-14)).
 		expect(said[0].getAttribute('role'), 'a failure is an alert').toBe('alert');
 		for (const other of CASES.filter((c) => c !== which)) {
 			expect(container.textContent, `only what could not be read is said`).not.toContain(SENTENCE[other]);

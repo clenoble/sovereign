@@ -1,5 +1,5 @@
 //! v0.0.12 assistant lot, amendment to S2 (`doc/plans/V0012-lot-assistant.md`,
-//! "Amendment after PANDA2's second position", claude-coord 0160 point 2):
+//! its amendment after a second reading, point 2):
 //! **S2's measure takes a 15 % margin.** The estimate `ceil(chars /
 //! chars_per_token)` undercounts accented, CJK or emoji-heavy text. A call now
 //! fits if

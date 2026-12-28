@@ -37,7 +37,7 @@
 //!   request when the router's `target` holds only the first one; `entities`
 //!   are never the source; a request that splits more than one way is not
 //!   done and asks for quotes; quoted names are taken as given.
-//! - **T7** (amendment, Céline, 2026-10-25, claude-coord 0164) — a name read
+//! - **T7** (amendment, the project owner, 2026-10-25) — a name read
 //!   from unquoted words (T6's unquoted readings, and any split of a router
 //!   `target` at " to " — `restore`'s, and rename's or move's old path;
 //!   reading 7) always shows the proposal, whatever the trust state; a
@@ -1042,7 +1042,7 @@ async fn t4_merge_threads_always_asks_even_after_five_approvals() {
 
 // ----------------------------------------------------------------- T6 --
 //
-// The fixtures are the 3B router's real outputs (PANDA2, claude-coord 0161):
+// The fixtures are the 3B router's real outputs (observed in testing):
 // for rename / move / merge it puts only the first name in `target`, the
 // second in `entities` (swapped for moves). The request is the person's text,
 // sent as the query; the router answers the fixture.
@@ -1168,15 +1168,15 @@ async fn t6_quoted_names_are_taken_as_given() {
 
 // ----------------------------------------------------------------- T7 --
 //
-// Amendment of 2026-10-25 (Céline, on PANDA2's second position, claude-coord
-// 0164). "Parsed from unquoted text" is T6's reading of the person's request
-// when a name is not quoted, and `restore`'s split of its router `target` at
-// " to ". A name the person put in quotes, or a router `target` taken whole
-// (no split, no stripping), keeps the trust path as today. Every case below
-// first reaches trust (five approvals of the same action), so "a proposal" is
-// the guarantee and "no proposal" the control that trust was reached. Router
-// answers follow the 3B router's observed pattern (0161): the first name only
-// in `target`, the second in `entities` (labels swapped for moves).
+// Amendment of 2026-10-25 (the project owner, on a second reading). "Parsed
+// from unquoted text" is T6's reading of the person's request when a name is
+// not quoted, and `restore`'s split of its router `target` at " to ". A name
+// the person put in quotes, or a router `target` taken whole (no split, no
+// stripping), keeps the trust path as today. Every case below first reaches
+// trust (five approvals of the same action), so "a proposal" is the guarantee
+// and "no proposal" the control that trust was reached. Router answers follow
+// the 3B router's observed pattern (T6, above): the first name only in
+// `target`, the second in `entities` (labels swapped for moves).
 
 /// The router answer for a rename, on the 0161 pattern.
 fn rename_route(old: &str, new: &str) -> String {
@@ -1282,12 +1282,12 @@ async fn t7_unquoted_new_name_running_to_the_end_is_proposed_even_trusted() {
 }
 
 /// T7, case 3, brought to RV2 (spec ch. 08, *Action targets*, RV2, specified
-/// 2026-11-18; the Fable maille, by delegation of Céline, 2026-11-19): "restore
-/// Trip to Rome" with "Trip" and "Trip to Rome" both live and versioned, trust
-/// reached. « Trip to Rome » is a whole title and the only reading (« Rome »
-/// names no version), and a whole title keeps the trust path: it runs unseen,
-/// « Trip to Rome » goes back to its previous version, and « Trip » is
-/// untouched.
+/// 2026-11-18; Decision made by Claude Fable 5.2 (2026-11-19), based on
+/// principles set by the project owner (2026-11-14)): "restore Trip to Rome"
+/// with "Trip" and "Trip to Rome" both live and versioned, trust reached.
+/// « Trip to Rome » is a whole title and the only reading (« Rome » names no
+/// version), and a whole title keeps the trust path: it runs unseen, « Trip to
+/// Rome » goes back to its previous version, and « Trip » is untouched.
 ///
 /// Before RV2, `restore` split its target at its first " to ", so this test
 /// held that the proposal was shown even with trust reached, on one of the two
@@ -1444,12 +1444,13 @@ async fn t7_boundary_router_target_taken_whole_keeps_trust() {
 }
 
 /// T7, the boundary, the other way, brought to RV2 (spec ch. 08, *Action
-/// targets*, RV2, specified 2026-11-18; the Fable maille, by delegation of
-/// Céline, 2026-11-19): target "Trip to Rome", only "Trip" live, trust
-/// reached. « Trip to Rome » is no title, and « Rome » names no version, so
-/// there is no reading that finds a document; « Trip », the words before the
-/// last « to », is a title, so the request is answered as RV1 answers for
-/// « Trip »: nothing is proposed or restored, and the reply says how to name a
+/// targets*, RV2, specified 2026-11-18; Decision made by Claude Fable 5.2
+/// (2026-11-19), based on principles set by the project owner (2026-11-14)):
+/// target "Trip to Rome", only "Trip" live, trust reached. « Trip to Rome » is
+/// no title, and « Rome » names no version, so there is no reading that finds
+/// a document; « Trip », the words before the last « to », is a title, so the
+/// request is answered as RV1 answers for « Trip »: nothing is proposed or
+/// restored, and the reply says how to name a
 /// version (« previous »).
 ///
 /// Before RV2, `restore` split its target at its first " to ", so this test
@@ -1505,7 +1506,7 @@ async fn t7_boundary_move_router_target_split_at_to_loses_trust() {
     assert_eq!(w.thread_of(&report).await, kitchen);
 }
 
-/// T7 follow-up (claude-coord 0163, 0165): only rename, move and merge read
+/// T7 follow-up (2026-10-25): only rename, move and merge read
 /// their request with quotes, so only their no-match reply suggests quotes
 /// (`t7_no_match_reply_suggests_quotes`). The actions that take their target
 /// whole — here `open`, `adopt` and `delete_thread` — gain nothing from

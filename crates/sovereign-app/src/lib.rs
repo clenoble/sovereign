@@ -98,7 +98,7 @@ mod clog_hosts_app_v2_tests;
 // tests need the `p2p` feature (the peer id is derived by `sovereign-p2p`).
 #[cfg(all(test, feature = "encryption"))]
 mod item22_identity_tests;
-// rc2, the laptop's second position (Q1: save_new's mode logged; Q2: the salt
+// rc2, a second reader's findings (Q1: save_new's mode logged; Q2: the salt
 // written atomically): source scans, written before the code; the implementer
 // does not edit them.
 #[cfg(test)]
@@ -134,8 +134,8 @@ mod phone_log_tests;
 // until they exist.
 #[cfg(all(test, feature = "encryption"))]
 mod item7_v2b_tests;
-// Ch. 07, login errors say what failed (v0.0.13; Céline, 2026-11-19, through
-// the Fable maille): the login command's words and the attempt tracker —
+// Ch. 07, login errors say what failed (v0.0.13; decided by the project owner, 2026-11-19): the login
+// command's words and the attempt tracker —
 // tests written before the code, by another author; the implementer does not
 // edit them. The commands run as in `lot1_onboarding_tests`.
 #[cfg(all(test, feature = "encryption"))]
@@ -210,8 +210,8 @@ pub fn run() {
     // Nothing is written to the phone's system log: no tracing subscriber
     // (the app's lines and its libraries' would reach logcat through stderr),
     // and a panic hook that writes nothing (a panic's message can carry a
-    // path). Céline, 2026-11-20; the way decided by the Fable maille the same
-    // day, by her delegation.
+    // path). Decided by the project owner, 2026-11-20; the way, a decision made by Claude Fable 5.2
+    // (2026-11-20), based on principles set by the project owner (2026-11-14).
     std::panic::set_hook(Box::new(|_| {}));
     let config = AppConfig::load_or_default(None);
     let rt = match tokio::runtime::Runtime::new() {

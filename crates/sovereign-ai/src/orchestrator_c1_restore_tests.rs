@@ -368,7 +368,9 @@ async fn rv2_a_whole_title_keeps_the_trust_path() {
     assert_eq!(content(&w, &trip_id).await, "trip two", "« Trip » untouched");
 }
 
-// ── RV1: versions saved in the same minute (the Fable maille, by delegation of Céline, 2026-11-19) ─
+// ── RV1: versions saved in the same minute ─
+// (Decision made by Claude Fable 5.2 (2026-11-19), based on principles set by the project
+// owner (2026-11-14).)
 
 /// The sentence when the versions that match all read the same as History shows them.
 const SAME_MINUTE: &str =

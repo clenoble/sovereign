@@ -8,7 +8,8 @@
 //! these pass **without editing this file**; a test that looks wrong is
 //! reported, not worked around.
 //!
-//! What was decided (2026-11-18, the Fable maille by delegation of Céline):
+//! What was decided (Decision made by Claude Fable 5.2 (2026-11-18), based on
+//! principles set by the project owner (2026-11-14)):
 //! the sentences are worded once, in the document service; the desktop builds
 //! its notice from it and adds its own tail; one version that cannot be read
 //! stays in its place, said by its sentence, and « Use this version » is not

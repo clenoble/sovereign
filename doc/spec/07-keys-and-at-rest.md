@@ -308,7 +308,7 @@ while the first session had already sealed the key databases under the old one; 
 never be unlocked again. v0.0.10 has the same window (the IPC-006 check is check-then-act).
 
 **Never a torn store** (○ specified 2026-11-18, to build in v0.0.13, the torn `auth.store` of the
-v0.0.12 review; written by PANDA2). A torn `auth.store` is a lockout for good: its presence sends to
+v0.0.12 review; written by the release owner). A torn `auth.store` is a lockout for good: its presence sends to
 login, and its load fails at every attempt.
 - **AS1 — The first write is whole or absent.** A crash or a power loss at any point of the first
   write leaves no `auth.store`, or the whole new one, never a part of it, on every platform, Android
@@ -345,13 +345,13 @@ phone before v0.0.12 with one password for both personas** keeps working: with t
 always opens the same persona — the primary or the decoy, whichever of the two entries the store
 tries first, an order drawn at random when the store was created — and never the other. Nothing in
 the app detects or reports it. Céline decided on 2026-10-23 that testers get a recommendation; its
-wording, written by the laptop maille the same day, is to set the phone up again, pairing it again
+wording, written by an instance the same day, is to set the phone up again, pairing it again
 from the desktop. The backend also checks what was typed twice (password, duress password,
 safety phrase) before the claim and before any key derivation. *Status:* ● built in v0.0.12 lot 1
 (phone); the desktop's interrupted setup is items 18 and 20.
 
-**The desktop's interrupted setup** (v0.0.12 items 18 and 20, B5b: the laptop's proposal of
-2026-10-24, taken whole by PANDA2; built, merged `7e2f6c9`). The desktop had no marker. Its wizard
+**The desktop's interrupted setup** (v0.0.12 items 18 and 20, B5b: one instance's proposal of
+2026-10-24, taken whole by another; built, merged `7e2f6c9`). The desktop had no marker. Its wizard
 now records that a setup **started** before `auth.store` is written, and writes a
 **setup-complete** marker at the end, once the profile, safety phrase, starter lanes or sample
 documents are in place. Once the store is written, a later failure drops the wizard for the login
@@ -360,7 +360,7 @@ after the login: "Setup was interrupted before it finished. Your account works; 
 safety phrase and sample documents may not have been saved." (the desktop's list of what its
 wizard saves after the store); then the marker is written, at the login of either persona. **An
 account made before v0.0.12** (a store and neither record) logs in with no notice and gets its
-marker silently, so existing desktop accounts see no false alarm (PANDA2's choice, 2026-10-24).
+marker silently, so existing desktop accounts see no false alarm (chosen in the lot, 2026-10-24).
 Join and recovery leave no notice. The UI side is ch. 12, *Onboarding and the auth gate*.
 
 ### Primary and duress personas
@@ -471,10 +471,10 @@ Since v0.0.13 it counts a wrong password only (LE4, below).
 error only when no entry's probe opened; the desktop's login, the app's login and onboarding, and the command
 line turn it into « Invalid password », and every other failure into one of the two other sentences, through one
 shared type, with the data folder's paths in plain words; the app's attempt tracker and login screen count a
-wrong password only; the app's login error is an alert. Céline, 2026-11-19, through the Fable maille:
+wrong password only; the app's login error is an alert. The project owner, 2026-11-19:
 « pas forcément résoudre l'échec intermittent et peut-être le bug sous-jacent, mais a minima avoir un
-message d'erreur exact quand il y a un problème. » Contract and tests by WSL, code by PANDA2, second run
-by the laptop.
+message d'erreur exact quand il y a un problème. » Contract and tests by one instance, code by another, second run
+by a third.
 
 *Why:* until v0.0.13 both hosts turned every failure of authentication into « Invalid password »: a
 key derivation that failed, a key that would not unwrap after the password had matched, and, on the

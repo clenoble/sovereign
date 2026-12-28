@@ -326,15 +326,16 @@ fn writer_tag(origin: &Origin) -> String {
         Origin::Skill { name } => format!("skill:{name}"),
         Origin::Import => "import".into(),
         // C-SWEEP (ch. 09): the sweep and her review in the personal-data
-        // window (the Fable maille, by delegation of Céline, 2026-11-17).
+        // window (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project owner
+        // (2026-11-14)).
         Origin::PiiSweep => "pii-sweep".into(),
         Origin::PiiReview => "pii-review".into(),
         Origin::Mail => "mail".into(),
     }
 }
 
-/// The version a sweep makes, as she sees it in History (C-SWEEP SW1; the
-/// Fable maille, by delegation of Céline, 2026-11-17).
+/// The version a sweep makes, as she sees it in History (C-SWEEP SW1; decision made by Claude Fable 5.2
+/// (2026-11-17), based on principles set by the project owner (2026-11-14)).
 const SWEEP_VERSION: &str = "Personal-data sweep";
 /// The version her review makes (SW5), same decision.
 const REVIEW_VERSION: &str = "Personal-data review";
@@ -1772,7 +1773,8 @@ impl DocumentService {
             Origin::Skill { name } => (false, ResultVersion::Always(format!("Skill: {name}"))),
             Origin::Import => (false, ResultVersion::Always("Import".into())),
             // C-SWEEP: shown as « Personal-data sweep » and « Personal-data
-            // review » (the Fable maille, by delegation of Céline, 2026-11-17).
+            // review » (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project owner
+            // (2026-11-14)).
             Origin::PiiSweep => (false, ResultVersion::Always(SWEEP_VERSION.into())),
             Origin::PiiReview => (false, ResultVersion::Always(REVIEW_VERSION.into())),
             Origin::Mail => (false, ResultVersion::Always("Made from a mail".into())),
@@ -2795,7 +2797,8 @@ impl DocumentService {
         // content).
         let source_doc = self.writable_doc(&source, &d)?;
         self.media_on_write(&mut doc, MediaRule::NoCopy { before: Some(&source_doc) });
-        // Copies (the Fable maille, by delegation of Céline, 2026-11-17): a
+        // Copies (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project owner
+        // (2026-11-14)): a
         // value dismissed in the source is dismissed in the copy too, then
         // independent: each such dismissal is written for the copy's identity
         // before its ingest, which then leaves the value as written.

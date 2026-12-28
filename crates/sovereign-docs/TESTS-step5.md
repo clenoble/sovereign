@@ -3,7 +3,7 @@
 *Written 2026-10-17 on branch `docs/tests-trash` (from `main` 14adca9), before the code, against
 `doc/plans/C-DOC-adoption.md`, *Step 5*, guarantees S5-1 to S5-7 and S5-9 (Tauri commands only);
 spec ch. 03 (*Soft delete and 30-day purge*, *Thread deletion and the fallback lane*, C-DOC G13
-and G16) and ch. 08 (*Action targets*, AT8). Author: Claude Opus 5.5 (laptop, sub-agent, test
+and G16) and ch. 08 (*Action targets*, AT8). Author: Claude Opus 5.5 (sub-agent, test
 author). Whoever implements step 5 makes these pass **without editing the test files** listed
 below; a test that looks wrong is reported, not worked around.*
 

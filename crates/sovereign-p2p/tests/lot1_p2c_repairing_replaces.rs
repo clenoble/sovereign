@@ -1,5 +1,5 @@
-//! v0.0.12 lot 1, item 4 — P2c's follow-up (agreed by PANDA2, 2026-10-23):
-//! with the source-device record written **before** `auth.store`
+//! v0.0.12 lot 1, item 4 — P2c's follow-up (agreed on a second reading,
+//! 2026-10-23): with the source-device record written **before** `auth.store`
 //! (`doc/plans/V0012-lot1.md`, P2c), a setup can stop after the record and
 //! before the store (the claim refused, the store path unwritable). The user
 //! then pairs again, with a new handshake: **the second record replaces the

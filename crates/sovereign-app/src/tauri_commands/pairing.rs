@@ -488,7 +488,7 @@ pub async fn complete_onboarding_paired(
 }
 
 /// The behaviour under `generate_pair_qr`, on the state alone (C-AREA AR3;
-/// claude-coord from-windows/0241 (a), 0242): arms a pairing offer for the
+/// by the release owner): arms a pairing offer for the
 /// unlocked session and returns it.
 ///
 /// **In a duress session, the decoy** (C-AREA AR3, AR4; Céline 2026-11-13:

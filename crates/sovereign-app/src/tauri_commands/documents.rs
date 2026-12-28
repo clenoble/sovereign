@@ -233,7 +233,7 @@ fn cut_preview(text: String, max_chars: usize) -> String {
 }
 
 // Item C5 of v0.0.13 (spec ch. 03, *What cannot be read is never shown as
-// empty*; decided 2026-11-18 by the Fable maille, by delegation of Céline).
+// empty*; decided 2026-11-18 by Claude Fable 5.2, based on principles set by the project owner (2026-11-14)).
 // Signatures by its test author; the bodies, and the commands that call them,
 // are the implementer's.
 

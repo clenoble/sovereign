@@ -22,19 +22,19 @@
 //! the locked screens' rules (L1 to L5, N1 to N5, A1 to A5, K1 and K2) stay: they are held by
 //! `labels_spoken_tests`, `setup_step_announced_tests` and `first_run_tests`, not here.
 //!
-//! **Particular cases.** Those of the first version were decided by the Fable maille, by delegation
-//! of Céline (2026-11-14), on 2026-11-19, and the tests say so where they hold one. The few the
-//! contract still leaves open are marked « proposed, to be confirmed »; if the Fable maille decides
-//! otherwise, the test changes with its decision.
+//! **Particular cases.** Those of the first version were decided by Claude Fable 5.2 (2026-11-19),
+//! based on principles set by the project owner (2026-11-14), and the tests say so where they hold
+//! one. The few the contract still leaves open are marked « proposed, to be confirmed »; if Claude
+//! Fable 5.2 decides otherwise, the test changes with its decision.
 //!
-//! **The show/hide toggle and the arrows** (the Fable maille, by delegation of Céline (2026-11-14),
-//! on 2026-11-19): on a step with two masked fields, each field has its own toggle node right after
-//! it, in the tree and in Tab order, each flipping the step's one flag (both fields shown or
-//! hidden), each keeping today's name; a step with one masked field keeps one toggle, right after
-//! it. In a group of choices the arrows are the WAI-ARIA radio group's: Right and Down to the next
-//! choice, Left and Up to the previous, in the tree's order, wrapping at both ends, moving the
-//! focus and picking nothing. The nine bubble styles take the same keys as lot C's picker; lot C's
-//! tests do not hold that yet, so these do for the setup.
+//! **The show/hide toggle and the arrows** (Decision made by Claude Fable 5.2 (2026-11-19), based on
+//! principles set by the project owner (2026-11-14)): on a step with two masked fields, each field
+//! has its own toggle node right after it, in the tree and in Tab order, each flipping the step's
+//! one flag (both fields shown or hidden), each keeping today's name; a step with one masked field
+//! keeps one toggle, right after it. In a group of choices the arrows are the WAI-ARIA radio
+//! group's: Right and Down to the next choice, Left and Up to the previous, in the tree's order,
+//! wrapping at both ends, moving the focus and picking nothing. The nine bubble styles take the
+//! same keys as lot C's picker; lot C's tests do not hold that yet, so these do for the setup.
 //!
 //! **Before this lot, on the setup's steps with fields** (read in `App::locked_key` and
 //! `OnboardingWizard::focus_next`): Tab goes between the step's two fields only, never to the
@@ -195,8 +195,9 @@ fn setup_filled(step: usize) -> App {
 
 /// The controls of a setup step with fields, in the drawn order, top to bottom: each field, then
 /// its own show/hide toggle where the field is masked (drawn at the field's right end; two nodes of
-/// the same name, each right after its field: the Fable maille, by delegation of Céline
-/// (2026-11-14), on 2026-11-19), then the bottom row, left to right: Back, « Skip », the primary.
+/// the same name, each right after its field: Decision made by Claude Fable 5.2 (2026-11-19), based
+/// on principles set by the project owner (2026-11-14)), then the bottom row, left to right: Back,
+/// « Skip », the primary.
 fn field_step_controls(step: usize) -> Vec<String> {
     let v: &[&str] = match step {
         STEP_NICKNAME => &[NICKNAME, DEVICE_NAME, BACK, NEXT],
@@ -643,9 +644,9 @@ fn sq10_welcome_buttons_take_the_focus_from_a_screen_reader() {
 }
 
 /// SQ10: Tab moves between the welcome step's two buttons in the drawn order, top to bottom, and
-/// stays there; Shift+Tab walks the other way. Decided by the Fable maille, by delegation of Céline
-/// (2026-11-14), on 2026-11-19: the step opens with its group holding the focus, as N4 has it
-/// today, and the first Tab goes to « Set up this device ».
+/// stays there; Shift+Tab walks the other way. Decision made by Claude Fable 5.2 (2026-11-19), based
+/// on principles set by the project owner (2026-11-14): the step opens with its group holding the
+/// focus, as N4 has it today, and the first Tab goes to « Set up this device ».
 #[test]
 fn sq10_welcome_tab_and_shift_tab_walk_its_buttons() {
     let (mut fwd, mut back) = (setup_at(STEP_WELCOME), setup_at(STEP_WELCOME));
@@ -675,8 +676,8 @@ fn sq10_welcome_space_presses_the_focused_button() {
 }
 
 /// Enter with no button focused keeps today's meaning on the welcome step: the next step (as « Set
-/// up this device »). Decided by the Fable maille, by delegation of Céline (2026-11-14), on
-/// 2026-11-19 (the focus starts on the step's group, N4).
+/// up this device »). Decision made by Claude Fable 5.2 (2026-11-19), based on principles set by the
+/// project owner (2026-11-14) (the focus starts on the step's group, N4).
 #[test]
 fn sq10_welcome_enter_before_any_tab_keeps_its_meaning() {
     let mut app = setup_at(STEP_WELCOME);
@@ -771,8 +772,9 @@ fn sq10_bubble_choice_takes_the_focus_from_a_screen_reader() {
 }
 
 /// SQ10: the styles are one stop for Tab, entered on the checked style; the next Tab leaves the
-/// group, to Back, then Next, and comes back; Shift+Tab walks the other way (the Fable maille, by
-/// delegation of Céline (2026-11-14), on 2026-11-19, amended: a group of choices takes the arrows).
+/// group, to Back, then Next, and comes back; Shift+Tab walks the other way (Decision made by Claude
+/// Fable 5.2 (2026-11-19), based on principles set by the project owner (2026-11-14), amended: a
+/// group of choices takes the arrows).
 #[test]
 fn sq10_bubble_the_styles_are_one_tab_stop_entered_on_the_checked_one() {
     let checked = BubbleStyle::all()[4];
@@ -790,7 +792,8 @@ fn sq10_bubble_the_styles_are_one_tab_stop_entered_on_the_checked_one() {
 
 /// SQ10: inside the group, the arrows are a radio group's (WAI-ARIA): Right and Down go to the next
 /// style in the tree's order, Left and Up to the previous, wrapping at both ends; they move the
-/// focus and pick nothing (the Fable maille, by delegation of Céline (2026-11-14), on 2026-11-19).
+/// focus and pick nothing (Decision made by Claude Fable 5.2 (2026-11-19), based on principles set
+/// by the project owner (2026-11-14)).
 /// A Tab leaves the group, and Shift+Tab comes back in on the checked style, not on the one the
 /// arrows left.
 #[test]
@@ -861,7 +864,8 @@ fn sq10_theme_the_arrows_move_inside_the_group_and_pick_nothing() {
 }
 
 /// SQ10, SQ5: Space and Enter pick the style the arrows reached, and stay on the step, as a click
-/// does (the Fable maille, by delegation of Céline (2026-11-14), on 2026-11-19).
+/// does (Decision made by Claude Fable 5.2 (2026-11-19), based on principles set by the project
+/// owner (2026-11-14)).
 #[test]
 fn sq10_bubble_space_and_enter_pick_the_focused_style() {
     let all = BubbleStyle::all();
@@ -896,8 +900,8 @@ fn sq10_bubble_enter_presses_back_and_next() {
 }
 
 /// Enter before any Tab keeps today's meaning (Next), and Escape keeps its own (Back), even with a
-/// choice focused. Decided by the Fable maille, by delegation of Céline (2026-11-14), on 2026-11-19
-/// (the focus starts on the step's group, N4).
+/// choice focused. Decision made by Claude Fable 5.2 (2026-11-19), based on principles set by the
+/// project owner (2026-11-14) (the focus starts on the step's group, N4).
 #[test]
 fn sq10_bubble_enter_and_escape_keep_their_meaning() {
     let mut app = setup_at(STEP_BUBBLE);
@@ -955,8 +959,8 @@ fn sq10_theme_choice_by_screen_reader_chooses_it() {
 
 /// SQ10: the two themes are one stop for Tab, entered on the checked one, then Back and Next; the
 /// arrows move between Dark and Light without picking; Space picks the focused one and stays on the
-/// step (the Fable maille, by delegation of Céline (2026-11-14), on 2026-11-19, amended: a group of
-/// choices takes the arrows).
+/// step (Decision made by Claude Fable 5.2 (2026-11-19), based on principles set by the project
+/// owner (2026-11-14), amended: a group of choices takes the arrows).
 #[test]
 fn sq10_theme_one_tab_stop_arrows_inside_space_picks() {
     let want = vec![theme_name(LIGHT, false, false), BACK.to_string(), NEXT.to_string()];
@@ -1358,8 +1362,8 @@ const PHASES: [RecoveryPhase; 4] =
 /// The show/hide toggle of the new password: a button of the wizard's dialog whose name begins
 /// « show » or « hide » (either case; the login form's own toggle, under the wizard, is not it).
 /// Either name passes: « Show password » / « Hide password », as L4 names the login form's, or
-/// « show » / « hide », as drawn (the Fable maille, by delegation of Céline (2026-11-14), on
-/// 2026-11-19).
+/// « show » / « hide », as drawn (Decision made by Claude Fable 5.2 (2026-11-19), based on
+/// principles set by the project owner (2026-11-14)).
 fn reveal_toggle(t: &Tree, shown: bool) -> NodeId {
     let want = if shown { "hide" } else { "show" };
     let dialog = t.dialog(REC_SET_TITLE);
@@ -1407,8 +1411,8 @@ fn sq10_recovery_wizard_resumed_is_named_as_drawn() {
 
 /// SQ10: the new password is a secret field named by its drawn label, taking Focus, with its
 /// show/hide toggle; the password is never in the tree, « show » on or off: its value says its
-/// length only, as the setup's secret fields do (A3, L5; the « N characters » form: the Fable
-/// maille, by delegation of Céline (2026-11-14), on 2026-11-19).
+/// length only, as the setup's secret fields do (A3, L5; the « N characters » form: Decision made by
+/// Claude Fable 5.2 (2026-11-19), based on principles set by the project owner (2026-11-14)).
 #[test]
 fn sq10_recovery_field_is_a_secret_field_named_as_drawn() {
     let secret = "Rc!Secret-Pass9";
@@ -1436,11 +1440,11 @@ fn sq10_recovery_field_is_a_secret_field_named_as_drawn() {
     }
 }
 
-/// Where the focus starts in each phase. Decided by the Fable maille, by delegation of Céline
-/// (2026-11-14), on 2026-11-19: where Enter lands today, so that Enter keeps its meaning (SQ3's
-/// rule for the prompts): the field (Enter starts the recovery); « Check now » (Enter checks); «
-/// Recover » (Enter recovers). On the failed phase Enter does nothing today: « Close », which loses
-/// nothing.
+/// Where the focus starts in each phase. Decision made by Claude Fable 5.2 (2026-11-19), based on
+/// principles set by the project owner (2026-11-14): where Enter lands today, so that Enter keeps its
+/// meaning (SQ3's rule for the prompts): the field (Enter starts the recovery); « Check now » (Enter
+/// checks); « Recover » (Enter recovers). On the failed phase Enter does nothing today: « Close »,
+/// which loses nothing.
 #[test]
 fn sq10_recovery_focus_starts_where_enter_lands_today() {
     let want = [
@@ -1456,10 +1460,10 @@ fn sq10_recovery_focus_starts_where_enter_lands_today() {
 }
 
 /// SQ10: Tab walks each phase's controls in the drawn order, top to bottom and left to right on a
-/// row, inside the wizard, and comes back; Shift+Tab walks the other way (the Fable maille, by
-/// delegation of Céline (2026-11-14), on 2026-11-19). The first phase: the field, its show/hide
-/// toggle (drawn at the field's right end), « Cancel », « Start recovery »; the waiting phase: «
-/// Check now », above « Cancel » and « Close ».
+/// row, inside the wizard, and comes back; Shift+Tab walks the other way (Decision made by Claude
+/// Fable 5.2 (2026-11-19), based on principles set by the project owner (2026-11-14)). The first
+/// phase: the field, its show/hide toggle (drawn at the field's right end), « Cancel », « Start
+/// recovery »; the waiting phase: « Check now », above « Cancel » and « Close ».
 #[test]
 fn sq10_recovery_tab_walks_its_controls_in_the_drawn_order() {
     for phase in PHASES {
@@ -1706,9 +1710,9 @@ fn sq10_pairing_offer_says_its_keys() {
 }
 
 /// SQ10, SQ5: Enter on the focused « Copy code » copies the same code a click copies, and leaves
-/// the offer open; Space on « Done » closes it. Decided by the Fable maille, by delegation of
-/// Céline (2026-11-14), on 2026-11-19: Enter presses the focused button (SQ10's rule), so it no
-/// longer closes from « Copy code », as it does today from anywhere.
+/// the offer open; Space on « Done » closes it. Decision made by Claude Fable 5.2 (2026-11-19),
+/// based on principles set by the project owner (2026-11-14): Enter presses the focused button
+/// (SQ10's rule), so it no longer closes from « Copy code », as it does today from anywhere.
 #[test]
 fn sq10_pairing_enter_and_space_press_the_focused_button() {
     let mut u = pairing("a11y-b-pair-keys");
@@ -1722,7 +1726,8 @@ fn sq10_pairing_enter_and_space_press_the_focused_button() {
 }
 
 /// SQ10, SQ8: Escape closes the offer, as it does today, whatever holds the focus, and does
-/// nothing more than today (the Fable maille, by delegation of Céline (2026-11-14), on 2026-11-19).
+/// nothing more than today (Decision made by Claude Fable 5.2 (2026-11-19), based on principles set
+/// by the project owner (2026-11-14)).
 #[test]
 fn sq10_pairing_escape_closes_as_today() {
     let mut u = pairing("a11y-b-pair-esc");
@@ -1797,8 +1802,8 @@ fn sq10_guardian_enrolment_says_its_keys() {
     assert_keys_line(&t, dialog, &["Enter", "Space", "Escape"], "the guardian enrolment");
 }
 
-/// SQ10: Escape closes the enrolment, as it does today (the Fable maille, by delegation of Céline
-/// (2026-11-14), on 2026-11-19).
+/// SQ10: Escape closes the enrolment, as it does today (Decision made by Claude Fable 5.2
+/// (2026-11-19), based on principles set by the project owner (2026-11-14)).
 #[test]
 fn sq10_guardian_escape_closes_as_today() {
     let mut u = guardian("a11y-b-guardian-esc");

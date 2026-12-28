@@ -1,8 +1,9 @@
-//! Contract C-LOG, the host lot's library side (spec ch. 08, DG4 and DG6; the Fable maille, by
-//! delegation of Céline, 2026-11-18, on what Export gives, which quarantine the choices act on, and
-//! where the window opens). Written before the code by its test author, against the signatures of
-//! `log_diagnosis::export_for_an_expert` and `log_diagnosis::delete_the_quarantine`; whoever builds
-//! the lot makes these pass without editing this file.
+//! Contract C-LOG, the host lot's library side (spec ch. 08, DG4 and DG6; Decision made by Claude
+//! Fable 5.2 (2026-11-18), based on principles set by the project owner (2026-11-14), on what Export
+//! gives, which quarantine the choices act on, and where the window opens). Written before the code by
+//! its test author, against the signatures of `log_diagnosis::export_for_an_expert` and
+//! `log_diagnosis::delete_the_quarantine`; whoever builds the lot makes these pass without editing
+//! this file.
 //!
 //! On `clog_tests`' fixtures (v1), unchanged: a log is quarantined the way the hosts do it, at a
 //! login.
@@ -28,8 +29,8 @@ const P: PersonaKind = PersonaKind::Primary;
 const D: PersonaKind = PersonaKind::Duress;
 const DURESS_KEY: [u8; 32] = [0x52; 32];
 
-/// The sentence the export's text file carries beside the diagnosis (the Fable maille, by
-/// delegation of Céline, 2026-11-18).
+/// The sentence the export's text file carries beside the diagnosis (Decision made by Claude Fable
+/// 5.2 (2026-11-18), based on principles set by the project owner (2026-11-14)).
 const SEALED_SENTENCE: &str = "Sealed entries can be read only with this persona's key, which Sovereign does not export.";
 
 fn diagnosis(a: &Area, persona: PersonaKind, key: [u8; 32]) -> Diagnosis {
@@ -183,8 +184,9 @@ async fn export_of_a_log_from_before_encryption_carries_its_lines_as_they_are() 
     assert!(text.contains(SEALED_SENTENCE), "the sentence on sealed entries is there too");
 }
 
-/// Export never writes into a folder that exists (the Fable maille, by delegation of Céline,
-/// 2026-11-18): it is refused, and the folder keeps exactly what it held.
+/// Export never writes into a folder that exists (Decision made by Claude Fable 5.2 (2026-11-18),
+/// based on principles set by the project owner (2026-11-14)): it is refused, and the folder keeps
+/// exactly what it held.
 #[tokio::test]
 async fn export_into_a_folder_that_exists_is_refused_and_writes_nothing() {
     // DG4, Export

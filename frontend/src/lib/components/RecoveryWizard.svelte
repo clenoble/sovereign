@@ -16,6 +16,8 @@
 	 *  for that new password again to re-open the sealed state (`resume`).
 	 */
 	import { onMount } from 'svelte';
+	import ConfirmQuestion from './ConfirmQuestion.svelte';
+	import { Asker } from '$lib/question.svelte';
 	import {
 		recovery,
 		stepOf,
@@ -88,15 +90,22 @@
 		await finalize();
 	}
 
+	// C-TALK TK5: the page's own question. The recovery has no list: when the action leaves the control that asked
+	// out, the focus stays in the recovery's dialog, never on the page's document.
+	const asker = new Asker();
+	let cardEl: HTMLDivElement | undefined = $state();
+
 	async function handleAbandon() {
-		if (
-			!confirm(
-				'Abandon this recovery? Any guardian who already released a share will need to release again if you restart.'
-			)
-		) {
+		const ok = await asker.ask(
+			'Abandon this recovery? Any guardian who already released a share will need to release again if you restart.',
+			'Abandon'
+		);
+		if (!ok) {
+			await asker.giveBack();
 			return;
 		}
 		await cancel();
+		await asker.giveBack(cardEl);
 	}
 </script>
 
@@ -106,6 +115,8 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="recovery-title"
+		tabindex="-1"
+		bind:this={cardEl}
 	>
 		<button class="close-btn" onclick={closeRecovery} aria-label="Close recovery">
 			&#x2715;
@@ -334,6 +345,11 @@
 			<button class="secondary-btn" onclick={handleAbandon}>Discard and start over</button>
 		{/if}
 	</div>
+	<!-- C-TALK TK5: the question is drawn inside the wizard's layer, after its card, so that it is seen
+	     where it is asked; beside the layer it was painted under it. -->
+	{#if asker.open}
+		<ConfirmQuestion question={asker.open.question} verb={asker.open.verb} onanswer={asker.answer} />
+	{/if}
 </div>
 
 <style>

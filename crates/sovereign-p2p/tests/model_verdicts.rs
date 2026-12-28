@@ -205,8 +205,8 @@ async fn without_a_model_the_queue_waits_and_a_replaced_state_is_noted_not_judge
     let _ = kept;
 }
 
-/// C-SWEEP SW3 (spec ch. 09; added by the test author of lot LS(a), on the
-/// Fable maille's read of 2026-11-17): the queue's pass asks the model through
+/// C-SWEEP SW3 (spec ch. 09; added by the test author of lot LS(a), on
+/// Claude Fable 5.2's reading of 2026-11-17): the queue's pass asks the model through
 /// the entry that carries the document's id, `judge_document`, so that the
 /// texts are masked where they are read; never through `judge`, which has no
 /// id to mask with.

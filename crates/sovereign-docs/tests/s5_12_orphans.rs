@@ -11,7 +11,7 @@
 //! it — move it to another thread, create a new thread for it, or put it in
 //! the trash; until then it stays visible."
 //!
-//! Plan, design choice (laptop): "the warning is a condition the service
+//! Plan, design choice (the contract's author): "the warning is a condition the service
 //! computes: every live document (not in the trash, not purged) whose thread
 //! is deleted here (a thread tombstone)… survives restarts, and disappears
 //! exactly when it is resolved."

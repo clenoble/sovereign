@@ -29,7 +29,7 @@
 	// C-SWEEP SW5 (Céline, 2026-11-17: « Étiquettes sur téléphone »): what is
 	// read shows each personal-data token as its type's label. The edit
 	// fields keep the stored text for now (what they show while she edits is
-	// a case pending with the Fable maille).
+	// a case pending).
 	const readTitle = $derived(shownTitle(panel.doc.title, panel.doc.labelled_title));
 	const readBody = $derived(shownText(panel.doc.body ?? '', panel.doc.labelled_body));
 	const editedTitle = $derived(panel.doc.title);

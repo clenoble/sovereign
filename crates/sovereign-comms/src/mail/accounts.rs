@@ -79,6 +79,16 @@ fn write_sealed<T: Serialize>(dir: &Path, file: &str, key: &[u8; 32], aad: &[u8]
 const ACCOUNTS: &str = "accounts.sealed";
 const CREDENTIALS: &str = "credentials.sealed";
 
+/// The persona's accounts' file (CM29).
+pub(super) fn accounts_path(base: &Path, persona: PersonaKind) -> PathBuf {
+    dir_of(base, persona).join(ACCOUNTS)
+}
+
+/// The persona's passwords kept on this device (CM29).
+pub(super) fn credentials_path(base: &Path, persona: PersonaKind) -> PathBuf {
+    dir_of(base, persona).join(CREDENTIALS)
+}
+
 struct AccountsInner {
     persona: PersonaKind,
     dir: PathBuf,
@@ -202,8 +212,10 @@ impl MailCredentials {
     /// Opens the persona's mail passwords: `base` the device's data directory (it does not travel),
     /// `vault` the persona's graph store (device sync carries it), `key` the persona's key that her
     /// devices share.
+    /// The passwords kept on this device are read here, at the unlock: one that cannot be read with
+    /// the persona's key keeps them shut, as the other files of mail do (CM29).
     pub fn open(base: &Path, persona: PersonaKind, key: [u8; 32], vault: Arc<dyn GraphDB>) -> Result<MailCredentials, MailStoreError> {
-        Ok(MailCredentials {
+        let c = MailCredentials {
             persona,
             dir: dir_of(base, persona),
             device_key: derive(&key, "sovereign mail per-device passwords key v1"),
@@ -211,7 +223,9 @@ impl MailCredentials {
             label_key: derive(&key, "sovereign mail account-wide password label v1"),
             vault,
             lock: Mutex::new(()),
-        })
+        };
+        c.read_device()?;
+        Ok(c)
     }
 
     fn account_key(account: &AccountId) -> String {

@@ -267,7 +267,11 @@ pub async fn restore_to_thread(
 ) -> Result<(), String> {
     let view = docs.read(id).await.map_err(|e| match e {
         DocError::Purged(_) | DocError::NotFound(_) => "This document no longer exists.".to_string(),
-        other => format!("The document couldn't be read ({other}). Nothing was restored."),
+        other => {
+            // The error's own text goes to the log, never into the sentence (ch. 12, C-READ RD1).
+            tracing::warn!("restore: the document couldn't be read: {other}");
+            "The document couldn't be read. Nothing was restored.".to_string()
+        }
     })?;
     if view.trashed_at.is_none() {
         return Err("This document is not in the trash.".into());
@@ -275,7 +279,10 @@ pub async fn restore_to_thread(
     let target = into.unwrap_or(&view.thread_id);
     let exists = active_thread(db, target)
         .await
-        .map_err(|e| format!("The thread couldn't be read ({e}). Nothing was restored."))?
+        .map_err(|e| {
+            tracing::warn!("restore: the thread couldn't be read: {e}");
+            "The thread couldn't be read. Nothing was restored.".to_string()
+        })?
         .is_some();
     if !exists {
         return Err(match into {
@@ -295,7 +302,10 @@ pub async fn restore_to_thread(
         DocError::MoveRefused(_) => "That thread does not exist (it was deleted, or never existed): choose an existing \
                                      thread. Nothing was restored."
             .to_string(),
-        other => format!("The document couldn't be restored ({other}). Nothing was restored."),
+        other => {
+            tracing::warn!("restore: the document couldn't be restored: {other}");
+            "The document couldn't be restored. Nothing was restored.".to_string()
+        }
     })
 }
 

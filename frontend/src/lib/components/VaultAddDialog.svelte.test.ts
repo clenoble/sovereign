@@ -36,6 +36,28 @@ function makeRecord(id: string): PiiRecord {
 	};
 }
 
+// C-TALK TK6 (spec ch. 12): a failure is told in a sentence that says what did not
+// happen, and the error's own text goes to the console's log, never to what is shown.
+const SAYS_WHAT_FAILED = /n't\b|\bnot\b|\bfailed\b|\bunable\b|\bcannot\b/i;
+const SHOWN_ATTRS = ['aria-label', 'aria-description', 'aria-valuetext', 'aria-roledescription', 'title', 'alt', 'placeholder'];
+
+/** Where `raw` is shown, in any case: the page's text, an accessible name or
+ *  description, a title, a field's value. Empty when it is shown nowhere. */
+function shownAt(raw: string): string[] {
+	const out: string[] = [];
+	const needle = raw.toLowerCase();
+	if ((document.body.textContent ?? '').toLowerCase().includes(needle)) out.push('text');
+	for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
+		for (const a of SHOWN_ATTRS) {
+			if (el.getAttribute(a)?.toLowerCase().includes(needle)) out.push(`${a} of <${el.tagName.toLowerCase()}>`);
+		}
+		if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.value.toLowerCase().includes(needle)) {
+			out.push(`value of <${el.tagName.toLowerCase()}>`);
+		}
+	}
+	return out;
+}
+
 beforeEach(() => {
 	piiState.entities = [];
 	piiState.records = [];
@@ -158,7 +180,10 @@ describe('VaultAddDialog — submit error', () => {
 		await tick();
 		await tick();
 
-		expect(container.querySelector('.error')?.textContent).toContain('encrypt failed');
+		expect(container.querySelector('.error')?.textContent ?? '', 'a sentence that says what failed').toMatch(
+			SAYS_WHAT_FAILED
+		);
+		expect(shownAt('encrypt failed'), "the error's own text is shown nowhere").toEqual([]);
 		expect(onClose).not.toHaveBeenCalled();
 	});
 });

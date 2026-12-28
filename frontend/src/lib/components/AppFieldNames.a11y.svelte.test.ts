@@ -2,11 +2,12 @@
  *  had a placeholder only, so a screen reader had no name for them. The phone's accessibility dump
  *  (`doc/plans/checks/phone-a11y-dump.py`, 2026-11-19) marked both « not accessibility friendly ».
  *  - The unlock screen's password field: a screen reader names it « Password », its placeholder kept
- *    (the Fable maille, by delegation of Céline (2026-11-14), on 2026-11-19).
+ *    (Decision made by Claude Fable 5.2 (2026-11-19), based on principles set by the project owner
+ *    (2026-11-14)).
  *  - The setup's field for the AI's nickname (« Name your AI »): named by a label, as the wizard's
  *    other fields are, its placeholder kept.
  *
- *  Written before the code, by another author than whoever implements it (WSL, lot C's test author):
+ *  Written before the code, by another author than whoever implements it (lot C's test author):
  *  whoever implements makes these pass without editing this file. A test that looks wrong is
  *  reported, never worked around.
  *

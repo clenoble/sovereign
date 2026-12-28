@@ -1,9 +1,10 @@
-//! Spec ch. 05, *Offer lifetime and limits*, PO1 (v0.0.13; the Fable maille, by delegation of Céline
-//! (2026-11-14), on 2026-11-19): closing the desktop's pairing window ends the offer, as the app's
-//! closing panel already does. The window closed by « Done », a click outside it, Escape or Enter
-//! disarms the offer on the node (`P2pCommand::ClearPairingOffer`); the duress session's decoy arms
-//! nothing and disarms nothing. That the node refuses a proof once the offer is disarmed is held by
-//! `sovereign-p2p`'s `e2e_pairing` (`a_cleared_offer_refuses_the_right_code`).
+//! Spec ch. 05, *Offer lifetime and limits*, PO1 (v0.0.13; Decision made by Claude Fable 5.2
+//! (2026-11-19), based on principles set by the project owner (2026-11-14)): closing the desktop's
+//! pairing window ends the offer, as the app's closing panel already does. The window closed by
+//! « Done », a click outside it, Escape or Enter disarms the offer on the node
+//! (`P2pCommand::ClearPairingOffer`); the duress session's decoy arms nothing and disarms nothing.
+//! That the node refuses a proof once the offer is disarmed is held by `sovereign-p2p`'s
+//! `e2e_pairing` (`a_cleared_offer_refuses_the_right_code`).
 //!
 //! These tests drive a real, headless `App` on a fake node (`P2pHandle::fake`), which records every
 //! command the shell sends it. The clicks go through `App::handle_click` at the drawn rectangles

@@ -8,8 +8,9 @@
  *    card menu's « Move to Thread », the share sheet's thread list, the trash's
  *    « Restore into… » chooser, the alerts' « Move to a thread… » chooser, and
  *    the « + » on the ended lane.
- *  - The « + » is not shown on an ended lane (the Fable maille, by delegation of
- *    Céline, 2026-11-17; b1-tests-v2). In v1 the test held only that no
+ *  - The « + » is not shown on an ended lane (Decision made by Claude Fable 5.2
+ *    (2026-11-17), based on principles set by the project owner (2026-11-14);
+ *    b1-tests-v2). In v1 the test held only that no
  *    document lands in the ended thread.
  *
  *  The ended thread reaches the phone as `canvas_load` gives it: a `ThreadDto`

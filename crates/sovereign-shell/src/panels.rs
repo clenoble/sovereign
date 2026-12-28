@@ -305,6 +305,11 @@ pub(crate) struct Inbox {
     pub(crate) mail: Option<crate::mail_inbox::MailInbox>,
 }
 impl Inbox {
+    /// CM29: the inbox shows that mail did not open, in place of its list.
+    pub(crate) fn mail_unopened(&self) -> bool {
+        self.mail.as_ref().is_some_and(|m| m.unopened.is_some())
+    }
+
     /// The inbox with mail on (CM27): its mail, and nothing of the graph store's.
     pub(crate) fn for_mail(mail: crate::mail_inbox::MailInbox) -> Inbox {
         Inbox {
@@ -518,7 +523,8 @@ pub(crate) async fn load_inbox(db: &Arc<dyn GraphDB>) -> Option<Inbox> {
                     "Locked".to_string()
                 }
             });
-            let time = m.sent_at.format("%b %-d, %H:%M").to_string();
+            // In the device's local time (ch. 13, CM27), as the inbox shows a message's date.
+            let time = m.sent_at.with_timezone(&sovereign_ai::local_time::offset_at(m.sent_at)).format("%b %-d, %H:%M").to_string();
             msgs.push(MsgRow { sender, subject, body, time, outbound });
             by_conv.entry(m.conversation_id.clone()).or_default().push(i);
         }
@@ -692,21 +698,39 @@ pub(crate) fn synthetic_inbox() -> Inbox {
 /// view scrolls the least that brings the focused line whole into it. The texts laid out are kept
 /// from one frame to the next while they stay the same.
 pub(crate) fn paint_mail_inbox(scene: &mut Scene, shaper: &mut TextShaper, m: &mut crate::mail_inbox::MailInbox, bounds: Rect, said: &[String]) {
+    use std::rc::Rc;
     let (panel_rr, header, _close, body_vp) = draw_window_chrome(scene, bounds, meaning::WINDOW_INBOX);
     let focused = m.focused_place();
     let inner = (body_vp.width() - 2.0 * DW_PAD).max(80.0) as f32;
-    let mut drawn = m.drawn();
+    // What is drawn, cut around an opened message's body: the body's lines are read where they
+    // are, never copied (CM27, « nor laid out »).
+    let (mut drawn, has_body, after) = m.drawn_around_body();
     let named = m.dialog_open();
     // The window's title in its header, as every window draws it, also while a dialog of the inbox
     // is shown (a window does not lose its name, ch. 12); not again in its body.
     if drawn.first().is_some_and(|(t, p)| p.is_none() && t == crate::mail_inbox::INBOX) {
         drawn.remove(0);
     }
+    // The layouts: one per text, width and size, kept while the text is near the view; one made
+    // only when none is kept (CM27, « nor laid out »).
     let mut old = std::mem::take(&mut m.shaped);
-    let mut kept: std::collections::HashMap<(String, u32, u32), Layout<Brush>> = std::collections::HashMap::new();
-    let mut layout_of = |shaper: &mut TextShaper, text: &str, width: f32, size: f32| -> Layout<Brush> {
-        let key = (text.to_string(), width.to_bits(), size.to_bits());
-        let l = old.remove(&key).unwrap_or_else(|| shaper.shape(text, width, size));
+    let mut kept: std::collections::HashMap<crate::mail_inbox::LayoutKey, crate::mail_inbox::SharedLayout> = std::collections::HashMap::new();
+    let mut laid_out = 0usize;
+    let mut layout_of = |shaper: &mut TextShaper, text: &str, width: f32, size: f32| -> Rc<Layout<Brush>> {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        text.hash(&mut h);
+        let key = (h.finish(), text.len(), width.to_bits(), size.to_bits());
+        if let Some(l) = kept.get(&key) {
+            return l.clone();
+        }
+        let l = match old.remove(&key) {
+            Some(l) => l,
+            None => {
+                laid_out += 1;
+                Rc::new(shaper.shape(text, width, size))
+            }
+        };
         kept.insert(key, l.clone());
         l
     };
@@ -733,6 +757,8 @@ pub(crate) fn paint_mail_inbox(scene: &mut Scene, shaper: &mut TextShaper, m: &m
         }
     };
     let row = |y: f64, h: f64| Rect::new(body_vp.x0 + DW_PAD - 4.0, y - 3.0, body_vp.x1 - DW_PAD + 4.0, y + h + 3.0);
+    let mut fetch_dots: Option<[f32; 3]> = None;
+    const FETCHING: &str = "Fetching";
 
     scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &body_vp);
     // Held at the top, never scrolled.
@@ -750,71 +776,221 @@ pub(crate) fn paint_mail_inbox(scene: &mut Scene, shaper: &mut TextShaper, m: &m
             geom.held.push(*p);
         }
         draw_text(scene, &l, Affine::translate((body_vp.x0 + DW_PAD, y)), pal().text);
+        // CM31: beside « Fetch mail », while a fetch is under way, « Fetching » and three dots.
+        if !named && place.is_some() && text == crate::mail_inbox::FETCH_MAIL {
+            if let Some(dots) = m.dots_now() {
+                let word = layout_of(shaper, FETCHING, inner, size);
+                let wx = body_vp.x0 + DW_PAD + l.width() as f64 + 18.0;
+                draw_text(scene, &word, Affine::translate((wx, y)), pal().text_body);
+                let (mut dx, dy) = (wx + word.width() as f64 + 8.0, y + h * 0.6);
+                for o in dots {
+                    scene.fill(Fill::NonZero, Affine::IDENTITY, pal().text_body.with_alpha(o), None, &vello::kurbo::Circle::new(Point::new(dx, dy), 2.5));
+                    dx += 9.0;
+                }
+                fetch_dots = Some(dots);
+            }
+        }
         view_top = y + h;
         y = rect.y1 + 6.0;
     }
+    m.fetch_dots = fetch_dots;
     let view = Rect::new(body_vp.x0, view_top.min(body_vp.y1), body_vp.x1, body_vp.y1);
+    let view_h = view.height();
 
-    // The rest, laid out in the content's own coordinates: each line's top and height.
-    let mut lines: Vec<(f64, Layout<Brush>, Option<usize>)> = Vec::new();
-    let mut cy = 9.0;
-    for (text, place) in &drawn[held_n..] {
-        if text.trim().is_empty() {
-            // An empty line of a message: a gap, nothing drawn.
-            cy += 8.0;
-            continue;
-        }
-        let l = layout_of(shaper, text, inner, 13.0);
-        let h = l.height() as f64;
-        lines.push((cy, l, *place));
-        cy += h + 12.0;
+    // The rows that scroll: what is drawn after the held lines, the body's lines in place, then
+    // what follows the body.
+    let before: &[(String, Option<usize>)] = &drawn[held_n..];
+    let body: &str = if has_body { m.opened.as_ref().map(|o| o.body.as_str()).unwrap_or("") } else { "" };
+    let body_id = (body.as_ptr() as usize, body.len());
+    if has_body && m.body_pieces.as_ref().map(|(p, l, _)| (*p, *l)) != Some(body_id) {
+        m.body_pieces = Some((body_id.0, body_id.1, crate::mail_inbox::piece_ranges(body)));
     }
-    let content_h = cy + 2.0;
-    let max_scroll = (content_h - view.height()).max(0.0);
-    let mut scroll = m.scroll_now();
+    if !has_body {
+        m.body_pieces = None;
+    }
+    let pieces: &[(usize, usize)] = m.body_pieces.as_ref().map(|(_, _, v)| v.as_slice()).unwrap_or(&[]);
+    let (nb, np) = (before.len(), pieces.len());
+    let n = nb + np + after.len();
+    let text_of = |i: usize| -> &str {
+        if i < nb {
+            &before[i].0
+        } else if i < nb + np {
+            let (a, b) = pieces[i - nb];
+            &body[a..b]
+        } else {
+            &after[i - nb - np].0
+        }
+    };
+    let place_of = |i: usize| -> Option<usize> {
+        if i < nb {
+            before[i].1
+        } else if i < nb + np {
+            None
+        } else {
+            after[i - nb - np].1
+        }
+    };
+    // A line's height before it is laid out: its length at the font's mean advance against the
+    // width, on whole lines; replaced by the true one when it comes near (decision made by Claude
+    // Fable 5.2, 2026-12-10, based on principles set by the project owner, 2026-11-14).
+    const PITCH_GAP: f64 = 12.0;
+    const EMPTY_GAP: f64 = 8.0;
+    let sample = layout_of(shaper, "The quick brown fox jumps over the lazy dog", f32::MAX, 13.0);
+    let one_line = sample.height() as f64;
+    let advance = (sample.width() as f64 / 43.0).max(1.0);
+    let estimate = |t: &str| -> f64 {
+        if t.trim().is_empty() {
+            return EMPTY_GAP;
+        }
+        let wide = t.chars().count() as f64 * advance;
+        let lines = (wide / inner as f64).ceil().max(1.0);
+        lines * one_line + PITCH_GAP
+    };
+    // The table is made again only when what scrolls changed: its texts, places, the width.
+    let sign = {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        named.hash(&mut h);
+        inner.to_bits().hash(&mut h);
+        for (t, p) in before.iter().chain(after.iter()) {
+            t.hash(&mut h);
+            p.hash(&mut h);
+        }
+        body_id.hash(&mut h);
+        np.hash(&mut h);
+        h.finish()
+    };
+    let scroll_in = m.scroll_now();
+    if m.rows.sign != sign || m.rows.heights.len() != n {
+        let heights: Vec<f64> = (0..n).map(|i| estimate(text_of(i))).collect();
+        m.rows = crate::mail_inbox::RowTable { sign, sums: crate::mail_inbox::Fenwick::from(&heights), heights, anchor: None, anchor_px: scroll_in };
+    }
+    const TOP: f64 = 9.0;
+    const BOTTOM: f64 = 2.0;
+    let total = |rows: &crate::mail_inbox::RowTable| TOP + rows.sums.prefix(n) + BOTTOM;
+    // A row laid out: its true height replaces the estimate.
+    let mut layouts: std::collections::HashMap<usize, Rc<Layout<Brush>>> = std::collections::HashMap::new();
+    let mut settle = |i: usize, rows: &mut crate::mail_inbox::RowTable, shaper: &mut TextShaper, layouts: &mut std::collections::HashMap<usize, Rc<Layout<Brush>>>| {
+        let t = text_of(i);
+        if t.trim().is_empty() || layouts.contains_key(&i) {
+            return;
+        }
+        let l = layout_of(shaper, t, inner, 13.0);
+        let h = l.height() as f64 + PITCH_GAP;
+        if (h - rows.heights[i]).abs() > f64::EPSILON {
+            rows.sums.add(i, h - rows.heights[i]);
+            rows.heights[i] = h;
+        }
+        layouts.insert(i, l);
+    };
+    // Where the view is asked to stand: where it was held, moved by what the input moved since
+    // (a wheel turn moves the text by its own distance, whatever heights settle, CM27).
+    let held_at = match m.rows.anchor {
+        Some((r, off)) if r < n => TOP + m.rows.sums.prefix(r) + off,
+        _ => m.rows.anchor_px,
+    };
+    let mut want = held_at + (scroll_in - m.rows.anchor_px);
     // The least scroll that brings the focused line whole into the view, after a move of the focus.
     if m.keep_focus {
-        if let Some((top, l, _)) = lines.iter().find(|(_, _, p)| p.is_some() && *p == focused) {
-            let h = l.height() as f64;
-            if *top - 3.0 < scroll {
-                scroll = top - 3.0;
-            } else if top + h + 3.0 > scroll + view.height() {
-                scroll = top + h + 3.0 - view.height();
+        if let Some(i) = (0..nb).chain(nb + np..n).find(|i| place_of(*i).is_some() && place_of(*i) == focused) {
+            settle(i, &mut m.rows, shaper, &mut layouts);
+            let top = TOP + m.rows.sums.prefix(i);
+            let h = m.rows.heights[i] - PITCH_GAP;
+            if top - 3.0 < want {
+                want = top - 3.0;
+            } else if top + h + 3.0 > want + view_h {
+                want = top + h + 3.0 - view_h;
             }
         }
         m.keep_focus = false;
     }
+    let max_before = (total(&m.rows) - view_h).max(0.0);
+    let at_bottom = n > 0 && max_before > 0.0 && want >= max_before - 0.5;
+    let want = want.clamp(0.0, max_before);
+    let scroll = if at_bottom {
+        // At the bottom the last line stays drawn: the rows are laid out from the last one up, a
+        // view and one more above it, and the view stands at the end they give.
+        let mut acc = BOTTOM;
+        for i in (0..n).rev() {
+            settle(i, &mut m.rows, shaper, &mut layouts);
+            acc += m.rows.heights[i];
+            if acc > 2.0 * view_h {
+                break;
+            }
+        }
+        (total(&m.rows) - view_h).max(0.0)
+    } else {
+        // The view held to its top row: rows above it that settle move nothing that is drawn.
+        let (r, off) = m.rows.sums.find(want - TOP);
+        let r = r.min(n.saturating_sub(1));
+        let mut acc = -off;
+        let mut i = r;
+        while i < n && acc < 2.0 * view_h {
+            settle(i, &mut m.rows, shaper, &mut layouts);
+            acc += m.rows.heights[i];
+            i += 1;
+        }
+        let mut above = 0.0;
+        let mut j = r;
+        while j > 0 && above < view_h {
+            j -= 1;
+            settle(j, &mut m.rows, shaper, &mut layouts);
+            above += m.rows.heights[j];
+        }
+        if n == 0 {
+            0.0
+        } else {
+            let at = TOP + m.rows.sums.prefix(r) + off.max(0.0);
+            at.clamp(0.0, (total(&m.rows) - view_h).max(0.0))
+        }
+    };
+    let content_h = total(&m.rows);
+    let max_scroll = (content_h - view_h).max(0.0);
     let scroll = scroll.clamp(0.0, max_scroll);
+    m.rows.anchor = if n == 0 { None } else { Some(m.rows.sums.find(scroll - TOP)) };
+    m.rows.anchor_px = scroll;
+    // C-TREE TR4: where the body is drawn, for its pieces in the accessibility tree.
+    m.body_geom = has_body.then_some(crate::mail_inbox::BodyGeom { first_row: nb, x: body_vp.x0 + DW_PAD, width: inner as f64, view, top: TOP, scroll });
     geom.view = view;
     geom.content_h = content_h;
     m.geom = geom.clone();
     m.set_scroll(scroll);
 
     scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &view);
-    for (top, l, place) in &lines {
-        let ty = view.y0 + top - scroll;
-        let h = l.height() as f64;
-        // A line outside the view is not drawn: what is not seen costs nothing to draw.
-        if ty + h <= view.y0 || ty >= view.y1 {
-            continue;
-        }
-        let rect = row(ty, h);
-        if let Some(p) = place {
-            control(scene, rect, focused == Some(*p));
-            // A click is resolved against what was drawn, within the view.
-            hits.push((rect.intersect(view), *p));
-            if ty >= view.y0 - 0.5 && ty + h <= view.y1 + 0.5 {
-                geom.whole.push(*p);
+    if n > 0 {
+        let (first, _) = m.rows.sums.find(scroll - TOP);
+        let mut i = first;
+        while i < n {
+            let top = TOP + m.rows.sums.prefix(i);
+            let ty = view.y0 + top - scroll;
+            if ty >= view.y1 {
+                break;
             }
+            if let Some(l) = layouts.get(&i) {
+                let h = l.height() as f64;
+                // A line outside the view is not drawn: what is not seen costs nothing to draw.
+                if ty + h > view.y0 {
+                    let rect = row(ty, h);
+                    if let Some(p) = place_of(i) {
+                        control(scene, rect, focused == Some(p));
+                        // A click is resolved against what was drawn, within the view.
+                        hits.push((rect.intersect(view), p));
+                        if ty >= view.y0 - 0.5 && ty + h <= view.y1 + 0.5 {
+                            geom.whole.push(p);
+                        }
+                    }
+                    draw_text(scene, l, Affine::translate((body_vp.x0 + DW_PAD, ty)), pal().text);
+                }
+            }
+            i += 1;
         }
-        draw_text(scene, l, Affine::translate((body_vp.x0 + DW_PAD, ty)), pal().text);
     }
     scene.pop_layer();
     // The scrollbar, drawn when what scrolls does not fit; dragging its thumb scrolls (CM27).
-    if content_h > view.height() + 1.0 && view.height() > 0.0 {
-        let frac = (view.height() / content_h).clamp(0.06, 1.0);
-        let sb_h = view.height() * frac;
-        let sb_y = view.y0 + (scroll / max_scroll.max(1.0)) * (view.height() - sb_h);
+    if content_h > view_h + 1.0 && view_h > 0.0 {
+        let frac = (view_h / content_h).clamp(0.06, 1.0);
+        let sb_h = view_h * frac;
+        let sb_y = view.y0 + (scroll / max_scroll.max(1.0)) * (view_h - sb_h);
         let sb_x = panel_rr.rect().x1 - 9.0;
         let thumb = Rect::new(sb_x - 2.0, sb_y, sb_x + 2.0, sb_y + sb_h);
         scene.fill(Fill::NonZero, Affine::IDENTITY, pal().scrollbar, None, &RoundedRect::from_rect(thumb, 2.0));
@@ -826,7 +1002,9 @@ pub(crate) fn paint_mail_inbox(scene: &mut Scene, shaper: &mut TextShaper, m: &m
     scene.pop_layer();
     scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, pal().border, None, &panel_rr);
     m.geom = geom;
+    drop(layouts);
     m.shaped = kept;
+    m.laid_out = laid_out;
     m.set_hits(hits);
 }
 
@@ -1051,7 +1229,15 @@ pub(crate) struct HistoryPanel {
     /// The text each row's message line draws: its message, cut with "…" to
     /// one line at the row's width (R2).
     drawn: Vec<String>,
+    /// The keys line at the top of the body (C-READ RD6), and the height it takes.
+    keys_lbl: Option<Layout<Brush>>,
+    pub(crate) keys_h: f64,
+    /// The body as last laid out: the list's place, read by the keys and a screen reader's actions.
+    pub(crate) body: Rect,
 }
+
+/// History's keys line (C-READ RD6).
+pub(crate) const HISTORY_KEYS: &str = "Up and Down choose a version, Enter uses it. Escape closes.";
 
 /// A History row's message size, and its second line's.
 const HIST_MSG_PX: f32 = 14.0;
@@ -1113,6 +1299,8 @@ impl HistoryPanel {
         self.selected.and_then(|i| self.commits.get(i)).is_some_and(|c| c.could_not_read.is_none())
     }
 
+    // The tree is built from the panel since C-READ RD6; these lines stay for the tests that read them.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn a11y_lines(&self) -> Vec<String> {
         if self.commits.is_empty() {
             return vec!["No saved versions yet".into()];
@@ -1122,6 +1310,11 @@ impl HistoryPanel {
 
     pub(crate) fn ensure_shaped(&mut self, shaper: &mut TextShaper, inner_w: f64) {
         let width_changed = (inner_w - self.inner_w).abs() > 0.5;
+        if self.keys_lbl.is_none() || width_changed {
+            let k = shape_keys(shaper, HISTORY_KEYS, inner_w);
+            self.keys_h = k.height() as f64 + 12.0;
+            self.keys_lbl = Some(k);
+        }
         if self.title_lbl.is_none() || width_changed {
             self.title_lbl = Some(shaper.shape(&format!("History \u{2014} {}", self.doc_title), 4000.0, 16.0));
             self.restore_lbl = Some(shaper.shape("Use this version", 300.0, 13.0));
@@ -1150,6 +1343,21 @@ impl HistoryPanel {
     pub(crate) fn content_h(&self) -> f64 {
         self.commits.len() as f64 * HIST_ROW_H
     }
+
+    /// The list's place in `body`: under the keys line, above the action bar when a version is
+    /// offered (C-READ RD6).
+    pub(crate) fn list_vp(&self, body: Rect) -> Rect {
+        let (list, _) = hist_split(body, self.offers_restore());
+        Rect::new(list.x0, (list.y0 + self.keys_h).min(list.y1), list.x1, list.y1)
+    }
+
+    /// Scrolls the list until version `i` is wholly in view, as last laid out (C-READ RD3, RD6).
+    pub(crate) fn bring_into_view(&mut self, i: usize) {
+        let view_h = self.list_vp(self.body).height();
+        if view_h > 0.0 {
+            self.scroll = scroll_to_keep(self.scroll, i as f64 * HIST_ROW_H, HIST_ROW_H, view_h);
+        }
+    }
 }
 
 /// Load a document's version history (most recent first) from the document
@@ -1168,7 +1376,8 @@ pub(crate) async fn load_history(
         .map(|v| CommitRow {
             commit_id: v.commit_id,
             // Local time, in the words HN2 names this version with (spec
-            // ch. 12; the Fable maille, by delegation of Céline, 2026-11-18).
+            // ch. 12; decision made by Claude Fable 5.2 (2026-11-18), based on principles set by the project owner
+            // (2026-11-14)).
             when: sovereign_docs::history_names::local_time(v.timestamp),
             at: v.timestamp,
             stored_message: v.message.clone(),
@@ -1189,6 +1398,9 @@ pub(crate) async fn load_history(
         empty_lbl: None,
         rows: Vec::new(),
         drawn: Vec::new(),
+        keys_lbl: None,
+        keys_h: 0.0,
+        body: Rect::ZERO,
     })
 }
 
@@ -1206,7 +1418,12 @@ pub(crate) fn draw_history(scene: &mut Scene, hp: &HistoryPanel, bounds: Rect) {
     }
 
     // HR4: no bar when the selected version cannot be read (nothing offered).
-    let (list_vp, bar) = hist_split(body_vp, hp.offers_restore());
+    let (_, bar) = hist_split(body_vp, hp.offers_restore());
+    // C-READ RD6: the keys line at the top of the body; the list under it.
+    if let Some(k) = &hp.keys_lbl {
+        draw_text(scene, k, Affine::translate((body_vp.x0 + 4.0, body_vp.y0 + 6.0)), dim);
+    }
+    let list_vp = hp.list_vp(body_vp);
 
     scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &list_vp);
     for (i, (msg, when)) in hp.rows.iter().enumerate() {
@@ -1217,6 +1434,7 @@ pub(crate) fn draw_history(scene: &mut Scene, hp: &HistoryPanel, bounds: Rect) {
         if hp.selected == Some(i) {
             scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface_hover, None, &Rect::new(list_vp.x0, ry, list_vp.x1, ry + HIST_ROW_H - 1.0));
             scene.fill(Fill::NonZero, Affine::IDENTITY, accent, None, &Rect::new(list_vp.x0, ry, list_vp.x0 + 3.0, ry + HIST_ROW_H - 1.0));
+            outline_row(scene, Rect::new(list_vp.x0, ry, list_vp.x1, ry + HIST_ROW_H));
         }
         // R2: the two lines where `row_line_rects` says they are.
         let (mr, wr) = hp.row_line_rects(i, Rect::new(list_vp.x0, ry, list_vp.x1, ry + HIST_ROW_H));
@@ -1309,6 +1527,13 @@ pub(crate) struct ModelsPanel {
     del_lbl: Option<Layout<Brush>>,
     rows: Vec<(Layout<Brush>, Layout<Brush>)>, // (filename, "1234 MB · ROUTER")
     trust_rows: Vec<Layout<Brush>>,
+    /// The model the keys act on (RH8); none when the window opens.
+    pub(crate) chosen: Option<usize>,
+    /// The keys line at the top of the body while there are models, and the height it takes.
+    keys_lbl: Option<Layout<Brush>>,
+    pub(crate) keys_h: f64,
+    /// The list's height as last laid out.
+    pub(crate) view_h: f64,
 }
 impl ModelsPanel {
     pub(crate) fn new(models: Vec<ModelRow>, trust: Vec<TrustRow>) -> Self {
@@ -1327,27 +1552,60 @@ impl ModelsPanel {
             del_lbl: None,
             rows: Vec::new(),
             trust_rows: Vec::new(),
+            chosen: None,
+            keys_lbl: None,
+            keys_h: 0.0,
+            view_h: 0.0,
         }
     }
 
-    /// Readable lines for the accessibility tree.
-    pub(crate) fn a11y_lines(&self) -> Vec<String> {
-        let mut out = vec!["Models".to_string()];
-        for m in &self.models {
-            let role = if m.is_router {
-                " (router)"
-            } else if m.is_reasoning {
-                " (reasoning)"
-            } else {
-                ""
-            };
-            out.push(format!("{} \u{2014} {:.0} MB{role}", m.filename, m.size_mb));
-        }
-        out.push("Learned trust".to_string());
+    /// Model `i`'s line, as the tree says it (RH8).
+    pub(crate) fn line(&self, i: usize) -> String {
+        let m = &self.models[i];
+        let role = if m.is_router {
+            " (router)"
+        } else if m.is_reasoning {
+            " (reasoning)"
+        } else {
+            ""
+        };
+        format!("{} \u{2014} {:.0} MB{role}", m.filename, m.size_mb)
+    }
+
+    /// The learned trust, as the tree says it: its heading, then a line each.
+    pub(crate) fn trust_lines(&self) -> Vec<String> {
+        let mut out = vec!["Learned trust".to_string()];
         for t in &self.trust {
             out.push(format!("{}: {} approvals{}", t.action, t.approvals, if t.auto { ", auto-approved" } else { "" }));
         }
         out
+    }
+
+    /// Down or Up among the models, the chosen one kept whole in view (RH8).
+    pub(crate) fn move_choice(&mut self, down: bool) {
+        self.chosen = step_choice(self.chosen, self.models.len(), down);
+        if let Some(i) = self.chosen {
+            self.bring_into_view(i);
+        }
+    }
+
+    /// Scrolls the list until model `i` is wholly in view (C-READ RD3).
+    pub(crate) fn bring_into_view(&mut self, i: usize) {
+        if self.view_h > 0.0 {
+            self.scroll = scroll_to_keep(self.scroll, 28.0 + i as f64 * MODEL_ROW_H, MODEL_ROW_H, self.view_h);
+        }
+    }
+
+    /// The view of `old` kept by a panel rebuilt over it: its scroll, its chosen model, held to the
+    /// models there are.
+    pub(crate) fn keep_view(&mut self, old: &ModelsPanel) {
+        self.scroll = old.scroll;
+        self.chosen = old.chosen.and_then(|i| (!self.models.is_empty()).then(|| i.min(self.models.len() - 1)));
+    }
+
+    /// The top of the scrolled content: under the keys line.
+    pub(crate) fn list_top(&self, body: Rect) -> f64 {
+        body.y0 + self.keys_h
     }
 
     pub(crate) fn ensure_shaped(&mut self, shaper: &mut TextShaper, inner_w: f64) {
@@ -1361,6 +1619,14 @@ impl ModelsPanel {
             self.r_lbl = Some(shaper.shape("R", 40.0, 12.5));
             self.q_lbl = Some(shaper.shape("Q", 40.0, 12.5));
             self.del_lbl = Some(shaper.shape("Del", 60.0, 12.0));
+        }
+        if self.models.is_empty() {
+            self.keys_lbl = None;
+            self.keys_h = 0.0;
+        } else if self.keys_lbl.is_none() || width_changed {
+            let k = shape_keys(shaper, MODEL_KEYS, inner_w);
+            self.keys_h = k.height() as f64 + 12.0;
+            self.keys_lbl = Some(k);
         }
         if self.rows.len() != self.models.len() || width_changed {
             self.inner_w = inner_w;
@@ -1416,6 +1682,11 @@ pub(crate) fn draw_models(scene: &mut Scene, mp: &ModelsPanel, bounds: Rect) {
         draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 14.0)), title_c);
     }
 
+    // RH8: the keys line, held at the top of the body while the rest scrolls under it.
+    if let Some(k) = &mp.keys_lbl {
+        draw_text(scene, k, Affine::translate((body_vp.x0 + 4.0, body_vp.y0 + 6.0)), dim);
+    }
+    let body_vp = Rect::new(body_vp.x0, mp.list_top(body_vp), body_vp.x1, body_vp.y1);
     scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &body_vp);
     let mut y = body_vp.y0 - mp.scroll;
 
@@ -1463,6 +1734,9 @@ pub(crate) fn draw_models(scene: &mut Scene, mp: &ModelsPanel, bounds: Rect) {
                 }
             }
             scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface, None, &Rect::new(row.x0, row.y1 - 1.0, row.x1, row.y1));
+            if mp.chosen == Some(i) {
+                outline_row(scene, row);
+            }
         }
         y += MODEL_ROW_H;
     }
@@ -1512,6 +1786,49 @@ pub(crate) struct BrowserChrome {
     pub(crate) body: Rect, // where the WebView goes
 }
 
+/// The browser's controls, in the drawn order (RH9).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BrowserCtl {
+    Back,
+    Forward,
+    Reload,
+    Field,
+    Go,
+    Assess,
+    Save,
+}
+
+impl BrowserCtl {
+    pub(crate) const ORDER: [BrowserCtl; 7] =
+        [BrowserCtl::Back, BrowserCtl::Forward, BrowserCtl::Reload, BrowserCtl::Field, BrowserCtl::Go, BrowserCtl::Assess, BrowserCtl::Save];
+
+    /// The control's name in the tree.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            BrowserCtl::Back => "Back",
+            BrowserCtl::Forward => "Forward",
+            BrowserCtl::Reload => "Reload",
+            BrowserCtl::Field => "URL",
+            BrowserCtl::Go => "Go",
+            BrowserCtl::Assess => "Assess",
+            BrowserCtl::Save => "Save doc",
+        }
+    }
+
+    /// Where the control is drawn, as the click finds it.
+    pub(crate) fn rect(self, c: &BrowserChrome) -> Rect {
+        match self {
+            BrowserCtl::Back => c.back,
+            BrowserCtl::Forward => c.forward,
+            BrowserCtl::Reload => c.reload,
+            BrowserCtl::Field => c.url,
+            BrowserCtl::Go => c.go,
+            BrowserCtl::Assess => c.assess,
+            BrowserCtl::Save => c.save,
+        }
+    }
+}
+
 pub(crate) fn browser_chrome(bounds: Rect) -> BrowserChrome {
     let (header, close, _b) = window_chrome(bounds);
     let nav_y0 = header.y1;
@@ -1558,8 +1875,27 @@ pub(crate) struct BrowserPanel {
     go_lbl: Option<Layout<Brush>>,
     assess_lbl: Option<Layout<Brush>>,
     save_lbl: Option<Layout<Brush>>,
+    /// The control that holds the keyboard (RH9): the address field when the window opens.
+    pub(crate) focus: BrowserCtl,
 }
 impl BrowserPanel {
+    /// Tab (or Shift+Tab, `back`) moves the focus to the next control in the drawn order, and around.
+    pub(crate) fn move_focus(&mut self, back: bool) {
+        let order = BrowserCtl::ORDER;
+        let n = order.len();
+        let at = order.iter().position(|c| *c == self.focus).unwrap_or(3);
+        self.focus = order[if back { (at + n - 1) % n } else { (at + 1) % n }];
+    }
+
+    /// The line under the address, as drawn: the page's reliability, or why there is none yet.
+    pub(crate) fn info_text(&self) -> String {
+        match &self.reliability {
+            Some(r) => format!("Reliability: {r}"),
+            None if self.assessing => "Assessing reliability\u{2026}".to_string(),
+            None => "Not assessed".to_string(),
+        }
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             url: "https://en.wikipedia.org/wiki/Rust_(programming_language)".to_string(),
@@ -1578,14 +1914,8 @@ impl BrowserPanel {
             go_lbl: None,
             assess_lbl: None,
             save_lbl: None,
+            focus: BrowserCtl::Field,
         }
-    }
-    pub(crate) fn a11y_lines(&self) -> Vec<String> {
-        let mut out = vec![format!("Browser: {}", self.title), format!("URL: {}", self.url)];
-        if let Some(r) = &self.reliability {
-            out.push(format!("Reliability: {r}"));
-        }
-        out
     }
     pub(crate) fn ensure_shaped(&mut self, shaper: &mut TextShaper, inner_w: f64) {
         if self.back_lbl.is_none() {
@@ -1599,11 +1929,7 @@ impl BrowserPanel {
         self.inner_w = inner_w;
         self.title_lbl = Some(shaper.shape(&self.title, 4000.0, 15.0));
         self.url_layout = Some(shaper.shape(&self.url, (inner_w + 4000.0) as f32, 13.0));
-        let info = match &self.reliability {
-            Some(r) => format!("Reliability: {r}"),
-            None if self.assessing => "Assessing reliability\u{2026}".to_string(),
-            None => "Not assessed".to_string(),
-        };
+        let info = self.info_text();
         self.info_layout = Some(shaper.shape(&info, (inner_w - 180.0).max(80.0) as f32, 12.5));
     }
 }
@@ -1650,6 +1976,10 @@ pub(crate) fn draw_browser(scene: &mut Scene, br: &BrowserPanel, bounds: Rect) {
     }
     draw_btn(scene, c.assess, &br.assess_lbl, 0.0);
     draw_btn(scene, c.save, &br.save_lbl, 0.0);
+    // RH9: the button that holds the keyboard shows its focus outline (the field, its caret).
+    if br.focus != BrowserCtl::Field {
+        focus_outline(scene, br.focus.rect(&c));
+    }
 
     // Body: the WebView overlays here. Draw a placeholder so it's not blank
     // before the webview shows / when it's hidden behind another window.
@@ -1705,6 +2035,13 @@ pub(crate) struct PiiPanel {
     dis_lbl: Option<Layout<Brush>>,
     del_lbl: Option<Layout<Brush>>,
     shaped: Vec<(Layout<Brush>, Layout<Brush>)>, // (headline, meta)
+    /// The record the keys act on (RH7); none when the window opens.
+    pub(crate) chosen: Option<usize>,
+    /// The keys line at the top of the body while there are records, and the height it takes.
+    keys_lbl: Option<Layout<Brush>>,
+    pub(crate) keys_h: f64,
+    /// The list's height as last laid out.
+    pub(crate) view_h: f64,
 }
 impl PiiPanel {
     /// C-SWEEP SW5 (spec ch. 09): the review window from the persona's review
@@ -1747,11 +2084,51 @@ impl PiiPanel {
             dis_lbl: None,
             del_lbl: None,
             shaped: Vec::new(),
+            chosen: None,
+            keys_lbl: None,
+            keys_h: 0.0,
+            view_h: 0.0,
         }
+    }
+
+    /// Record `i`'s line, as the tree says it (RH7).
+    pub(crate) fn line(&self, i: usize) -> String {
+        let r = &self.rows[i];
+        format!("{} \u{2014} {} \u{2014} {} \u{2014} {}", r.kind, r.headline, r.meta, sovereign_ai::pii::review::state_words(&r.review))
+    }
+
+    /// Down or Up among the records, the chosen one kept whole in view (RH7).
+    pub(crate) fn move_choice(&mut self, down: bool) {
+        self.chosen = step_choice(self.chosen, self.rows.len(), down);
+        if let Some(i) = self.chosen {
+            self.bring_into_view(i);
+        }
+    }
+
+    /// Scrolls the list until record `i` is wholly in view (C-READ RD3).
+    pub(crate) fn bring_into_view(&mut self, i: usize) {
+        if self.view_h > 0.0 {
+            self.scroll = scroll_to_keep(self.scroll, i as f64 * PII_ROW_H, PII_ROW_H, self.view_h);
+        }
+    }
+
+    /// The view of `old` kept by a panel rebuilt over it: its scroll, its chosen record, held to the
+    /// records there are.
+    pub(crate) fn keep_view(&mut self, old: &PiiPanel) {
+        self.scroll = old.scroll;
+        self.chosen = old.chosen.and_then(|i| (!self.rows.is_empty()).then(|| i.min(self.rows.len() - 1)));
+    }
+
+    /// The top of the list of records: under the keys line.
+    pub(crate) fn list_top(&self, body: Rect) -> f64 {
+        body.y0 + self.keys_h
     }
 
     /// C-SWEEP SW5: a heading for each type, then its rows, each saying its
     /// state in words (`PII suspected - TBC`, ...), never the code's name.
+    /// The tree is built from the panel since C-REACH RH7; these lines stay for
+    /// the tests that read them.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn a11y_lines(&self) -> Vec<String> {
         if self.rows.is_empty() {
             return vec!["No PII detected or stored yet".into()];
@@ -1783,6 +2160,14 @@ impl PiiPanel {
             self.keep_lbl = Some(shaper.shape("Keep", 60.0, 12.0));
             self.dis_lbl = Some(shaper.shape("Dismiss", 80.0, 12.0));
             self.del_lbl = Some(shaper.shape("Del", 60.0, 12.0));
+        }
+        if self.rows.is_empty() {
+            self.keys_lbl = None;
+            self.keys_h = 0.0;
+        } else if self.keys_lbl.is_none() || width_changed {
+            let k = shape_keys(shaper, PII_KEYS, inner_w);
+            self.keys_h = k.height() as f64 + 12.0;
+            self.keys_lbl = Some(k);
         }
         if self.shaped.len() != self.rows.len() || width_changed {
             self.inner_w = inner_w;
@@ -1890,6 +2275,11 @@ pub(crate) fn draw_pii(scene: &mut Scene, pp: &PiiPanel, bounds: Rect) {
         draw_text(scene, l, Affine::translate((header.x0 + DW_PAD, header.y0 + 14.0)), pal().text);
     }
 
+    // RH7: the keys line, held at the top of the body while the records scroll under it.
+    if let Some(k) = &pp.keys_lbl {
+        draw_text(scene, k, Affine::translate((body_vp.x0 + 4.0, body_vp.y0 + 6.0)), dim);
+    }
+    let body_vp = Rect::new(body_vp.x0, pp.list_top(body_vp), body_vp.x1, body_vp.y1);
     scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &body_vp);
     if pp.rows.is_empty() {
         if let Some(e) = &pp.empty_lbl {
@@ -1929,6 +2319,9 @@ pub(crate) fn draw_pii(scene: &mut Scene, pp: &PiiPanel, bounds: Rect) {
             }
         }
         scene.fill(Fill::NonZero, Affine::IDENTITY, pal().divider, None, &Rect::new(row.x0, row.y1 - 1.0, row.x1, row.y1));
+        if pp.chosen == Some(i) {
+            outline_row(scene, row);
+        }
     }
     scene.pop_layer();
     draw_scrollbar(scene, &bounds, &body_vp, pp.content_h(), pp.scroll);
@@ -1997,10 +2390,53 @@ pub(crate) struct AlertRow {
 impl AlertRow {
     /// The notice, in words: "A change from <device> to <document> looks suspicious".
     pub(crate) fn notice(&self) -> String {
-        let title = if self.title.is_empty() { "a document" } else { &self.title };
-        let device = if self.device.is_empty() { "a paired device" } else { &self.device };
+        let title = if self.title.is_empty() { "a document".to_string() } else { title_in_a_sentence(&self.title) };
+        // The device's name came from the device as well: shown as the title is (C-READ RD5; decision made by
+        // Claude Fable 5.2, 2026-12-09, based on principles set by the project owner, 2026-11-14).
+        let device = if self.device.is_empty() { "a paired device".to_string() } else { title_in_a_sentence(&self.device) };
         format!("A change from {device} to \u{201c}{title}\u{201d} looks suspicious")
     }
+}
+
+/// How many characters of a received title a sentence shows (C-READ RD5).
+const TITLE_KEPT: usize = 80;
+
+/// A received title as a sentence shows it (C-READ RD5): its control and direction characters as marks
+/// and its line breaks as spaces, as mail shows a sender's (CM19b); then at most 80 characters as a reader
+/// counts them, and « … » when it is longer. A letter with its accents, or an emoji, is one character; a
+/// mark counts for the characters it shows. The cut falls neither inside a character nor inside a mark: a
+/// mark that would be cut is left out whole (decision made by Claude Fable 5.2, 2026-12-08, based on
+/// principles set by the project owner, 2026-11-14).
+pub(crate) fn title_in_a_sentence(title: &str) -> String {
+    use unicode_segmentation::UnicodeSegmentation;
+    // Each unit as shown, and how many characters a reader counts in it.
+    let mut units: Vec<(String, usize)> = Vec::new();
+    for g in title.graphemes(true) {
+        if g.chars().all(char::is_whitespace) {
+            if units.last().is_some_and(|(u, _)| u != " ") {
+                units.push((" ".into(), 1));
+            }
+        } else if g.chars().any(|c| c.is_control() || crate::app::mail_host::is_direction(c)) {
+            let m = crate::app::mail_host::marked(g);
+            let n = m.chars().count();
+            units.push((m, n));
+        } else {
+            units.push((g.to_string(), 1));
+        }
+    }
+    while units.last().is_some_and(|(u, _)| u == " ") {
+        units.pop();
+    }
+    let mut out = String::new();
+    let mut count = 0;
+    for (u, n) in &units {
+        if count + n > TITLE_KEPT {
+            return format!("{}\u{2026}", out.trim_end());
+        }
+        out.push_str(u);
+        count += n;
+    }
+    out
 }
 
 struct AlertShaped {
@@ -2083,6 +2519,12 @@ struct AlertsDrawn {
     whole_alerts: Vec<String>,
     /// The documents whose thread was deleted drawn whole, by id.
     whole_lines: Vec<String>,
+    /// Each deleted thread's group as drawn, by the thread's id: the documents its « all » buttons
+    /// act on (C-READ RD5).
+    groups: Vec<(String, Vec<String>)>,
+    /// The row the frame outlined, an alert's document or a waiting document's id: the one a key acts
+    /// on (C-READ RD5, AL7's rule for every hand).
+    outlined: Option<String>,
 }
 
 /// A node of the Alerts window's tree a screen reader acts on (C-ALRT AL2).
@@ -2295,6 +2737,22 @@ impl AlertsPanel {
         }
     }
 
+    /// Brings alert `i` wholly into view, choosing nothing (C-READ RD3).
+    pub(crate) fn bring_alert_into_view(&mut self, i: usize, view_h: f64) {
+        if i < self.rows.len() && !self.said(sovereign_docs::COULD_NOT_CHECK_ALERTS) {
+            let top = self.alerts_top() + i as f64 * ALERT_ROW_H;
+            self.keep_in_view(top, ALERT_ROW_H, view_h);
+        }
+    }
+
+    /// Brings the waiting document `i` of the section wholly into view, choosing nothing (C-READ RD3).
+    pub(crate) fn bring_line_into_view(&mut self, i: usize, view_h: f64) {
+        if let Some(top) = self.orphans.line_top(i) {
+            let top = self.orphans_top() + top;
+            self.keep_in_view(top, crate::orphans::LINE_H, view_h);
+        }
+    }
+
     /// Selects alert `i` (a click, or a screen reader's Focus).
     pub(crate) fn select_alert(&mut self, i: usize) {
         if i < self.rows.len() {
@@ -2305,13 +2763,21 @@ impl AlertsPanel {
 
     /// Whether the row the keys act on was drawn whole by the last frame (AL6): a key acts on no
     /// other.
+    ///
+    /// And it acts only on the row the last frame outlined (C-READ RD5, AL7's rule for every hand): after a
+    /// refresh that moved the selection, a key waits for the frame that outlines the new row.
     pub(crate) fn selected_drawn_whole(&self) -> bool {
         let Some(d) = &self.drawn else { return false };
         match (self.orphans.selected_line(), self.selected_row()) {
-            (Some(l), _) => d.whole_lines.contains(&l.id),
-            (None, Some(r)) => d.whole_alerts.contains(&r.doc_id),
+            (Some(l), _) => d.whole_lines.contains(&l.id) && d.outlined.as_deref() == Some(l.id.as_str()),
+            (None, Some(r)) => d.whole_alerts.contains(&r.doc_id) && d.outlined.as_deref() == Some(r.doc_id.as_str()),
             _ => false,
         }
+    }
+
+    /// The documents the deleted thread `thread_id`'s group showed in the last frame drawn (C-READ RD5).
+    pub(crate) fn drawn_group(&self, thread_id: &str) -> Option<Vec<String>> {
+        self.drawn.as_ref()?.groups.iter().find(|(t, _)| t == thread_id).map(|(_, ids)| ids.clone())
     }
 
     /// What a click at `p` lands on, in the window as last drawn (AL7).
@@ -2355,6 +2821,8 @@ impl AlertsPanel {
             n.set_description(description);
             n.set_selected(selected);
             n.add_action(Action::Focus);
+            // C-READ RD3: a screen reader can bring the row into view.
+            n.add_action(Action::ScrollIntoView);
             n
         };
         let mut nodes: Vec<(NodeId, Node)> = Vec::new();
@@ -2419,7 +2887,7 @@ impl AlertsPanel {
                     if n > 1 {
                         for (k, a) in crate::orphans::ACTIONS.iter().enumerate() {
                             let id = NodeId(base + 1 + k as u64);
-                            nodes.push((id, button(a.group_label())));
+                            nodes.push((id, button(&a.group_tree_name(&group.thread_shown))));
                             kids.push(id);
                         }
                     }
@@ -3003,6 +3471,7 @@ pub(crate) fn draw_alerts(scene: &mut Scene, ap: &mut AlertsPanel, bounds: Rect)
                     rec.whole_alerts.push(r.doc_id.clone());
                 }
                 if i == ap.selected && ap.orphans.selected.is_none() {
+                    rec.outlined = Some(r.doc_id.clone());
                     scene.stroke(
                         &Stroke::new(2.0),
                         Affine::IDENTITY,
@@ -3084,6 +3553,7 @@ fn draw_orphans_section(scene: &mut Scene, ap: &AlertsPanel, list_vp: Rect, rec:
     }
     let top = list_vp.y0 - ap.scroll + ap.orphans_top();
     let groups = ap.orphans.groups();
+    rec.groups = groups.iter().map(|g| (g.thread_id.clone(), g.ids.clone())).collect();
     for (row, y, h) in ap.orphans.layout() {
         let r = Rect::new(list_vp.x0, top + y, list_vp.x1, top + y + h);
         if r.y1 < list_vp.y0 || r.y0 > list_vp.y1 {
@@ -3118,10 +3588,11 @@ fn draw_orphans_section(scene: &mut Scene, ap: &AlertsPanel, list_vp: Rect, rec:
                 }
                 push_hit(&mut rec.hits, r, list_vp, AlertsHit::Line(id.clone(), None));
                 if drawn_whole(r, list_vp) {
-                    rec.whole_lines.push(id);
+                    rec.whole_lines.push(id.clone());
                 }
                 // The keyboard's line: a visible focus outline (WCAG 2.4.7).
                 if ap.orphans.selected == Some(i) {
+                    rec.outlined = Some(id.clone());
                     scene.stroke(
                         &Stroke::new(2.0),
                         Affine::IDENTITY,
@@ -3229,6 +3700,13 @@ impl PreviousValuesPanel {
         self.rows.get(self.selected)
     }
 
+    /// Scrolls the list, `view_h` high, until item `i` is wholly in view (C-READ RD3, RD6).
+    pub(crate) fn bring_into_view(&mut self, i: usize, view_h: f64) {
+        if view_h > 0.0 {
+            self.scroll = scroll_to_keep(self.scroll, i as f64 * PV_ROW_H, PV_ROW_H, view_h);
+        }
+    }
+
     pub(crate) fn move_selection(&mut self, down: bool, view_h: f64) {
         if self.rows.is_empty() {
             return;
@@ -3242,6 +3720,8 @@ impl PreviousValuesPanel {
         }
     }
 
+    // The tree is built from the panel since C-READ RD6; these lines stay for the tests that read them.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn a11y_lines(&self) -> Vec<String> {
         if self.rows.is_empty() {
             return vec!["No previous values. When a sync replaces an item, its earlier value is kept here.".into()];
@@ -3592,6 +4072,21 @@ pub(crate) struct DevicesPanel {
     /// Why the paired list could not be read, when it could not (C-AREA AR3):
     /// the panel says so instead of an empty list.
     pub(crate) unreadable: Option<String>,
+    /// The button that holds the keyboard (RH11); none when the window opens.
+    pub(crate) focus: Option<DevicesBtn>,
+    /// The paired list's height as last laid out.
+    pub(crate) view_h: f64,
+}
+
+/// A button of the Devices window, by what it acts on (RH11).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum DevicesBtn {
+    Pair,
+    Sync,
+    RenameThis,
+    /// A paired device's, by its peer id.
+    Rename(String),
+    Forget(String),
 }
 
 /// What the Devices window and the login's notice say over a paired list that
@@ -3618,28 +4113,68 @@ impl DevicesPanel {
         v
     }
 
-    /// The accessibility items of the panel as drawn (v0.0.12 item 19): this
-    /// device's line, N4's sentence under it, its Rename button; then each
-    /// paired device's line and its Rename button (N6).
-    pub(crate) fn a11y_items(&self) -> Vec<A11yItem> {
-        use accesskit::Role;
-        let lines = self.a11y_lines();
-        let mut v: Vec<A11yItem> = Vec::new();
-        let mut lines = lines.into_iter();
-        if let Some(first) = lines.next() {
-            v.push((Role::Label, first, String::new(), false));
-        }
-        v.push((Role::Label, crate::device_name::KEEP_LEARNED.into(), String::new(), false));
-        v.push((Role::Button, RENAME_THIS_DEVICE.into(), String::new(), false));
-        if self.rows.is_empty() {
-            v.extend(lines.map(|l| (Role::Label, l, String::new(), false)));
-        } else {
-            for (r, line) in self.rows.iter().zip(lines) {
-                v.push((Role::Label, line, String::new(), false));
-                v.push((Role::Button, rename_device_button(&r.name), String::new(), false));
+    /// The window's buttons in the drawn order (RH11): « Pair a device… », « Sync now », « Rename »
+    /// for this device, then each paired device's « Rename » and « Forget ».
+    pub(crate) fn order(&self) -> Vec<DevicesBtn> {
+        let mut v = vec![DevicesBtn::Pair, DevicesBtn::Sync, DevicesBtn::RenameThis];
+        if self.unreadable.is_none() {
+            for r in &self.rows {
+                v.push(DevicesBtn::Rename(r.peer_id.clone()));
+                v.push(DevicesBtn::Forget(r.peer_id.clone()));
             }
         }
         v
+    }
+
+    /// Tab (or Shift+Tab, `back`) moves the focus through the buttons in the drawn order, and around;
+    /// from none, to the first (or the last).
+    pub(crate) fn move_focus(&mut self, back: bool) {
+        let order = self.order();
+        let n = order.len();
+        let at = self.focus.as_ref().and_then(|f| order.iter().position(|b| b == f));
+        let next = match at {
+            None if back => n - 1,
+            None => 0,
+            Some(i) if back => (i + n - 1) % n,
+            Some(i) => (i + 1) % n,
+        };
+        self.focus = Some(order[next].clone());
+    }
+
+    /// Scrolls the paired list until the device `peer` is wholly in view (C-READ RD3).
+    pub(crate) fn bring_into_view(&mut self, peer: &str) {
+        let Some(i) = self.rows.iter().position(|r| r.peer_id == peer) else { return };
+        if self.view_h > 0.0 {
+            self.scroll = scroll_to_keep(self.scroll, i as f64 * DEVICE_ROW_H, DEVICE_ROW_H, self.view_h);
+        }
+    }
+
+    /// A button's name in the tree (N6, RH11).
+    pub(crate) fn button_name(&self, b: &DevicesBtn) -> String {
+        let name = |peer: &str| self.rows.iter().find(|r| r.peer_id == peer).map(|r| r.name.clone()).unwrap_or_default();
+        match b {
+            DevicesBtn::Pair => "Pair a device\u{2026}".into(),
+            DevicesBtn::Sync => "Sync now".into(),
+            DevicesBtn::RenameThis => RENAME_THIS_DEVICE.into(),
+            DevicesBtn::Rename(p) => rename_device_button(&name(p)),
+            DevicesBtn::Forget(p) => format!("Forget {}", name(p)),
+        }
+    }
+
+    /// Where the button is drawn, in the body `body` as the click finds it.
+    fn button_rect(&self, b: &DevicesBtn, body: Rect) -> Option<Rect> {
+        let row = |peer: &str| {
+            let i = self.rows.iter().position(|r| r.peer_id == peer)? as f64;
+            let top = body.y0 + DEVICES_HEADER_H - self.scroll + i * DEVICE_ROW_H;
+            Some(Rect::new(body.x0, top, body.x1, top + DEVICE_ROW_H))
+        };
+        Some(match b {
+            DevicesBtn::Pair => devices_pair_btn(body),
+            DevicesBtn::Sync => devices_sync_btn(body),
+            DevicesBtn::RenameThis => device_rename_this_btn(body),
+            DevicesBtn::Rename(p) => device_rename_btn(row(p)?),
+            DevicesBtn::Forget(p) => device_forget_btn(row(p)?),
+        })
     }
 
     pub(crate) fn ensure_shaped(&mut self, shaper: &mut TextShaper, inner_w: f64) {
@@ -3722,6 +4257,8 @@ pub(crate) fn devices_panel(
         rows_shaped: Vec::new(),
         dirty: true,
         unreadable: None,
+        focus: None,
+        view_h: 0.0,
     }
 }
 
@@ -3821,6 +4358,10 @@ pub(crate) fn draw_devices(scene: &mut Scene, dp: &DevicesPanel, bounds: Rect) {
     }
     scene.pop_layer(); // list clip
     draw_scrollbar(scene, &bounds, &list_vp, dp.rows.len().max(1) as f64 * DEVICE_ROW_H + 8.0, dp.scroll);
+    // RH11: the button that holds the keyboard shows its focus outline.
+    if let Some(r) = dp.focus.as_ref().and_then(|b| dp.button_rect(b, body_vp)) {
+        focus_outline(scene, r);
+    }
     scene.pop_layer(); // body clip
     scene.pop_layer(); // panel clip (pushed by draw_window_chrome) — MUST pop or
                        // everything drawn afterwards (taskbar, modals like the
@@ -3884,7 +4425,17 @@ pub(crate) struct ChatPanel {
     /// Where those controls were last drawn, for a click.
     pub(crate) control_rects: Vec<Rect>,
     pub(crate) control_label: Option<Layout<Brush>>,
+    /// C-SEND SN10: « Copy this reply » below each of the assistant's replies, where each was last
+    /// drawn (with its message), its label, and the one the keyboard is on.
+    pub(crate) copy_rects: Vec<(Rect, usize)>,
+    pub(crate) copy_label: Option<Layout<Brush>>,
+    pub(crate) copy_focus: Option<usize>,
 }
+
+/// C-SEND SN10: the control below a reply of the assistant's that copies it whole.
+pub(crate) const COPY_REPLY: &str = "Copy this reply";
+/// The height a « Copy this reply » control adds below its reply.
+pub(crate) const CHAT_COPY_H: f64 = 28.0;
 /// The Chat's two waiting lines, drawn while a reply is awaited: the first
 /// reply's, which loads the model, and the others'. The tree says the one
 /// drawn (spec ch. 12, C-SHOW SH4): « Assistant is thinking » without its
@@ -3915,7 +4466,27 @@ impl ChatPanel {
             readable_log_at: Vec::new(),
             control_rects: Vec::new(),
             control_label: None,
+            copy_rects: Vec::new(),
+            copy_label: None,
+            copy_focus: None,
         }
+    }
+
+    /// Whether message `k` is a reply of the assistant's, which can be copied (SN10). The first line
+    /// of a report Sovereign lists (CM25) is not: the report's nodes stay one run, its first line and
+    /// its items.
+    pub(crate) fn copies(&self, k: usize) -> bool {
+        self.msgs.get(k).is_some_and(|m| m.role == Role::Assistant) && self.msgs.get(k + 1).is_none_or(|m| m.role != Role::Listed)
+    }
+
+    /// Tab (forward) or Shift+Tab among the composer and the replies' « Copy »: the next stop, the
+    /// composer being `None`.
+    pub(crate) fn tab_copy(&mut self, back: bool) {
+        let mut stops: Vec<Option<usize>> = vec![None];
+        stops.extend((0..self.msgs.len()).filter(|k| self.copies(*k)).map(Some));
+        let n = stops.len();
+        let at = stops.iter().position(|s| *s == self.copy_focus).unwrap_or(0);
+        self.copy_focus = stops[if back { (at + n - 1) % n } else { (at + 1) % n }];
     }
     /// Append the user's message `text` (what the composer sent) and mark a
     /// reply pending; returns the text to hand to the orchestrator, trimmed
@@ -3937,6 +4508,7 @@ impl ChatPanel {
             self.pending_label = Some(shaper.shape(CHAT_THINKING, 400.0, 13.0));
             self.loading_label = Some(shaper.shape(CHAT_LOADING, 400.0, 13.0));
             self.control_label = Some(shaper.shape(crate::log_window::SHOW, 400.0, 12.5));
+            self.copy_label = Some(shaper.shape(COPY_REPLY, 400.0, 12.5));
         }
         let width_changed = (inner_w - self.inner_w).abs() >= 0.5;
         if self.shaped_len != self.msgs.len() || width_changed {
@@ -3958,6 +4530,29 @@ impl ChatPanel {
             self.shaped_len = self.msgs.len();
         }
     }
+    /// Brings message `i` wholly into view, in a list `view_h` high, as last shaped (C-READ RD3).
+    pub(crate) fn bring_into_view(&mut self, i: usize, view_h: f64) {
+        let mut top = 0.0;
+        for (k, (_, l, b)) in self.shaped.iter().enumerate() {
+            let h = l.height() as f64 + 2.0 + b.height() as f64;
+            if k == i {
+                if view_h > 0.0 {
+                    // The scroll may still be « at the end » (f64::MAX), clamped at the next frame.
+                    let max = (self.content_h() - view_h).max(0.0);
+                    self.scroll = scroll_to_keep(self.scroll.min(max), top, h, view_h);
+                }
+                return;
+            }
+            top += l.height() as f64 + b.height() as f64 + IB_MSG_GAP;
+            if self.copies(k) {
+                top += CHAT_COPY_H;
+            }
+            if self.readable_log_at.contains(&k) {
+                top += CHAT_CONTROL_H;
+            }
+        }
+    }
+
     pub(crate) fn content_h(&self) -> f64 {
         let msgs: f64 = self
             .shaped
@@ -3965,7 +4560,8 @@ impl ChatPanel {
             .map(|(_, l, b)| l.height() as f64 + b.height() as f64 + IB_MSG_GAP)
             .sum();
         let controls = self.readable_log_at.iter().filter(|i| **i < self.shaped.len()).count() as f64 * CHAT_CONTROL_H;
-        msgs + controls + if self.pending { 28.0 } else { 0.0 }
+        let copies = (0..self.shaped.len()).filter(|k| self.copies(*k)).count() as f64 * CHAT_COPY_H;
+        msgs + controls + copies + if self.pending { 28.0 } else { 0.0 }
     }
 }
 
@@ -3985,6 +4581,7 @@ pub(crate) fn draw_chat(scene: &mut Scene, chat: &mut ChatPanel, bounds: Rect) {
     scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &msg_vp);
     let mut y = msg_vp.y0 - chat.scroll;
     let mut control_rects = Vec::new();
+    let mut copy_rects = Vec::new();
     for (i, (role, label, body)) in chat.shaped.iter().enumerate() {
         let hh = label.height() as f64;
         let bh = body.height() as f64;
@@ -3994,6 +4591,21 @@ pub(crate) fn draw_chat(scene: &mut Scene, chat: &mut ChatPanel, bounds: Rect) {
             draw_text(scene, body, Affine::translate((msg_vp.x0, y + hh + 2.0)), pal().text_body);
         }
         y += hh + bh + IB_MSG_GAP;
+        // C-SEND SN10: « Copy this reply » below a reply of the assistant's.
+        if chat.copies(i) {
+            if let Some(cl) = &chat.copy_label {
+                let r = Rect::new(msg_vp.x0, y - IB_MSG_GAP + 2.0, msg_vp.x0 + cl.width() as f64 + 20.0, y - IB_MSG_GAP + 24.0);
+                if r.y1 >= msg_vp.y0 && r.y0 <= msg_vp.y1 {
+                    let focused = chat.copy_focus == Some(i);
+                    scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface_alt, None, &RoundedRect::from_rect(r, 5.0));
+                    let edge = if focused { crate::theme::chosen_row_outline(&pal()) } else { pal().border };
+                    scene.stroke(&Stroke::new(if focused { 2.0 } else { 1.0 }), Affine::IDENTITY, edge, None, &RoundedRect::from_rect(r, 5.0));
+                    draw_text(scene, cl, Affine::translate((r.x0 + 10.0, r.y0 + (r.height() - cl.height() as f64) * 0.5)), pal().text);
+                    copy_rects.push((r.intersect(msg_vp), i));
+                }
+            }
+            y += CHAT_COPY_H;
+        }
         // C-LOG DG3: the control below the notice or the diagnosed reply.
         if chat.readable_log_at.contains(&i) {
             if let Some(cl) = &chat.control_label {
@@ -4010,6 +4622,7 @@ pub(crate) fn draw_chat(scene: &mut Scene, chat: &mut ChatPanel, bounds: Rect) {
         }
     }
     chat.control_rects = control_rects;
+    chat.copy_rects = copy_rects;
     if chat.pending {
         let label = if chat.loading { &chat.loading_label } else { &chat.pending_label };
         if let Some(pl) = label {
@@ -4039,6 +4652,89 @@ pub(crate) fn draw_chat(scene: &mut Scene, chat: &mut ChatPanel, bounds: Rect) {
     scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, pal().border, None, &panel_rr);
 }
 
+// ---- Every hand reaches what the pointer reaches: the second part (ch. 12, C-REACH RH5 to RH11) ----
+
+/// What a node of a window's tree stood for when the tree was given, so that a screen reader's
+/// action on it is resolved by that, not by what stands at its place now (the Alerts window's AL2).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Reach {
+    SettingsTab(usize),
+    SettingsRow(SettingsAct),
+    /// A row of the shown tab that does not act, by its place (C-READ RD3).
+    SettingsLine(usize),
+    PiiRecord(String),
+    Pii(String, PiiBtn),
+    ModelRow(String),
+    Model(String, ModelBtn),
+    Result(String),
+    Browser(BrowserCtl),
+    Devices(DevicesBtn),
+    /// History's version (by its id), or its « Use this version » (C-READ RD6).
+    Version(String),
+    VersionUse(String),
+    /// A previous value (by its id), or one of its buttons (C-READ RD6).
+    Previous(String),
+    PreviousBtn(String, PrevBtn),
+}
+
+/// What a Settings row that acts does when clicked (RH6).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum SettingsAct {
+    Theme,
+    Bubble,
+    Trash(crate::trash_ui::TrashRowAction),
+}
+
+/// The keys lines of C-REACH's second part, as drawn and as the tree says them.
+pub(crate) const SETTINGS_TAB_KEYS: &str = "Left and Right choose a tab. Escape closes.";
+pub(crate) const SETTINGS_ROW_KEYS: &str = "Up and Down choose a row, Enter does it.";
+pub(crate) const SETTINGS_SCROLL_KEYS: &str = "Up and Down scroll.";
+pub(crate) const PII_KEYS: &str =
+    "Up and Down choose a record. K keeps it, X dismisses it, Delete deletes it. Escape closes.";
+pub(crate) const MODEL_KEYS: &str = "Up and Down choose a model. R sets it as the router model, Q as the reasoning model, Delete deletes its file. Escape closes.";
+pub(crate) const SEARCH_RESULTS_LINE: &str = "Down chooses a result, Enter opens it.";
+
+/// The outline the Alerts window draws on its chosen row (AL3), on a row of these windows.
+fn outline_row(scene: &mut Scene, row: Rect) {
+    scene.stroke(
+        &Stroke::new(2.0),
+        Affine::IDENTITY,
+        crate::theme::chosen_row_outline(&pal()),
+        None,
+        &RoundedRect::from_rect(Rect::new(row.x0 + 1.0, row.y0 + 1.0, row.x1 - 1.0, row.y1 - 1.0), 5.0),
+    );
+}
+
+/// The next row chosen by Down (`down`) or Up among `n`: from none, the first or the last; then one
+/// step, held at the ends.
+fn step_choice(chosen: Option<usize>, n: usize, down: bool) -> Option<usize> {
+    if n == 0 {
+        return None;
+    }
+    Some(match chosen {
+        None if down => 0,
+        None => n - 1,
+        Some(i) if down => (i + 1).min(n - 1),
+        Some(i) => i.saturating_sub(1).min(n - 1),
+    })
+}
+
+/// The scroll that keeps the content span `top..top + h` wholly inside a view `view_h` high.
+fn scroll_to_keep(scroll: f64, top: f64, h: f64, view_h: f64) -> f64 {
+    if top < scroll {
+        top.max(0.0)
+    } else if top + h > scroll + view_h {
+        (top + h - view_h).max(0.0)
+    } else {
+        scroll
+    }
+}
+
+/// A line of keys, shaped to wrap at the body's width.
+fn shape_keys(shaper: &mut TextShaper, text: &str, inner_w: f64) -> Layout<Brush> {
+    shaper.shape(text, (inner_w - 8.0).max(120.0) as f32, 12.0)
+}
+
 // ---- Settings (read-only config / stats / keybindings) -------------------
 
 pub(crate) const SET_ROW_H: f64 = 26.0;
@@ -4060,6 +4756,16 @@ pub(crate) struct SettingsPanel {
     pub(crate) inner_w: f64,
     pub(crate) scroll: f64,
     pub(crate) label: Option<Layout<Brush>>,
+    /// What each row of each tab does when clicked, if it acts (RH6); `acts` is the shown tab's.
+    tab_acts: Vec<Vec<Option<SettingsAct>>>,
+    acts: Vec<Option<SettingsAct>>,
+    /// The row the keys act on, among the shown tab's rows that act (RH6); none when a tab is shown.
+    pub(crate) chosen: Option<usize>,
+    /// The keys line under the tab bar, as shaped (RH6), and the height it takes.
+    keys: Option<(Layout<Brush>, Layout<Brush>, bool)>,
+    pub(crate) keys_h: f64,
+    /// The list's height as last laid out: the one the drawing, the click and the keys use.
+    pub(crate) view_h: f64,
 }
 impl SettingsPanel {
     /// Build from tabs: each `(label, rows)`. Rows are `(is_header, key, value)`.
@@ -4071,6 +4777,8 @@ impl SettingsPanel {
             rowsets.push(r);
         }
         let rows_src = rowsets.first().cloned().unwrap_or_default();
+        let tab_acts: Vec<Vec<Option<SettingsAct>>> = rowsets.iter().map(|r| vec![None; r.len()]).collect();
+        let acts = tab_acts.first().cloned().unwrap_or_default();
         Self {
             tabs: labels,
             active: 0,
@@ -4081,24 +4789,105 @@ impl SettingsPanel {
             inner_w: 0.0,
             scroll: 0.0,
             label: None,
+            tab_acts,
+            acts,
+            chosen: None,
+            keys: None,
+            keys_h: 0.0,
+            view_h: 0.0,
         }
     }
-    /// Switch the active tab: swap in its rows, reset scroll, force a reshape.
+    /// What the rows of tab `tab` do when clicked, one entry a row (RH6).
+    pub(crate) fn set_acts(&mut self, tab: usize, acts: Vec<Option<SettingsAct>>) {
+        if let Some(t) = self.tab_acts.get_mut(tab) {
+            *t = acts;
+        }
+        if tab == self.active {
+            self.acts = self.tab_acts[tab].clone();
+        }
+    }
+    /// Switch the active tab: swap in its rows, reset scroll, force a reshape. No row is chosen.
     pub(crate) fn set_active(&mut self, i: usize) {
         if i < self.tab_rows.len() && i != self.active {
             self.active = i;
             self.rows_src = self.tab_rows[i].clone();
+            self.acts = self.tab_acts.get(i).cloned().unwrap_or_default();
             self.rows.clear();
             self.scroll = 0.0;
             self.inner_w = 0.0;
+            self.chosen = None;
+            self.keys = None;
         }
     }
-    /// Readable lines for the accessibility tree.
+    /// The view of `old` kept by a panel rebuilt over it: its tab, its scroll, its chosen row.
+    pub(crate) fn keep_view(&mut self, old: &SettingsPanel) {
+        self.set_active(old.active);
+        self.scroll = old.scroll;
+        self.chosen = old.chosen;
+    }
+    /// The shown tab's rows that act, in the drawn order: (row index, what it does).
+    pub(crate) fn acting(&self) -> Vec<(usize, SettingsAct)> {
+        self.acts.iter().enumerate().filter_map(|(i, a)| a.clone().map(|a| (i, a))).collect()
+    }
+    /// What the chosen row does, if a row is chosen.
+    pub(crate) fn chosen_act(&self) -> Option<SettingsAct> {
+        self.chosen.and_then(|k| self.acting().get(k).map(|(_, a)| a.clone()))
+    }
+    /// Down or Up among the rows that act, the chosen row kept whole in view (RH6).
+    pub(crate) fn move_choice(&mut self, down: bool) {
+        let acting = self.acting();
+        self.chosen = step_choice(self.chosen, acting.len(), down);
+        self.keep_chosen_in_view();
+    }
+    /// After an action, the choice goes to the row now at its place, else to the last row that
+    /// acts, else to none (RH6).
+    pub(crate) fn settle_choice(&mut self) {
+        let n = self.acting().len();
+        self.chosen = match self.chosen {
+            Some(_) if n == 0 => None,
+            Some(k) => Some(k.min(n - 1)),
+            None => None,
+        };
+    }
+    /// The top of row `i` in the list's content, and its height.
+    fn row_span(&self, i: usize) -> (f64, f64) {
+        let h = |r: &(bool, String, String)| if r.0 { SET_HDR_H } else { SET_ROW_H };
+        (4.0 + self.rows_src[..i].iter().map(h).sum::<f64>(), h(&self.rows_src[i]))
+    }
+    fn keep_chosen_in_view(&mut self) {
+        let Some(row) = self.chosen.and_then(|k| self.acting().get(k).map(|(r, _)| *r)) else { return };
+        self.bring_row_into_view(row);
+    }
+    /// Scrolls the list until row `row` (of `rows_src`) is wholly in view (C-READ RD3).
+    pub(crate) fn bring_row_into_view(&mut self, row: usize) {
+        if row >= self.rows_src.len() {
+            return;
+        }
+        let (top, h) = self.row_span(row);
+        if self.view_h > 0.0 {
+            self.scroll = scroll_to_keep(self.scroll, top, h, self.view_h);
+        }
+    }
+    /// The two sentences of the keys line (RH6): the tabs' keys, then the rows' or the scroll's.
+    pub(crate) fn keys_lines(&self) -> (&'static str, &'static str) {
+        let second = if self.acting().is_empty() { SETTINGS_SCROLL_KEYS } else { SETTINGS_ROW_KEYS };
+        (SETTINGS_TAB_KEYS, second)
+    }
+    /// The top of the list of rows: under the tab bar and the keys line.
+    pub(crate) fn list_top(&self, body: Rect) -> f64 {
+        body.y0 + SET_TAB_H + self.keys_h
+    }
+    /// The names the tree gives the shown tab's rows: a row that acts is a button named by its key
+    /// (its value is its description, RH6); any other row, a line « key: value ». The tree is built
+    /// from the panel since C-REACH RH5 and RH6; these lines stay for the tests that read them.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn a11y_lines(&self) -> Vec<String> {
+        let acting = self.acting();
         self.rows_src
             .iter()
-            .map(|(header, key, val)| {
-                if *header || val.is_empty() {
+            .enumerate()
+            .map(|(i, (header, key, val))| {
+                if *header || val.is_empty() || acting.iter().any(|(r, _)| *r == i) {
                     key.clone()
                 } else {
                     format!("{key}: {val}")
@@ -4112,6 +4901,15 @@ impl SettingsPanel {
         }
         if self.tab_layouts.is_empty() {
             self.tab_layouts = self.tabs.iter().map(|t| shaper.shape(t, 160.0, 13.0)).collect();
+        }
+        // RH6: the keys line under the tab bar, its second sentence the shown tab's.
+        let acting = !self.acting().is_empty();
+        let width_changed = (inner_w - self.inner_w).abs() >= 0.5;
+        if width_changed || self.keys.as_ref().is_none_or(|k| k.2 != acting) {
+            let (first, second) = self.keys_lines();
+            let (a, b) = (shape_keys(shaper, first, inner_w), shape_keys(shaper, second, inner_w));
+            self.keys_h = a.height() as f64 + b.height() as f64 + 14.0;
+            self.keys = Some((a, b, acting));
         }
         if !self.rows.is_empty() && (inner_w - self.inner_w).abs() < 0.5 {
             return;
@@ -4134,8 +4932,10 @@ impl SettingsPanel {
             })
             .collect();
     }
+    /// The rows' height, with the list's top and bottom margins, so that the last row scrolls
+    /// wholly into view.
     pub(crate) fn content_h(&self) -> f64 {
-        self.rows_src.iter().map(|(h, _, _)| if *h { SET_HDR_H } else { SET_ROW_H }).sum()
+        self.rows_src.iter().map(|(h, _, _)| if *h { SET_HDR_H } else { SET_ROW_H }).sum::<f64>() + 8.0
     }
 }
 
@@ -4198,11 +4998,19 @@ pub(crate) fn draw_settings(scene: &mut Scene, set: &SettingsPanel, bounds: Rect
         &Line::new(Point::new(body_vp.x0, body_vp.y0 + SET_TAB_H), Point::new(body_vp.x1, body_vp.y0 + SET_TAB_H)),
     );
 
-    // --- Content (below the tab bar) ---
-    let content_vp = Rect::new(body_vp.x0, body_vp.y0 + SET_TAB_H, body_vp.x1, body_vp.y1);
+    // --- The keys line under the tab bar (RH6), held while the rows scroll ---
+    if let Some((a, b, _)) = &set.keys {
+        let y0 = body_vp.y0 + SET_TAB_H + 6.0;
+        draw_text(scene, a, Affine::translate((body_vp.x0 + 4.0, y0)), dim);
+        draw_text(scene, b, Affine::translate((body_vp.x0 + 4.0, y0 + a.height() as f64 + 2.0)), dim);
+    }
+
+    // --- Content (below the tab bar and the keys line) ---
+    let content_vp = Rect::new(body_vp.x0, set.list_top(body_vp), body_vp.x1, body_vp.y1);
     scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &content_vp);
+    let chosen_row = set.chosen.and_then(|k| set.acting().get(k).map(|(r, _)| *r));
     let mut y = content_vp.y0 + 4.0 - set.scroll;
-    for row in &set.rows {
+    for (i, row) in set.rows.iter().enumerate() {
         let rh = if row.header { SET_HDR_H } else { SET_ROW_H };
         if y + rh >= content_vp.y0 && y <= content_vp.y1 {
             if row.header {
@@ -4212,6 +5020,9 @@ pub(crate) fn draw_settings(scene: &mut Scene, set: &SettingsPanel, bounds: Rect
                 if let Some(v) = &row.val {
                     draw_text(scene, v, Affine::translate((content_vp.x0 + 210.0, y + 4.0)), bright);
                 }
+            }
+            if chosen_row == Some(i) {
+                outline_row(scene, Rect::new(content_vp.x0, y, content_vp.x1, y + rh));
             }
         }
         y += rh;
@@ -4630,6 +5441,7 @@ pub(crate) fn draw_auth(scene: &mut Scene, form: &AuthForm, status: Option<&Layo
 pub(crate) fn draw_comms_form(scene: &mut Scene, shaper: &mut TextShaper, form: &mut crate::account_form::AccountForm, w: f64, h: f64) {
     use crate::account_form::{Drawn, TextKind};
     let plan = form.plan(shaper, w, h);
+    let mut close_drawn = None;
     scene.fill(Fill::NonZero, Affine::IDENTITY, pal().scrim.with_alpha(0.5), None, &Rect::new(0.0, 0.0, w, h));
     let rr = RoundedRect::from_rect(plan.card, 12.0);
     scene.fill(Fill::NonZero, Affine::IDENTITY, pal().modal, None, &rr);
@@ -4678,8 +5490,23 @@ pub(crate) fn draw_comms_form(scene: &mut Scene, shaper: &mut TextShaper, form: 
                 let ty = rect.y0 + (rect.height() - label.height() as f64) * 0.5;
                 draw_text(scene, label, Affine::translate((tx, ty)), crate::theme::text_on_fill(crate::theme::seen_over(bg, pal().modal)));
             }
+            // CM30: a cross in the card's colour of text, over the card itself; the focus drawn with the
+            // outline the form's buttons take.
+            Drawn::CloseIcon { rect, focused } => {
+                let lines = pal().text;
+                let c = rect.center();
+                let arm = 6.0;
+                let stroke = Stroke::new(2.0);
+                scene.stroke(&stroke, Affine::IDENTITY, lines, None, &Line::new(Point::new(c.x - arm, c.y - arm), Point::new(c.x + arm, c.y + arm)));
+                scene.stroke(&stroke, Affine::IDENTITY, lines, None, &Line::new(Point::new(c.x - arm, c.y + arm), Point::new(c.x + arm, c.y - arm)));
+                if *focused {
+                    scene.stroke(&Stroke::new(2.0), Affine::IDENTITY, crate::theme::focused_field_border(&pal()), None, &RoundedRect::from_rect(*rect, 6.0));
+                }
+                close_drawn = Some((*rect, lines, pal().modal));
+            }
         }
     }
+    form.set_close_drawn(close_drawn);
 }
 
 // ---- Pairing offer (Batch 6c, Phase 2) ----------------------------------
@@ -5982,8 +6809,47 @@ pub(crate) struct SearchPanel {
     placeholder: Option<Layout<Brush>>,
     hint: Option<Layout<Brush>>,
     result_layouts: Vec<Layout<Brush>>,
+    /// The result the keys act on (RH10); none while the query holds the keys.
+    pub(crate) chosen: Option<usize>,
+    /// The line above the results while there are results, and the height it takes.
+    line_lbl: Option<Layout<Brush>>,
+    /// The results' height as last laid out.
+    pub(crate) view_h: f64,
 }
+
+/// The height of the line above the results (RH10), while there are results.
+const SEARCH_LINE_H: f64 = 26.0;
+
 impl SearchPanel {
+    /// Down or Up among the results, the chosen one kept whole in view; Up on the first gives the keys
+    /// back to the query (RH10).
+    pub(crate) fn move_choice(&mut self, down: bool) {
+        self.chosen = match self.chosen {
+            Some(0) if !down => None,
+            c => step_choice(c, self.results.len(), down),
+        };
+        if let Some(i) = self.chosen {
+            self.bring_into_view(i);
+        }
+    }
+
+    /// Scrolls the results until result `i` is wholly in view (C-READ RD3).
+    pub(crate) fn bring_into_view(&mut self, i: usize) {
+        if self.view_h > 0.0 {
+            self.scroll = scroll_to_keep(self.scroll, i as f64 * SEARCH_ROW_H, SEARCH_ROW_H, self.view_h);
+        }
+    }
+
+    /// The results' area as drawn and clicked: under the line above them while there are results.
+    pub(crate) fn results_area(&self, body: Rect) -> Rect {
+        let r = search_split(body).1;
+        if self.results.is_empty() {
+            r
+        } else {
+            Rect::new(r.x0, r.y0 + SEARCH_LINE_H, r.x1, r.y1)
+        }
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             query: ChatField::open(FieldMode::Search, Fonts::System, Box::new(FieldClipboard::default())),
@@ -5995,10 +6861,14 @@ impl SearchPanel {
             placeholder: None,
             hint: None,
             result_layouts: Vec::new(),
+            chosen: None,
+            line_lbl: None,
+            view_h: 0.0,
         }
     }
     pub(crate) fn ensure_shaped(&mut self, shaper: &mut TextShaper, inner_w: f64) {
         if self.label.is_none() {
+            self.line_lbl = Some(shaper.shape(SEARCH_RESULTS_LINE, 600.0, 12.0));
             self.label = Some(shaper.shape("Search", 400.0, 18.0));
             self.placeholder = Some(shaper.shape(SEARCH_PLACEHOLDER, 600.0, 14.5));
             self.hint = Some(shaper.shape("\u{2191}/\u{2193} unused \u{00b7} click to open \u{00b7} Enter \u{2192} ask AI \u{00b7} Esc to close", 600.0, 12.0));
@@ -6042,6 +6912,14 @@ pub(crate) fn draw_search(scene: &mut Scene, sp: &mut SearchPanel, bounds: Rect)
     // TC5: the text-field border, seen on every fill in both themes.
     scene.stroke(&Stroke::new(1.4), Affine::IDENTITY, pal().input_border, None, &input_rr);
 
+    // RH10: while there are results, the line above them; the results under it.
+    if !sp.results.is_empty() {
+        if let Some(l) = &sp.line_lbl {
+            draw_text(scene, l, Affine::translate((results.x0 + 4.0, results.y0 + 4.0)), pal().text_dim);
+        }
+    }
+    let results = sp.results_area(body);
+
     // Results.
     scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, Affine::IDENTITY, &results);
     if sp.results.is_empty() {
@@ -6062,6 +6940,9 @@ pub(crate) fn draw_search(scene: &mut Scene, sp: &mut SearchPanel, bounds: Rect)
             }
             draw_text(scene, rl, Affine::translate((results.x0 + 8.0, ry + 6.0)), pal().text);
             scene.fill(Fill::NonZero, Affine::IDENTITY, pal().surface, None, &Rect::new(results.x0, ry + SEARCH_ROW_H - 1.0, results.x1, ry + SEARCH_ROW_H));
+            if sp.chosen == Some(i) {
+                outline_row(scene, Rect::new(results.x0, ry, results.x1, ry + SEARCH_ROW_H));
+            }
         }
     }
     scene.pop_layer();
@@ -6207,6 +7088,103 @@ pub(crate) fn bubble_style_color(style: BubbleStyle) -> Color {
         BubbleStyle::Orbit => meaning::BUBBLE_ORBIT,
         BubbleStyle::Morph => meaning::BUBBLE_MORPH,
     }
+}
+
+/// The ring the bubble strokes: its colour, its alpha and its width.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct BubbleRing {
+    pub(crate) colour: Color,
+    pub(crate) alpha: f32,
+    pub(crate) width: f64,
+}
+
+/// C-READ RD4: a style's ring in a theme, at rest (`breath` none) or at a moment of the breath while the
+/// assistant thinks (`breath` from 0 to 1). It is drawn opaque, in the style's shade for the theme; the breath is
+/// shown by its width, never by its transparency (decided by the project owner, 2026-12-09). The drawing strokes
+/// exactly this.
+pub(crate) fn bubble_ring(style: BubbleStyle, p: &crate::theme::Palette, breath: Option<f32>) -> BubbleRing {
+    let width = match breath {
+        None => 2.5,
+        Some(b) => 2.5 + 2.0 * b.clamp(0.0, 1.0) as f64,
+    };
+    BubbleRing { colour: bubble_style_color_in(style, p), alpha: 1.0, width }
+}
+
+/// C-READ RD4: a style's ring colour in a theme: the style's colour where it reaches 3:1 against each of the
+/// canvas's backgrounds behind the bubble (its base and its two lanes), else the shade of the same hue nearest to
+/// it, by lightness, that does. The art inside the ring keeps the style's own colour.
+pub(crate) fn bubble_style_color_in(style: BubbleStyle, p: &crate::theme::Palette) -> Color {
+    nearest_shade_reaching(bubble_style_color(style), &[p.base, p.lane_even, p.lane_odd], 3.0)
+}
+
+/// WCAG's relative luminance of an sRGB colour, as it is stored (8 bits a channel).
+fn relative_luminance(c: Color) -> f64 {
+    let p = c.to_rgba8();
+    let lin = |v: u8| {
+        let s = v as f64 / 255.0;
+        if s <= 0.04045 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * lin(p.r) + 0.7152 * lin(p.g) + 0.0722 * lin(p.b)
+}
+
+fn contrast_ratio(a: Color, b: Color) -> f64 {
+    let (la, lb) = (relative_luminance(a), relative_luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+/// `colour` itself if it reaches `ratio` against every one of `behind`, else the shade of its hue and saturation
+/// (HSL) whose lightness is nearest to its own and reaches it; `colour` when none does.
+fn nearest_shade_reaching(colour: Color, behind: &[Color], ratio: f64) -> Color {
+    let reaches = |c: Color| behind.iter().all(|b| contrast_ratio(c, *b) >= ratio);
+    if reaches(colour) {
+        return colour;
+    }
+    let p = colour.to_rgba8();
+    let (r, g, b) = (p.r as f64 / 255.0, p.g as f64 / 255.0, p.b as f64 / 255.0);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let l = (max + min) / 2.0;
+    let d = max - min;
+    let s = if d == 0.0 { 0.0 } else { d / (1.0 - (2.0 * l - 1.0).abs()) };
+    let h = if d == 0.0 {
+        0.0
+    } else if max == r {
+        60.0 * (((g - b) / d).rem_euclid(6.0))
+    } else if max == g {
+        60.0 * ((b - r) / d + 2.0)
+    } else {
+        60.0 * ((r - g) / d + 4.0)
+    };
+    let from_hsl = |l: f64| {
+        let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
+        let x = c * (1.0 - ((h / 60.0).rem_euclid(2.0) - 1.0).abs());
+        let m = l - c / 2.0;
+        let (r1, g1, b1) = match (h / 60.0) as u32 {
+            0 => (c, x, 0.0),
+            1 => (x, c, 0.0),
+            2 => (0.0, c, x),
+            3 => (0.0, x, c),
+            4 => (x, 0.0, c),
+            _ => (c, 0.0, x),
+        };
+        let to8 = |v: f64| ((v + m).clamp(0.0, 1.0) * 255.0).round() as u8;
+        Color::from_rgb8(to8(r1), to8(g1), to8(b1))
+    };
+    for step in 1..=200 {
+        let delta = step as f64 * 0.005;
+        for candidate in [l - delta, l + delta] {
+            if (0.0..=1.0).contains(&candidate) {
+                let c = from_hsl(candidate);
+                if reaches(c) {
+                    return c;
+                }
+            }
+        }
+    }
+    colour
 }
 
 pub(crate) fn draw_bubble_style(scene: &mut Scene, style: BubbleStyle, c: Point, r: f64, accent: Color, on: Color) {
@@ -6382,5 +7360,52 @@ pub(crate) fn draw_bubble_picker(scene: &mut Scene, shaper: &mut TextShaper, cur
     };
     if let Some(r) = focused {
         scene.stroke(&Stroke::new(2.0), Affine::IDENTITY, pal().text, None, &RoundedRect::from_rect(r.inflate(3.0, 3.0), 9.0));
+    }
+}
+
+#[cfg(test)]
+mod bubble_ring_tests {
+    use super::*;
+    use crate::theme::Palette;
+
+    const STYLES: [BubbleStyle; 9] = [
+        BubbleStyle::Icon,
+        BubbleStyle::Wave,
+        BubbleStyle::Spin,
+        BubbleStyle::Pulse,
+        BubbleStyle::Blink,
+        BubbleStyle::Rings,
+        BubbleStyle::Matrix,
+        BubbleStyle::Orbit,
+        BubbleStyle::Morph,
+    ];
+
+    #[test]
+    fn each_styles_ring_reaches_3_to_1_on_the_canvas_and_is_opaque_at_every_breath() {
+        for (theme, p) in [("dark", Palette::dark()), ("light", Palette::light())] {
+            for s in STYLES {
+                for breath in [None, Some(0.0), Some(0.5), Some(1.0)] {
+                    let ring = bubble_ring(s, &p, breath);
+                    assert_eq!(ring.alpha, 1.0, "{theme}, {s:?}: the ring is drawn opaque");
+                    for bg in [p.base, p.lane_even, p.lane_odd] {
+                        let r = contrast_ratio(ring.colour, bg);
+                        assert!(r >= 3.0, "{theme}, {s:?}: {r:.2}:1");
+                    }
+                }
+                let reached = [p.base, p.lane_even, p.lane_odd].iter().all(|bg| contrast_ratio(bubble_style_color(s), *bg) >= 3.0);
+                if reached {
+                    assert_eq!(bubble_style_color_in(s, &p).to_rgba8(), bubble_style_color(s).to_rgba8(), "{theme}, {s:?} keeps its colour");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_breath_is_shown_by_the_width() {
+        let p = Palette::dark();
+        let rest = bubble_ring(BubbleStyle::Wave, &p, None);
+        let full = bubble_ring(BubbleStyle::Wave, &p, Some(1.0));
+        assert!(full.width > rest.width);
+        assert_eq!(full.colour.to_rgba8(), rest.colour.to_rgba8());
     }
 }

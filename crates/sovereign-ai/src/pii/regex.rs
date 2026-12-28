@@ -1,6 +1,6 @@
 //! Regex stage of the PII pipeline.
 //!
-//! Thin adapter over [`sovereign_skills::skills::pii_detector::detect_extended`].
+//! Thin adapter over [`sovereign_skills::skills::pii_detector::detect_with_written_phones`].
 //! The skills layer keeps the regex strings (and their tests, and the
 //! `RedactorSkill` consumer) in one place; this module just maps the
 //! string-tagged [`PiiFinding`] kinds to the typed [`PiiKind`] enum used
@@ -8,7 +8,7 @@
 //! defensive choice; a fresh string-tag in `sovereign-skills` should always
 //! land here with a matching `PiiKind` before it reaches users.
 
-use sovereign_skills::skills::pii_detector::{detect_extended, PiiFinding};
+use sovereign_skills::skills::pii_detector::{detect_with_written_phones, PiiFinding};
 
 use super::{Finding, Locale, PiiKind};
 
@@ -17,11 +17,12 @@ use super::{Finding, Locale, PiiKind};
 /// Findings come back sorted by start offset and de-overlapped, matching
 /// `detect_extended`'s contract.
 pub fn regex_stage(text: &str, locale: Locale) -> Vec<Finding> {
-    detect_extended(text, locale)
-        .into_iter()
-        .filter_map(typed_finding_from)
-        .collect()
+    // C-PHONE: the patterns, and the written forms the phone pattern misses (PH1, PH3).
+    detect_with_written_phones(text, locale).into_iter().filter_map(typed_finding_from).collect()
 }
+
+/// C-PHONE PH2: the spans of a text given to the phone library.
+pub use super::phone::phone_candidates;
 
 fn typed_finding_from(raw: PiiFinding) -> Option<Finding> {
     let kind = match raw.kind {

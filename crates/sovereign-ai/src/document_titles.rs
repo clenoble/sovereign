@@ -59,8 +59,8 @@ impl std::fmt::Display for Unresolved {
 /// The documents it returns are **as stored**; a reply shows their titles as
 /// shown ([`Named::shown`], [`shown_title`]). A value is compared with a record's value
 /// ignoring case and surrounding spaces, as a title is; without a key the
-/// second form is silent (the Fable maille, by delegation of Céline,
-/// 2026-11-17).
+/// second form is silent (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project
+/// owner (2026-11-14)).
 ///
 /// The callers go through [`resolve_document_or_explain`], which shares this
 /// body ([`forms_with_records`]) and keeps the records it read to show the

@@ -1,8 +1,8 @@
 //! Login errors say what failed, in the app (spec ch. 07, « Login errors say what failed —
-//! contract (LE) », LE2, LE4, and LE5 for the words). Specified 2026-11-19 (Céline, through the
-//! Fable maille). Written before the code, by another author: whoever implements the contract
-//! makes these pass without editing this file; a test that looks wrong is reported, not worked
-//! around.
+//! contract (LE) », LE2, LE4, and LE5 for the words). Specified 2026-11-19 (the project owner,
+//! through Claude Fable 5.2). Written before the code, by another author: whoever implements the
+//! contract makes these pass without editing this file; a test that looks wrong is reported, not
+//! worked around.
 //!
 //! The login command runs for real, as in `lot1_onboarding_tests` (whose harness it shares): an
 //! `AppState` over a temporary profile, a real `auth.store` written there, damaged on disk where a

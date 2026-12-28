@@ -2,7 +2,7 @@
 //! when it is clicked. Found while the canary step was being masked: the button is drawn
 //! inside its field's rectangle, and `hit_test` tested the field first, so a click on
 //! "show" focused the field and the reveal was unreachable, on every masked step, since
-//! the wizard was first drawn (a9af2ff, 2026-06-22). Written by PANDA2 (contract author);
+//! the wizard was first drawn (a9af2ff, 2026-06-22). Written by the contract's author;
 //! the implementer does not edit it.
 
 use super::*;

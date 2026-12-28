@@ -364,7 +364,7 @@ impl EncryptedGraphDB {
     /// How many rows this store has met and could not decrypt since it was
     /// opened, over every read (lists and gets, every entity type): the rows
     /// a listing skips (DB-M1) are counted here, never lost (C-AREA, open vs
-    /// write; claude-coord from-fable-2nde-position/0017 §1). Under C-AREA a
+    /// write). Under C-AREA a
     /// session's store holds only its own rows, so this is zero.
     ///
     /// Counted at the one decryption every read goes through: a row is
@@ -636,6 +636,11 @@ impl EncryptedGraphDB {
         if let (Some(url_ct), Some(nonce)) = (rec.via_url.take(), rec.via_url_nonce.take()) {
             rec.via_url = Some(self.decrypt_with(&self.share_records_key_db, &id, &url_ct, &nonce).await?);
         }
+        // The address of a recipient no contact holds (C-SEND SN8), sealed as `via_url` is; its key
+        // is the record's own, under a name of its own.
+        if let (Some(ct), Some(nonce)) = (rec.to_address.take(), rec.to_address_nonce.take()) {
+            rec.to_address = Some(self.decrypt_with(&self.share_records_key_db, &address_key_name(&id), &ct, &nonce).await?);
+        }
         Ok(rec)
     }
 
@@ -704,6 +709,12 @@ impl EncryptedGraphDB {
         }
         Ok(had)
     }
+}
+
+/// The name a share record's recipient address is sealed under: its own key, beside the one its
+/// `via_url` uses (C-SEND SN8).
+fn address_key_name(record_id: &str) -> String {
+    format!("{record_id}#to_address")
 }
 
 #[async_trait]
@@ -1801,21 +1812,31 @@ impl GraphDB for EncryptedGraphDB {
         // afterward (the DB-assigned ID is needed to mint the per-record key).
         // H-db2: blank it before the raw insert so the URL never lands plaintext.
         let plain_url = record.via_url.clone();
+        let plain_address = record.to_address.clone();
         let mut blanked = record;
         blanked.via_url = blanked.via_url.as_ref().map(|_| String::new());
+        blanked.to_address = blanked.to_address.as_ref().map(|_| String::new());
         let mut created = self.inner.create_share_record(blanked).await?;
 
+        let id = created.id.as_ref()
+            .map(|t| crate::schema::thing_to_raw(t))
+            .unwrap_or_default();
         if let Some(url) = &plain_url {
-            let id = created.id.as_ref()
-                .map(|t| crate::schema::thing_to_raw(t))
-                .unwrap_or_default();
             let (url_ct, url_nonce) = self.encrypt_with(
                 &self.share_records_key_db, &id, url.as_bytes(),
             ).await?;
             self.inner.set_share_record_via_url_encryption(&id, &url_ct, &url_nonce).await?;
         }
+        if let Some(address) = &plain_address {
+            let (ct, nonce) = self.encrypt_with(
+                &self.share_records_key_db, &address_key_name(&id), address.as_bytes(),
+            ).await?;
+            self.inner.set_share_record_to_address_encryption(&id, &ct, &nonce).await?;
+        }
 
         created.via_url = plain_url;
+        created.to_address = plain_address;
+        created.to_address_nonce = None;
         Ok(created)
     }
 
@@ -1844,6 +1865,15 @@ impl GraphDB for EncryptedGraphDB {
         via_url_nonce: &str,
     ) -> DbResult<()> {
         self.inner.set_share_record_via_url_encryption(id, via_url_ciphertext, via_url_nonce).await
+    }
+
+    async fn set_share_record_to_address_encryption(
+        &self,
+        id: &str,
+        to_address_ciphertext: &str,
+        to_address_nonce: &str,
+    ) -> DbResult<()> {
+        self.inner.set_share_record_to_address_encryption(id, to_address_ciphertext, to_address_nonce).await
     }
 
     async fn update_pii_record_sources(
@@ -2024,8 +2054,11 @@ impl GraphDB for EncryptedGraphDB {
         let id = record
             .id_string()
             .ok_or_else(|| DbError::Query("create_share_record_with_id: id unset".into()))?;
+        let plain_address = record.to_address.clone();
         let mut blanked = record;
         blanked.via_url = blanked.via_url.as_ref().map(|_| String::new());
+        blanked.to_address = blanked.to_address.as_ref().map(|_| String::new());
+        blanked.to_address_nonce = None;
         let inserted = self.inner.create_share_record_with_id(blanked).await?;
         if !inserted {
             return Ok(false);
@@ -2036,6 +2069,14 @@ impl GraphDB for EncryptedGraphDB {
                 .await?;
             self.inner
                 .set_share_record_via_url_encryption(&id, &url_ct, &url_nonce)
+                .await?;
+        }
+        if let Some(address) = plain_address {
+            let (ct, nonce) = self
+                .encrypt_with(&self.share_records_key_db, &address_key_name(&id), address.as_bytes())
+                .await?;
+            self.inner
+                .set_share_record_to_address_encryption(&id, &ct, &nonce)
                 .await?;
         }
         Ok(true)
@@ -2355,8 +2396,8 @@ impl GraphDB for EncryptedGraphDB {
         self.inner.list_purge_markers().await
     }
 
-    // Store records are sealed (C-DOC adoption step 6, M8; PANDA2's second
-    // position, claude-coord from-windows/0113): the one-time migration's
+    // Store records are sealed (C-DOC adoption step 6, M8; a second reader's
+    // finding): the one-time migration's
     // record says how many documents the persona had, which is owed to whoever
     // holds the key, not to whoever holds the disk. Unlike a purge marker it is
     // read only after unlock, so the keys are there.
@@ -3303,6 +3344,9 @@ mod tests {
             shared_at: chrono::Utc::now(),
             channel: ShareChannel::Web,
             via_url_nonce: None,
+            to_address: None,
+            to_address_nonce: None,
+            not_confirmed: false,
         };
         let created = edb.create_share_record(rec).await.unwrap();
         let id = created.id_string().unwrap();
@@ -3330,6 +3374,9 @@ mod tests {
             shared_at: chrono::Utc::now(),
             channel: ShareChannel::Email,
             via_url_nonce: None,
+            to_address: None,
+            to_address_nonce: None,
+            not_confirmed: false,
         };
         let created = edb.create_share_record(rec).await.unwrap();
         let id = created.id_string().unwrap();

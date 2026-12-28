@@ -244,8 +244,8 @@ pub async fn merged_into_name<D: GraphDB + ?Sized>(db: &D, thread: &Thread) -> S
     }
 }
 
-/// C-MERGE MG3, the words (the Fable maille, by delegation of Céline,
-/// 2026-11-17): an ended thread with no live end.
+/// C-MERGE MG3, the words (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project
+/// owner (2026-11-14)): an ended thread with no live end.
 pub fn no_live_end_words(name: &str, target: &str) -> String {
     format!("'{name}' has ended (merged into '{target}'), and no live thread takes its place. Nothing was changed.")
 }

@@ -243,7 +243,7 @@ fn su3_the_app_s_stop_path_starts_no_node() {
     assert!(emitters > 0, "nothing emits the `sync-stopped` event");
 }
 
-// DEL-0019 (the Fable maille, by delegation of Céline): the three commands that need the node answer, when no node runs, through `AppState::node_refusal`: the stop's notice while sync is stopped, their own sentence (still passed to it) when sync was never started.
+// DEL-0019 (Decision made by Claude Fable 5.2, based on principles set by the project owner (2026-11-14)): the three commands that need the node answer, when no node runs, through `AppState::node_refusal`: the stop's notice while sync is stopped, their own sentence (still passed to it) when sync was never started.
 #[test]
 fn del0019_the_app_s_node_refusals_go_through_the_stop_s_notice() {
     let places = [

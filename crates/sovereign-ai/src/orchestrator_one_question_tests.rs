@@ -2,9 +2,9 @@
 //!
 //! - **Céline, 2026-11-19:** « toute fenêtre avec auto-résolution après délai doit être au-dessus. Si jamais deux de
 //!   ces fenêtres sont déclenchées en même temps, la 2eme attend la fin de la première pour apparaître ».
-//! - **Where it is held,** the orchestrator, by one lock for the two kinds of question: the Fable maille, by
-//!   delegation of Céline (2026-11-14), the same day, on WSL's and the laptop's reading that two turns can run at
-//!   once in the shell.
+//! - **Where it is held,** the orchestrator, by one lock for the two kinds of question: Decision made by Claude
+//!   Fable 5.2 (2026-11-19), based on principles set by the project owner (2026-11-14), on two readings that found
+//!   two turns can run at once in the shell.
 //!
 //! **The two kinds:** the action confirmation (`ActionProposed`, answered on the decision channel) and the injection
 //! gate's choice (`InjectionDecisionRequested`, answered on its own channel). Two turns are two tasks, each asking one

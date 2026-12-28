@@ -15,8 +15,8 @@
 	import NameDialog from './NameDialog.svelte';
 
 	let menuOpen = $state(false);
-	// C-MERGE MG3: no « + » on an ended thread's lane (the Fable maille, by
-	// delegation of Céline, 2026-11-17).
+	// C-MERGE MG3: no « + » on an ended thread's lane (decision made by Claude Fable 5.2 (2026-11-17), based on
+	// principles set by the project owner (2026-11-14)).
 	let onEndedLane = $derived.by(() => {
 		const id = currentLaneThreadId();
 		const t = id ? canvas.threads.find((x) => x.id === id) : undefined;
@@ -96,7 +96,7 @@
 			else await createThread(name, '');
 		} catch (e) {
 			console.error(a.kind === 'document' ? 'createDocument failed' : 'createThread failed', e);
-			return `Couldn't create ${a.kind}: ${e instanceof Error ? e.message : e}`;
+			return `Couldn't create the ${a.kind}. Nothing was created.`;
 		}
 		await endAsking();
 		try {

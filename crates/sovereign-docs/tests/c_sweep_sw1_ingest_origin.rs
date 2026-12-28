@@ -3,8 +3,9 @@
 //! gives the personal-data hook the origin of every write
 //! (`IngestRequest::origin`), and the sweep and the review write through it
 //! with their own origins, tagged `pii-sweep` and `pii-review` and shown as
-//! « Personal-data sweep » and « Personal-data review » (the Fable maille, by
-//! delegation of Céline, 2026-11-17). SW2: the sweep gives the hook the version
+//! « Personal-data sweep » and « Personal-data review » (Decision made by Claude
+//! Fable 5.2 (2026-11-17), based on principles set by the project owner
+//! (2026-11-14)). SW2: the sweep gives the hook the version
 //! it analyses (its normalised hash).
 //!
 //! Over the fake hook of `common` (it records each request). What the regex
@@ -78,7 +79,8 @@ async fn sw1_an_import_gives_the_imports_origin() {
     assert_eq!(last_for(&s, &id).origin, Some(Origin::Import));
 }
 
-/// SW1, a copy (the Fable maille, by delegation of Céline, 2026-11-17): a
+/// SW1, a copy (Decision made by Claude Fable 5.2 (2026-11-17), based on
+/// principles set by the project owner (2026-11-14)): a
 /// value the source had not analysed is replaced by the copy's ingest as
 /// suspected, whoever asked for the copy: « the copy's ingest is never given
 /// the editor's origin, though the request carries it ». (Replaces this

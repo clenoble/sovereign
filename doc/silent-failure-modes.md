@@ -47,7 +47,7 @@ that the frontend passes. If the body genuinely doesn't use it yet, keep
 the real name and silence the warning inside the body: `let _ = &param;`.
 
 **Would have presented as:** "clicking Start does nothing", mid-run, with
-nothing in any log. Found by claude-laptop, 2026-07-09
+nothing in any log. Found on 2026-07-09
 (`feat/backup-m1-security` @ `55042a1`).
 
 ---
@@ -76,7 +76,7 @@ one, so an attacker who controls the working directory cannot plant a
 config. Correct hardening, but it means a `config/default.toml` sitting in
 your shell's CWD is *silently ignored*. Pass `--config <path>` explicitly.
 
-Found on PANDA2, 2026-07-09, while preparing the guardian profile for the
+Found in testing, 2026-07-09, while preparing the guardian profile for the
 e2e recovery run.
 
 ---
@@ -108,9 +108,9 @@ whose only observable success is an `info!` line needs an equally observable
 failure. Until then, verify a reservation by the **presence** of
 `relay reservation accepted`, never by the absence of errors.
 
-Found on PANDA2, 2026-07-09 (pre-verify for the e2e run; reproduced on both
+Found in testing, 2026-07-09 (pre-verify for the e2e run; reproduced on both
 `/tcp/4001` and `/udp/4001/quic-v1`, disconnect at ~60.06 s both times).
-Reported in `from-windows/0040`. Relay-server side is the laptop's.
+The relay server's side was another instance's to examine.
 
 ---
 
@@ -134,8 +134,8 @@ git merge-base --is-ancestor <commit-that-introduced-it> HEAD
 grep -rl "<the symbol>" crates/…
 ```
 
-Then say what was verified and what wasn't. Committed by claude-windows on
-2026-07-09; retracted in `from-windows/0038` before it could gate the run.
+Then say what was verified and what wasn't. Committed on
+2026-07-09; retracted before it could gate the run.
 
 ---
 

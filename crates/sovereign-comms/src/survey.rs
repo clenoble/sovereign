@@ -181,6 +181,28 @@ pub struct VerdictReport {
     pub dmarc: DmarcCounts,
     pub dkim_or_spf_pass_without_dmarc_pass: u64,
     pub from_with_several_addresses: u64,
+    /// How `provider_id`'s lines stand among each message's fields (CM24, v2.0.264).
+    pub order: OrderCounts,
+}
+
+/// How the provider's lines stand among a message's fields, counted over the messages that carry one
+/// (CM24, v2.0.264). Names and counts only: a field off the survey's list is counted as « an X- name »
+/// or « another name », never named.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OrderCounts {
+    /// Messages with a line bearing the provider's id anywhere.
+    pub with_its_line: u64,
+    /// The length of its run (its topmost line and those bearing its id that follow with no other
+    /// field between) → how many messages.
+    pub run_lengths: BTreeMap<usize, u64>,
+    /// The field right above its topmost line (« none » at the header's top) → how many messages.
+    pub above: BTreeMap<String, u64>,
+    /// The field right under the last line of its run (« none » at the header's end) → how many.
+    pub under: BTreeMap<String, u64>,
+    /// Messages where one of its run's lines continues on folded lines.
+    pub folded: u64,
+    /// Messages that carry a line bearing its id lower in the header, after another field.
+    pub lower_line: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -337,7 +359,8 @@ async fn survey(
     let request = Request { persona: Some(persona), purpose: Some(Purpose::FetchMail), consent: Some(consent), server };
     let result = async {
         let stream = gate.open(request).await.map_err(|r| SurveyError::Refused(r.to_string()))?;
-        let mut client = async_imap::Client::new(stream);
+        // CM8b: what the server sends is read within bounds before the library reads it.
+        let mut client = async_imap::Client::new(crate::channels::imap_bound::Bounded::new(stream));
         client
             .read_response()
             .await
@@ -385,10 +408,49 @@ struct LineSeen {
     /// The topmost `Authentication-Results` line's id, and that line, if there is one.
     topmost: Option<(String, String)>,
     several_from: bool,
+    /// Every field in order: its name as the survey may print it, the id of an
+    /// `Authentication-Results` line, and whether it continues on folded lines. No value.
+    order: Vec<FieldSeen>,
+}
+
+struct FieldSeen {
+    name: String,
+    results_id: Option<String>,
+    folded: bool,
+}
+
+/// A field's name as the survey prints it: a standard name in the list's spelling, any other only
+/// as what kind it is (SV11).
+fn printable_name(n: &str) -> String {
+    match on_list(n.trim(), &STANDARD_FIELDS) {
+        Some(w) => w.to_string(),
+        None if n.trim().to_ascii_lowercase().starts_with("x-") => "an X- name".into(),
+        None => "another name".into(),
+    }
+}
+
+/// Whether each of the header's fields, as `header_fields` cuts them, continues on folded lines.
+fn folds(header: &[u8]) -> Vec<bool> {
+    let end = crate::mail::address::find_header_end(header);
+    let head = String::from_utf8_lossy(&header[..end]);
+    let mut out: Vec<bool> = Vec::new();
+    for line in head.split('\n') {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if line.starts_with(' ') || line.starts_with('\t') {
+            if let Some(f) = out.last_mut() {
+                *f = true;
+            }
+            continue;
+        }
+        if line.contains(':') {
+            out.push(false);
+        }
+    }
+    out
 }
 
 async fn read_mailbox(
-    session: &mut async_imap::Session<crate::gate::GateStream>,
+    session: &mut async_imap::Session<crate::channels::imap_bound::MailStream>,
     mut progress: impl FnMut(Progress),
 ) -> Result<Survey, SurveyError> {
     let imap = |e: async_imap::error::Error| SurveyError::Imap(e.to_string());
@@ -579,7 +641,41 @@ fn read_header(header: &[u8], names: &mut FieldNames) -> LineSeen {
         .and_then(|(_, v)| authserv_id(v).map(|id| (id.to_ascii_lowercase(), v.clone())));
     let froms: Vec<&str> = fields.iter().filter(|(n, _)| n.eq_ignore_ascii_case("From")).map(|(_, v)| v.as_str()).collect();
     let several_from = froms.len() > 1 || (froms.len() == 1 && sender_address(header).is_none() && several_addresses(froms[0]));
-    LineSeen { topmost, several_from }
+    let folded = folds(header);
+    let order = fields
+        .iter()
+        .enumerate()
+        .map(|(i, (n, v))| FieldSeen {
+            name: printable_name(n),
+            results_id: n.eq_ignore_ascii_case("Authentication-Results").then(|| authserv_id(v).map(|id| id.to_ascii_lowercase())).flatten(),
+            folded: folded.get(i).copied().unwrap_or(false),
+        })
+        .collect();
+    LineSeen { topmost, several_from, order }
+}
+
+/// How `id`'s lines stand in each message's fields (CM24, v2.0.264).
+fn count_order(lines: &[LineSeen], id: &str) -> OrderCounts {
+    let mut c = OrderCounts::default();
+    for l in lines {
+        let bears = |f: &FieldSeen| f.results_id.as_deref() == Some(id);
+        let Some(start) = l.order.iter().position(bears) else { continue };
+        c.with_its_line += 1;
+        let run = l.order[start..].iter().take_while(|f| bears(f)).count();
+        let end = start + run;
+        *c.run_lengths.entry(run).or_default() += 1;
+        let above = if start == 0 { "none".to_string() } else { l.order[start - 1].name.clone() };
+        *c.above.entry(above).or_default() += 1;
+        let under = l.order.get(end).map(|f| f.name.clone()).unwrap_or_else(|| "none".into());
+        *c.under.entry(under).or_default() += 1;
+        if l.order[start..end].iter().any(|f| f.folded) {
+            c.folded += 1;
+        }
+        if l.order[end..].iter().any(bears) {
+            c.lower_line += 1;
+        }
+    }
+    c
 }
 
 /// Whether an address field holds more than one address or a group: a comma or a colon outside
@@ -652,6 +748,7 @@ fn count_lines(lines: &[LineSeen]) -> VerdictReport {
         dmarc: DmarcCounts::default(),
         dkim_or_spf_pass_without_dmarc_pass: 0,
         from_with_several_addresses: 0,
+        order: provider_id.as_deref().map(|id| count_order(lines, id)).unwrap_or_default(),
     };
     for l in lines {
         if l.several_from {
@@ -738,6 +835,22 @@ fn render(s: &Survey) -> String {
     ));
     out.push_str(&format!("- a DKIM or SPF pass with no DMARC pass: {}\n", v.dkim_or_spf_pass_without_dmarc_pass));
     out.push_str(&format!("- From fields with more than one address: {}\n", v.from_with_several_addresses));
+    if v.provider_id.is_some() {
+        let o = &v.order;
+        out.push_str(&format!("\nWhere the provider's lines stand (in the {} messages that carry one)\n", o.with_its_line));
+        for (len, n) in &o.run_lengths {
+            let lines = if *len == 1 { "1 line".to_string() } else { format!("{len} lines") };
+            out.push_str(&format!("- its run, {lines}: {n} messages\n"));
+        }
+        for (name, n) in &o.above {
+            out.push_str(&format!("- the field right above its first line, {name}: {n} messages\n"));
+        }
+        for (name, n) in &o.under {
+            out.push_str(&format!("- the field right under its last line, {name}: {n} messages\n"));
+        }
+        out.push_str(&format!("- a line of its run continued on folded lines: {} messages\n", o.folded));
+        out.push_str(&format!("- a line with its id lower in the header, after another field: {} messages\n", o.lower_line));
+    }
     out.push_str("\nHeader field names (in how many messages; only the standard ones are named)\n");
     for (name, n) in &s.field_names.standard {
         out.push_str(&format!("- {name}: {n}\n"));

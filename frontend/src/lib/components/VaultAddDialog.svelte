@@ -54,7 +54,8 @@
 			await refreshPiiRecords();
 			onClose();
 		} catch (e) {
-			error = String(e);
+			console.error('vault add failed:', e);
+			error = "The secret couldn't be saved.";
 		} finally {
 			submitting = false;
 		}

@@ -1,5 +1,5 @@
 //! v0.0.12 assistant lot, amendment S6 (`doc/plans/V0012-lot-assistant.md`,
-//! "Amendment after PANDA2's second position", claude-coord 0160): **a prompt
+//! its amendment after a second reading): **a prompt
 //! longer than the batch is decoded in chunks.**
 //!
 //! Found on the real backend: `LlamaCppBackend::generate` put the whole prompt

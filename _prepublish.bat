@@ -149,7 +149,7 @@ set "STEP=7/9 frontend: npx vitest run"
 echo. & echo === %STEP%
 pushd frontend
 REM Always npm ci: the gate tests the committed lock, never a node_modules
-REM left by an earlier install (WSL 0024; Celine, 2026-10-28).
+REM left by an earlier install (found on the Linux build; Celine, 2026-10-28).
 call npm ci
 if %errorlevel% neq 0 goto :fail_popd
 call npx vitest run

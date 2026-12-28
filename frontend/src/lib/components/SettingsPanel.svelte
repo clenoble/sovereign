@@ -125,7 +125,8 @@
 		try {
 			trustEntries = await getTrustEntries();
 		} catch (e) {
-			error = String(e);
+			console.error('get_trust_entries failed:', e);
+			error = "The learned trust couldn't be read.";
 		}
 		trustLoading = false;
 	}
@@ -145,7 +146,8 @@
 			signalEnabled = cfg.signal_configured;
 			signalPhone = cfg.signal_phone;
 		} catch (e) {
-			error = String(e);
+			console.error('comms config read failed:', e);
+			error = "The messaging settings couldn't be read.";
 		}
 		commsLoading = false;
 	}
@@ -156,7 +158,8 @@
 			await resetTrustAction(action);
 			await loadTrust();
 		} catch (e) {
-			error = String(e);
+			console.error('reset_trust_action failed:', e);
+			error = "The trust couldn't be reset.";
 		}
 	}
 
@@ -166,7 +169,8 @@
 			await resetTrustAll();
 			await loadTrust();
 		} catch (e) {
-			error = String(e);
+			console.error('reset_trust_all failed:', e);
+			error = "The trust couldn't be reset.";
 		}
 	}
 
@@ -190,7 +194,8 @@
 			commsSaveStatus = 'Saved successfully';
 			setTimeout(() => { commsSaveStatus = ''; }, 3000);
 		} catch (e) {
-			error = String(e);
+			console.error('save_comms_config failed:', e);
+			error = "The messaging settings couldn't be saved.";
 		}
 		commsSaving = false;
 	}
@@ -203,7 +208,8 @@
 			applyProfile(profile);
 			applyConfig(config);
 		} catch (e) {
-			error = String(e);
+			console.error('profile read failed:', e);
+			error = "The profile couldn't be read.";
 		}
 		loading = false;
 	}
@@ -241,7 +247,8 @@
 			localPeerId = pid;
 			p2pSettings = settings;
 		} catch (e) {
-			error = String(e);
+			console.error('devices read failed:', e);
+			error = "The paired devices couldn't be read.";
 		}
 		devicesLoading = false;
 	}
@@ -256,7 +263,8 @@
 			setMode(docId, 'history');
 			await loadCommits(docId);
 		} catch (e) {
-			error = String(e);
+			console.error('history open failed:', e);
+			error = "The document's history couldn't be opened.";
 		}
 	}
 
@@ -266,7 +274,8 @@
 			await forgetPairedDevice(peerId);
 			await loadDevices();
 		} catch (e) {
-			error = String(e);
+			console.error('forget_paired_device failed:', e);
+			error = "The device couldn't be forgotten.";
 		}
 	}
 
@@ -276,7 +285,8 @@
 		try {
 			await triggerSyncNow();
 		} catch (e) {
-			error = String(e);
+			console.error('trigger_sync_now failed:', e);
+			error = "Sync couldn't start.";
 		}
 		syncing = false;
 	}
@@ -304,7 +314,8 @@
 			app.aiName = nickname.trim() || designation.trim() || 'AI';
 			await saveProfile(data);
 		} catch (e) {
-			error = String(e);
+			console.error('save_profile failed:', e);
+			error = "The profile couldn't be saved.";
 		}
 		saving = false;
 	}

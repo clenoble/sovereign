@@ -171,6 +171,84 @@ fn single_address(field: &str) -> Option<String> {
     mailbox(&toks)
 }
 
+/// The addresses of one field of a message (`To`, for one), each normalised, as
+/// [`recipient_addresses`] reads each of its fields.
+pub(crate) fn field_addresses(raw: &[u8], name: &str) -> Vec<String> {
+    let top = super::fields::top(raw);
+    top.within(name).map(list_addresses).unwrap_or_default()
+}
+
+/// The mailboxes of one address field's value, a group's members included; a mailbox that holds no
+/// address is left out. At most a hundred (CM8, v2.0.221).
+fn list_addresses(value: &str) -> Vec<String> {
+    let Some(toks) = tokens(value) else { return Vec::new() };
+    let mut field: Vec<String> = Vec::new();
+    let mut piece: Vec<Tok> = Vec::new();
+    for t in toks {
+        match t {
+            // A group's name ends at its colon; its members follow, to its semicolon.
+            Tok::Special(':') => piece.clear(),
+            Tok::Special(',') | Tok::Special(';') => {
+                field.extend(mailbox(&piece));
+                piece.clear();
+            }
+            t => piece.push(t),
+        }
+    }
+    field.extend(mailbox(&piece));
+    field.truncate(super::fields::MAX_ADDRESSES);
+    field
+}
+
+/// The addresses of a field she wrote, « To » or « Cc » (ch. 13, C-SEND SN5), read by the same
+/// rules as a received message's: one mailbox between two commas (or semicolons, as some programs
+/// write them), each read whole or refused. Normalised as CM14 does; a name written with an address
+/// is not kept. `Err` names the first mailbox, as she wrote it, that holds no address read whole.
+pub(crate) fn written_addresses(field: &str) -> Result<Vec<String>, String> {
+    Ok(written_mailboxes(field)?.into_iter().map(|(_, a)| a).collect())
+}
+
+/// As [`written_addresses`], each address with the mailbox as she wrote it, its name included.
+pub(crate) fn written_mailboxes(field: &str) -> Result<Vec<(String, String)>, String> {
+    let mut out = Vec::new();
+    for piece in split_mailboxes(field) {
+        let piece = piece.trim();
+        if piece.is_empty() {
+            continue;
+        }
+        match tokens(piece).as_deref().and_then(mailbox) {
+            Some(a) => out.push((piece.to_string(), a)),
+            None => return Err(piece.to_string()),
+        }
+    }
+    Ok(out)
+}
+
+/// A field cut at its commas and semicolons, those inside a quoted string or a comment kept.
+fn split_mailboxes(field: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let (mut start, mut quoted, mut depth, mut escaped) = (0usize, false, 0usize, false);
+    for (i, c) in field.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match c {
+            '\\' if quoted || depth > 0 => escaped = true,
+            '"' if depth == 0 => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted && depth > 0 => depth -= 1,
+            ',' | ';' if !quoted && depth == 0 => {
+                out.push(&field[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(&field[start..]);
+    out
+}
+
 /// Every address of the message's `To`, `Cc` and `Bcc` fields, each normalised: one per mailbox, a
 /// group's members included, a mailbox that holds no address left out. Read only for her own mail,
 /// to know whom she addressed (CM18: addressing someone in copy is a deliberate act too).
@@ -179,25 +257,9 @@ pub(crate) fn recipient_addresses(raw: &[u8]) -> Vec<String> {
     let top = super::fields::top(raw);
     // The first occurrence of each field, whatever its length; past its bound it gives no address,
     // and no later occurrence takes its place (CM8, v2.0.224).
+    // At most a hundred addresses read from each field (CM8, v2.0.221).
     for value in ["To", "Cc", "Bcc"].into_iter().filter_map(|name| top.within(name)) {
-        let Some(toks) = tokens(value) else { continue };
-        // At most a hundred addresses read from each field (CM8, v2.0.221).
-        let mut field: Vec<String> = Vec::new();
-        let mut piece: Vec<Tok> = Vec::new();
-        for t in toks {
-            match t {
-                // A group's name ends at its colon; its members follow, to its semicolon.
-                Tok::Special(':') => piece.clear(),
-                Tok::Special(',') | Tok::Special(';') => {
-                    field.extend(mailbox(&piece));
-                    piece.clear();
-                }
-                t => piece.push(t),
-            }
-        }
-        field.extend(mailbox(&piece));
-        field.truncate(super::fields::MAX_ADDRESSES);
-        out.extend(field);
+        out.extend(list_addresses(value));
     }
     out
 }
@@ -333,16 +395,21 @@ pub fn verdict_by(raw: &[u8], provider: Option<&ProviderIdentifier>) -> Verdict 
     let Some(provider) = provider else { return Verdict::NotVerified };
     let Some(address) = sender_address(raw) else { return Verdict::NotVerified };
     let Some((_, from_domain)) = address.rsplit_once('@') else { return Verdict::NotVerified };
-    // First, which lines are the provider's, whatever their length (CM24, v2.0.241): the topmost
-    // `Authentication-Results` line bearing its identifier (known from the line's first item, read
-    // within a small bound), and the lines of that field bearing it that follow with no other field
-    // between them. The first field that is anything else ends them; nothing below is read.
+    // First, which lines are the provider's, whatever their length (CM24, v2.0.241, v2.0.296): the
+    // topmost `Authentication-Results` field of the whole header, if it bears the provider's identifier
+    // (known from the line's first item, read within a small bound), and the lines of that field
+    // bearing it that follow with no other field between them. A topmost one of another identifier
+    // leaves the message not verified: a line bearing the provider's lower down is a sender's claim,
+    // never read. Decided by the project owner (2026-12-11).
     let top = super::fields::top(raw);
     let fields = top.in_order();
     let provider_line = |(name, line): &(&str, super::fields::Bounded)| {
         *name == "Authentication-Results" && super::fields::provider_line_id(line).is_some_and(|id| provider.matches(&id))
     };
-    let Some(start) = fields.iter().position(provider_line) else { return Verdict::NotVerified };
+    let Some(start) = fields.iter().position(|(name, _)| *name == "Authentication-Results") else { return Verdict::NotVerified };
+    if !provider_line(&fields[start]) {
+        return Verdict::NotVerified;
+    }
     // One line only, whatever stands under it, unless the provider is known to write several.
     let run = if provider.writes_several_lines() { usize::MAX } else { 1 };
     let lines: Vec<&super::fields::Bounded> = fields[start..].iter().take_while(|f| provider_line(f)).take(run).map(|(_, l)| l).collect();
@@ -353,7 +420,10 @@ pub fn verdict_by(raw: &[u8], provider: Option<&ProviderIdentifier>) -> Verdict 
     // Then their bound: one past it leaves the message not verified (CM8), nothing read around it.
     let Some(values) = lines.iter().map(|l| l.within()).collect::<Option<Vec<&str>>>() else { return Verdict::NotVerified };
     // Exactly one DMARC result among them, a pass for the visible `From`'s domain or a parent of it.
-    let results: Vec<Option<String>> = values.iter().flat_map(|v| dmarc_results(v)).collect();
+    // Each line read item by item as the standard writes it (CM24, v2.0.264): a quoted string or a
+    // comment never closed in any of them leaves the message not verified, nothing after it read.
+    let Some(per_line) = values.iter().map(|v| dmarc_results(v)).collect::<Option<Vec<_>>>() else { return Verdict::NotVerified };
+    let results: Vec<Option<String>> = per_line.into_iter().flatten().collect();
     match results.as_slice() {
         [Some(d)] if passes_for(d, from_domain) => Verdict::Verified,
         _ => Verdict::NotVerified,
@@ -375,30 +445,6 @@ fn passes_for(declared: &str, from_domain: &str) -> bool {
 
 /// The most lines of the provider's own read as one (CM24, v2.0.241): Fastmail writes four.
 const MAX_PROVIDER_LINES: usize = 8;
-
-/// White space around each `=` taken out, outside quoted strings.
-fn tight_equals(v: &str) -> String {
-    let mut out = String::with_capacity(v.len());
-    let mut in_quote = false;
-    let mut chars = v.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '"' {
-            in_quote = !in_quote;
-        }
-        if !in_quote && c == '=' {
-            while out.ends_with(|w: char| w.is_ascii_whitespace()) {
-                out.pop();
-            }
-            out.push('=');
-            while chars.peek().is_some_and(|w| w.is_ascii_whitespace()) {
-                chars.next();
-            }
-            continue;
-        }
-        out.push(c);
-    }
-    out
-}
 
 /// Removes comments from a header value (RFC 8601 allows them anywhere CFWS is).
 pub(crate) fn without_comments(v: &str) -> String {
@@ -448,29 +494,105 @@ pub(crate) fn authserv_id(value: &str) -> Option<String> {
     Some(id.to_string())
 }
 
-/// Every DMARC result in an `Authentication-Results` value, in order: the `header.from` domain of
-/// a pass, none for any other result (or a pass that names no domain).
-fn dmarc_results(value: &str) -> Vec<Option<String>> {
-    // Comments become white space; white space around an `=` is allowed (RFC 8601's CFWS), so it is
-    // taken out before the words are read: `dmarc = pass`, `dmarc=(x)pass` read as `dmarc=pass`.
-    let v = tight_equals(&without_comments(value));
+/// An item of an `Authentication-Results` value, as RFC 8601 builds on RFC 5322's grammar.
+#[derive(Debug, PartialEq)]
+enum Item {
+    /// A run of characters that are none of white space, `;`, `=`, `(` and `"`.
+    Word(String),
+    /// A quoted string, its content with its escapes undone: one item, whatever it holds.
+    Quoted(String),
+    Equals,
+    Semicolon,
+}
+
+/// The value's items, comments taken out (they end at their own closing parenthesis, comments
+/// within them counted, a quote inside them being an ordinary character). `None` when a quoted
+/// string or a comment is never closed: then the line is not read (CM24, v2.0.264).
+fn items(value: &str) -> Option<Vec<Item>> {
     let mut out = Vec::new();
-    for resinfo in v.split(';').skip(1) {
-        let mut words = resinfo.split_whitespace();
-        let Some(method) = words.next() else { continue };
-        let Some((m, result)) = method.split_once('=') else { continue };
-        // `dmarc` with an optional version (`dmarc/1`).
+    let mut word = String::new();
+    let mut chars = value.chars();
+    let end_word = |word: &mut String, out: &mut Vec<Item>| {
+        if !word.is_empty() {
+            out.push(Item::Word(std::mem::take(word)));
+        }
+    };
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => {
+                end_word(&mut word, &mut out);
+                let mut content = String::new();
+                loop {
+                    match chars.next()? {
+                        '"' => break,
+                        '\\' => content.push(chars.next()?),
+                        other => content.push(other),
+                    }
+                }
+                out.push(Item::Quoted(content));
+            }
+            '(' => {
+                end_word(&mut word, &mut out);
+                let mut depth = 1usize;
+                while depth > 0 {
+                    match chars.next()? {
+                        '\\' => {
+                            chars.next()?;
+                        }
+                        '(' => depth += 1,
+                        ')' => depth -= 1,
+                        _ => {}
+                    }
+                }
+            }
+            ';' => {
+                end_word(&mut word, &mut out);
+                out.push(Item::Semicolon);
+            }
+            '=' => {
+                end_word(&mut word, &mut out);
+                out.push(Item::Equals);
+            }
+            w if w.is_whitespace() => end_word(&mut word, &mut out),
+            other => word.push(other),
+        }
+    }
+    end_word(&mut word, &mut out);
+    Some(out)
+}
+
+/// Every DMARC result in an `Authentication-Results` value, in order: the `header.from` domain of
+/// a pass, none for any other result (or a pass that names no domain). `None` when the value
+/// cannot be read item by item (a quoted string or a comment never closed).
+fn dmarc_results(value: &str) -> Option<Vec<Option<String>>> {
+    let items = items(value)?;
+    let mut out = Vec::new();
+    // The first part is the authserv-id (and its version); each part after a `;` is one result.
+    for resinfo in items.split(|i| *i == Item::Semicolon).skip(1) {
+        // Its properties, `key=value`, white space around the `=` allowed (CFWS); a value may be a
+        // quoted string, one item whatever it holds.
+        let mut props: Vec<(&str, &str)> = Vec::new();
+        for w in resinfo.windows(3) {
+            if let [Item::Word(k), Item::Equals, Item::Word(v) | Item::Quoted(v)] = w {
+                props.push((k.as_str(), v.as_str()));
+            }
+        }
+        // The method comes first: `dmarc`, with an optional version (`dmarc/1`).
+        let Some((m, result)) = props.first().copied() else { continue };
+        if !matches!(resinfo.first(), Some(Item::Word(k)) if k == m) {
+            continue;
+        }
         if !m.split('/').next().unwrap_or("").eq_ignore_ascii_case("dmarc") {
             continue;
         }
         let domain = if result.eq_ignore_ascii_case("pass") {
-            words.find_map(|w| w.split_once('=').filter(|(k, _)| k.eq_ignore_ascii_case("header.from")).map(|(_, d)| d.trim_matches('"').to_string()))
+            props[1..].iter().find(|(k, _)| k.eq_ignore_ascii_case("header.from")).map(|(_, d)| d.to_string())
         } else {
             None
         };
         out.push(domain);
     }
-    out
+    Some(out)
 }
 
 #[cfg(test)]

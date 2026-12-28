@@ -324,7 +324,7 @@ async fn wrong_code_burns_attempts_and_kills_offer() {
 }
 
 /// Spec ch. 05, PO1 (v0.0.13): once the offer is disarmed, as closing its window does, the right code
-/// is refused. Written before the shell's code by its test author (the laptop); protected.
+/// is refused. Written before the shell's code by its test author; protected.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_cleared_offer_refuses_the_right_code() {
     let a = spawn_node("device-A", [0xD5; 32], [0x6C; 32]).await;

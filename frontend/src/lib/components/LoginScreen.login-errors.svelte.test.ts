@@ -1,7 +1,7 @@
 /** Login errors say what failed, on the login screen (spec ch. 07, « Login errors say what
- *  failed — contract (LE) », LE4; Céline, 2026-11-19, through the Fable maille). Written before
- *  the code, by another author: whoever implements the contract makes these pass without editing
- *  this file.
+ *  failed — contract (LE) », LE4; the project owner, 2026-11-19, through Claude Fable 5.2).
+ *  Written before the code, by another author: whoever implements the contract makes these pass
+ *  without editing this file.
  *
  *  The login screen counts only « Invalid password » toward the lockout; any other error is
  *  shown as the backend gave it and is not counted. An error that arrives with no text never

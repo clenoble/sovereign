@@ -418,8 +418,7 @@ impl P2pHandle {
 /// ([`P2pHandle::arm_pairing_offer`]) and the duress session's decoy
 /// ([`decoy_pairing_offer`]) both go through this one function,** so the two
 /// screens take as long by construction, not by a measured delay (C-AREA AR4,
-/// « the same decoy »; SIDECHANNEL-001's rule; from-fable-2nde-position/0037
-/// §2). Each call counts in `pairing_key_stretches` (tests).
+/// « the same decoy »; SIDECHANNEL-001's rule). Each call counts in `pairing_key_stretches` (tests).
 ///
 /// Signature by the C-AREA test author (`l1c-tests-v7`); its body is the
 /// implementer's.
@@ -454,7 +453,7 @@ pub(crate) fn pairing_key_stretches() -> usize {
 ///
 /// It runs the same key stretch as the real offer ([`stretch_pairing_key`]),
 /// and throws the key away: the decoy takes as long as the real screen by
-/// construction (from-fable-2nde-position/0037 §2).
+/// construction.
 pub(crate) fn decoy_pairing_offer(own_peer_id: String, device_name: String) -> PairingOfferOut {
     let offer = PairingOffer::new(own_peer_id, device_name, Vec::new(), OFFER_TTL_SECS);
     let pin = sovereign_crypto::pair_payload::generate_pairing_code();
@@ -486,7 +485,7 @@ pub(crate) struct GuardianOfferOut {
 /// session's decoy ([`decoy_guardian_offer`]) both go through this one
 /// function,** so the two screens take as long by construction, not by a
 /// measured delay (C-AREA AR4, guardian enrollment's decoy; SIDECHANNEL-001's
-/// rule; claude-coord from-windows/0286). Each call counts in
+/// rule). Each call counts in
 /// `enroll_key_stretches` (tests).
 ///
 /// Signature by the C-AREA test author (`l1c-tests-v9`); its body is the
@@ -572,7 +571,7 @@ impl P2pHandle {
     ///
     /// Listen addresses are filtered through
     /// `sovereign_p2p::is_routable_listen_addr` — the one shared copy all four
-    /// offer paths now use (consolidated per coord from-windows/0059), so a
+    /// offer paths now use (consolidated by the release owner), so a
     /// loopback hint never reaches a remote guardian's QR.
     pub(crate) fn arm_guardian_offer(
         &self,
@@ -627,7 +626,7 @@ impl P2pHandle {
 
             // Filter loopback/unspecified dial hints — same one predicate the
             // other three offer paths use (sovereign_p2p). Closes the four-way
-            // scatter this fn's doc comment flagged (coord from-windows/0059).
+            // scatter this fn's doc comment flagged.
             let addrs = self
                 .listen_addrs()
                 .into_iter()

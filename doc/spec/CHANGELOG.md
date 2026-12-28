@@ -10,6 +10,540 @@ v2.0.72, the spec cites a chapter or a decision, never a plan file.*
 
 ---
 
+## 2026-12-23 — v2.0.300: a message's date in local time (ch. 13, CM27); the forms no longer called dormant (ch. 12)
+
+- **CM27:** every date of a message that Sovereign shows or writes is the moment the server received it, in the
+  device's local time, in History's format. Through the second candidate of v0.0.15 it was written in universal
+  time. Decided by the project owner (2026-12-23). Its test named in the line.
+- **Ch. 12:** « Text fields » no longer calls the email account form and the compose window dormant; the compose
+  window's fields taking text at their end only is named as v0.0.15's known limit. « Inbox — contact first »'s
+  status says reading, marking read here and sending are built. Status lines only.
+
+---
+
+## 2026-12-19 — v2.0.299: CM24's second step marked built (ch. 13, C-COMMS CM24)
+
+- **CM24:** the provider's line read as the topmost `Authentication-Results` field, whatever its identifier, and the
+  second step's lines, go from « specified, to build in v0.0.15 » to « built 2026-12-11 »: built on that day, held by
+  its tests at a second run, and the host read. A status line only; no guarantee changes.
+
+---
+
+## 2026-12-19 — v2.0.298: the folder listing and the known messages' flags with their tagged OK; a status answer ending with a size refused; a stored body shown in the time its length takes (ch. 13, C-COMMS CM8b, CM10)
+
+- **CM8b:** the rule « an answer the fetch decides on counts only when its tagged OK was read » holds for the folder
+  listing and for the flags of the messages already known too: either one cut, or answered `NO` or `BAD`, is a failed
+  fetch, and no folder is taken as gone and no message as removed for it. A status answer whose line ends with a size
+  in braces is refused as a bound passed, whatever its tag: the grammar lets one carry a message's bytes inside its
+  bracketed code, and the reader does not choose between two readings of where it ends. Its tests named in CM8b's
+  list. Decision made by Claude Fable 5.2 (2026-12-19), based on principles set by the project owner (2026-11-14).
+- **CM10:** showing a stored body follows the number of its tokens: each token is found by its record once, whatever
+  the number of records, in the inbox and in the mask toward the assistant. Decision made by Claude Fable 5.2
+  (2026-12-19), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-11 — v2.0.297: an answer the fetch decides on counts only with its tagged OK (ch. 13, C-COMMS CM8b)
+
+- **CM8b:** the search of a folder's new messages (at its first sync and later) and the answer that gives their
+  sizes are read up to the command's tagged status. An answer cut by the end of the connection, a `NO` or a `BAD`
+  is a failed fetch of that folder, said as a bound reached is, its cursor and its first sync's month unchanged, so
+  the next fetch asks again and nothing is skipped, as CM6 and CM8b promise. Decided by the project owner
+  (2026-12-11); the rule: decision made by Claude Fable 5.2 (2026-12-11), based on principles set by the project
+  owner (2026-11-14). Its tests named in CM8b's list.
+
+---
+
+## 2026-12-11 — v2.0.296: the provider's line is the topmost Authentication-Results field, whatever its identifier (ch. 13, C-COMMS CM24, second step)
+
+- **CM24:** from the structure survey of her mailboxes (2026-12-11), the provider's line is the topmost
+  `Authentication-Results` field of the whole header. If it bears another identifier, the sender is not verified,
+  even when a lower line bears the provider's; any line bearing the provider's identifier lower is a sender's claim
+  and is never read. Neither Gmail nor Fastmail writes its line as the header's first field; each writes it topmost
+  among those fields, under fields it writes itself. Decided by the project owner (2026-12-11). ○ Specified, to build
+  in v0.0.15; the rule's version moves, so kept verdicts are judged again.
+- **What it leaves, said:** a message the provider never received carries whatever its writer put at its top, a
+  known limit; a sender's first field beginning with white space, joined to Gmail's line (the last field Gmail
+  writes), is measured by the project owner's test messages before any rule; the survey's next counts (the names
+  under each provider's domain, the position for each, bounded to recent mail).
+- Its tests: a provider's line under a foreign topmost one does not verify, for each way a provider is read.
+
+---
+
+## 2026-12-11 — v2.0.295: sending is switched on in v0.0.15; off still means unreachable; the own network's sentence names no version (ch. 13, C-SEND SN1, CM23, CM26)
+
+- **C-SEND, SN1:** sending is switched on in v0.0.15, with the record's line the release check reads beside the
+  switch. Decided by the project owner (2026-12-11), who runs its trials on real accounts on the first release
+  candidate. The status says the hosts were read again with the switch on: a message leaves only by her « Send » in
+  the compose window, and only through the gate.
+- **Off still means unreachable,** whichever state a release ships: switched off, nothing offers to write, reply or
+  send, and the gate refuses every sending purpose. A test that holds a state of the switch sets it itself; only the
+  release check and the test of the shipped gate read the release's own state. SN12's line says so. Decision made by
+  Claude Fable 5.2 (2026-12-11), based on principles set by the project owner (2026-11-14).
+- **CM23:** the release gate checks that sending's switch agrees with its own line of the record; through v0.0.14 it
+  checked that sending was off.
+- **CM26:** the sentence for a server on her own network names no version: « {server} is on your own network.
+  Sovereign does not reach mail servers there. » It said « not reached by Sovereign in v0.0.14 », untrue from the next
+  release on. Decision made by Claude Fable 5.2 (2026-12-11), based on principles set by the project owner
+  (2026-11-14). The known limit on a login that is not the address names no version either.
+
+---
+
+## 2026-12-11 — v2.0.294: provenance in words a reader outside the project can follow (ch. 01, 03, 05, 07, 08, 11, 12; README)
+
+- **The chapters' provenance names roles, not our machines.** About eighty lines that named the computer an instance
+  ran on, or the project's internal channel, now say who did what by its role and its date: « chosen in the lot »
+  (the instance and the dates said once where a section marks several), « contract by one instance, code by
+  another, second run by a third », « the release owner », « Claude Fable 5.2 », « found in testing ». Each keeps
+  its date. Nothing a section guarantees changes.
+- **Kept as published:** the citations of a delegated decision in the form used before 2026-11-24, and this
+  changelog's past entries, a signed record.
+- **The README says who a line names:** the project owner, Claude Fable 5.2 by delegation, an instance, the
+  release owner.
+- The same rewording in `doc/DEVELOPING.md` and `doc/silent-failure-modes.md`.
+- Decided by the project owner (2026-12-11). The rewording by role and date, and the lines it leaves: decisions
+  made by Claude Fable 5.2 (2026-12-11), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-11 — v2.0.293: a mail file that does not open, its two possible causes said (ch. 13, C-COMMS CM29)
+
+- **CM29:** the sentence names the two causes, as the project owner's words do for the conversation log that cannot
+  be verified (ch. 08): « Your mail could not be opened: {what} cannot be read. It may have been changed while
+  Sovereign was closed, or a write was cut short (a crash, a full disk). Sovereign left it as it is. » It ended
+  « Nothing was changed. » and named no cause. Decided by the project owner (2026-12-11). The limit that a message
+  she hid is shown again: confirmed by the project owner (2026-12-11).
+
+---
+
+## 2026-12-11 — v2.0.292: the dots of a fetch stop after five seconds (ch. 13, C-COMMS CM31)
+
+- **CM31:** the dots stop by themselves five seconds after the press, drawn still, while « Fetching » and the busy
+  button stay until the fetch ends, so that no motion lasts past five seconds on any system (WCAG 2.2.2). Decided by
+  the project owner (2026-12-11). Windows' « Show animations » still not read, a known limit said.
+
+---
+
+## 2026-12-11 — v2.0.291: mail's two cosmetic points built (ch. 13, C-COMMS CM30, CM31)
+
+- **CM30 and CM31** built in the desktop's shell, held by their tests at a second run that read the hosts; in the
+  tree, not heard. **CM30:** Space closes the form too, which it did not; the form on CM29's sentence draws no icon.
+  **CM31:** the two sentences are mail's, drawn under « Fetch mail »; their words cited as decided (Claude Fable 5.2,
+  2026-12-11, based on principles set by the project owner, 2026-11-14); Windows' « Show animations » not read in
+  this version, a known limit.
+
+---
+
+## 2026-12-11 — v2.0.290: mail's two cosmetic points (ch. 13, C-COMMS CM30, CM31)
+
+- **CM30, new:** « Email accounts » closes by a cross at its top right, its target 24 pixels or more, at 3:1; in the
+  tree and for Tab it stays where the « Close » button was, last, named « Close ».
+- **CM31, new:** from « Fetch mail » or the unlock's fetch until every account's fetch has ended, « Fetching » and
+  three moving dots beside the button, still when the system asks for less motion; a second press starts nothing
+  more; a status « Fetching mail. » said once, the button marked busy, and « Mail fetched. » when the fetch ends with
+  nothing else to say. Whether the dots stop after five seconds is left to the project owner.
+- Decided by the project owner (2026-12-03), as mail's two cosmetic points for v0.0.15.
+
+---
+
+## 2026-12-10 — v2.0.289: mail's own files built (ch. 13, C-COMMS CM29)
+
+- **CM29** built in the mail engine and the desktop's shell, held by its tests at a second run that read the hosts;
+  what the notice and the question say is in the tree, not heard. Its citation says what the project owner validated
+  (the clause, with the first limit of the list's question) apart from the second limit, decided after her validation
+  (a message she hid is shown again; decision made by Claude Fable 5.2, 2026-12-10, based on principles set by the
+  project owner, 2026-11-14).
+
+---
+
+## 2026-12-10 — v2.0.288: CM29 made precise, validated (ch. 13, C-COMMS)
+
+- **CM29:** validated by the project owner (2026-12-10). The temporary name is the file's whole name with « .tmp »
+  added, which no other file's write shares (mail's writer had replaced the extension); the four files are read at
+  the unlock, the passwords' file included; the notice is mail's kind (CM19, no focus taken), not SQ6's dialog; the
+  question for the list says that a message no longer on the server is not shown again and that a message she hid is
+  shown again, her other additions coming back by each message's identity (CM15). Decisions made by Claude Fable 5.2
+  (2026-12-10), based on principles set by the project owner (2026-11-14), for the sentence, the gesture and the two
+  limits.
+
+---
+
+## 2026-12-10 — v2.0.287: mail's own files written as Sovereign's sealed files are, and one that does not open said (ch. 13, C-COMMS CM29)
+
+- **CM29, new:** every file of a persona's mail area is written by the protected helper (owner-only where the system
+  has modes, flushed before it replaces the old one, a temporary name no other write uses); when the index, the
+  accounts, the passwords or the consents cannot be read at the unlock, mail stays off as before and it is said, once
+  at the unlock and wherever she reaches for mail, naming what the file holds; « Set it aside and start again » keeps
+  the file under a new name and opens mail with that part empty, after a question that says what follows. Through
+  v0.0.14 mail stayed off with no word. Decided by the project owner (2026-12-10), in v0.0.15.
+
+---
+
+## 2026-12-10 — v2.0.286: the tree and phone numbers built (ch. 12, C-TREE; ch. 09, C-PHONE); the redactor finds phone numbers too
+
+- **C-TREE** built in the desktop's shell and the document editor, **C-PHONE** in the patterns' crate and the shell,
+  each held by its tests at a second run that read the hosts; what a screen reader says of them is in the tree, not
+  heard.
+- **C-PHONE PH6:** the redactor skill, where she asks for personal data to be taken out of a text, uses the same
+  detection, the phone library included; v2.0.285's known limit is gone. Decision made by Claude Fable 5.2
+  (2026-12-10), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-10 — v2.0.285: the tree's pieces that move, the caret held, the limit measured (ch. 12, C-TREE); the phone library's tables never skipped, the candidates' edges (ch. 09, C-PHONE)
+
+- **C-TREE TR5:** a piece whose place changed and whose text did not is sent again with its place when near the view,
+  not built again; a plain scroll sends no piece. **TR6:** past the limit, the caret's piece and a selection's two ends
+  are held besides the part when away from it, nothing between. **TR8:** the limit is 1,200,000 characters, with its
+  measurement. Decisions made by Claude Fable 5.2 (2026-12-10), based on principles set by the project owner
+  (2026-11-14), for TR5 and TR6.
+- **C-PHONE PH2:** a candidate ends with a digit; a run is never cut to fit, so two numbers with only a space between
+  are read as one, a known limit; a number with no separator is a candidate. **PH5:** the tables are warmed off the
+  frame when the workspace opens, and a detection asked before they are ready waits for them, never skipping the
+  library (decision made by Claude Fable 5.2, 2026-12-10, based on principles set by the project owner, 2026-11-14).
+  **PH6:** the redactor skill calls the patterns directly, a known limit. **PH7:** `quick-xml` 0.38.4 out of the lock.
+
+---
+
+## 2026-12-10 — v2.0.284: phone numbers as they are written (ch. 09, C-PHONE); the tree's clause validated, its edge lines and its units (ch. 12, C-TREE)
+
+- **C-PHONE, new:** what the regex stage finds is still found (PH1); candidates of our own pattern only, ASCII digits
+  and a written number's separators, reach a library that knows each country's numbering (PH2); a candidate is a
+  phone number when the library says it is valid, read with no default country after « + » and with Switzerland
+  otherwise, a foreign number in its national form a known limit (PH3); no text stops the shell through it (PH4);
+  its cost off the window's frame (PH5); everywhere detection runs (PH6); the library's version, and the warnings it
+  brings named by the release's audit (PH7). Decided by the project owner (2026-12-10), after two readings of the
+  library's code agreed and her acceptance of those warnings.
+- **C-TREE:** validated by the project owner (2026-12-10). A line of the tree at each edge of the part held, « More
+  text follows: Page Down. » and « More text comes before: Page Up. »; the sentence counts lines for a message and
+  characters for a document; the limit is a number of characters; a document's piece is a unit of the editor, cut
+  again past 1,000 characters.
+
+---
+
+## 2026-12-10 — v2.0.283: sending built, switched off (ch. 13, C-SEND; ch. 02, LG3; ch. 09, the share ledger)
+
+- **C-SEND** built in the engine and the desktop's shell, held by its tests at a second run that read the hosts;
+  sending stays switched off until a release's record turns it on, the project owner's line. What the windows say is
+  in the tree, not heard.
+- **LG3:** its sending clause built, switched off. **Ch. 09, the share ledger:** built for mail, switched off; a value
+  both her records know and a pattern finds is recorded under each of its two records, said.
+
+---
+
+## 2026-12-10 — v2.0.282: a reply to her own message, the ledger's items, an entry the store refuses (ch. 13, C-SEND SN7, SN8)
+
+- **SN7:** a reply to a message she sent fills « To » with that message's « To », her own address left out whatever
+  its case, and « Cc » starts empty; no reply to all.
+- **SN8:** the ledger's items are those the question of SN6 was built from, a value her records know among them,
+  under that record; an entry the store refuses after a send that left is said, « The message was sent. Its entries
+  in your sharing ledger could not be written. », nothing retried and the send not said to have failed. **SN12:** the
+  tests for both.
+- Decisions made by Claude Fable 5.2 (2026-12-10), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-10 — v2.0.281: a long text reaches a screen reader in pieces, and past a limit the part near the view (ch. 12, C-TREE's second part)
+
+- **C-TREE TR4 to TR8, to be validated by the project owner before they are built:** a content's text shown whole (a
+  document in the editor, an opened message's body) reaches the tree in pieces of at most 1,000 characters, placed
+  where they are drawn (TR4); each piece is built once and sent again only when it changes (TR5); past a limit, the
+  tree holds the pieces in view and near them, and the part follows the view as the keys, the wheel and a screen
+  reader's « scroll into view » move it (TR6); a sentence in the tree says where the part is and how to move (TR7);
+  the limit is set by measurement, 16 ms of a frame's work for a text's whole first sending, its number written here
+  before the merge (TR8). The rule for a document and a message alike, as the project owner asked (2026-12-10).
+
+---
+
+## 2026-12-10 — v2.0.280: what « known » means before a send (ch. 13, C-SEND SN6); the tree's bound, its shape (ch. 12, C-TREE)
+
+- **C-SEND SN6:** a value is known when a record of the persona holds it as confirmed or suspected, of any kind, not
+  deleted; a dismissed value is not, as toward the assistant. It is found whole in the subject or the body, whatever
+  its case, never inside a longer word or number, read at « Send » and recording nothing; what a pattern finds still
+  opens the question. A known value written another way is not found by this clause, a limit said. **SN12:** the
+  tests for a suspected, a dismissed, and a value inside a longer word. Decision made by Claude Fable 5.2
+  (2026-12-10), based on principles set by the project owner (2026-11-14).
+- **C-TREE:** the bound's shape, decided by the project owner (2026-12-10): past a limit, the tree carries the part
+  of a text in view and follows the reading, said in a sentence, rather than a plain cut. TR1 to TR3 are the
+  contract's first part; its second part, how a long text reaches the tree while a screen reader runs and the bound,
+  is written before it is built and validated by her. TR3 now says that the first part changes nothing for a screen
+  reader, in place of « nothing else changes ».
+
+---
+
+## 2026-12-10 — v2.0.279: the accessibility tree built for a screen reader (ch. 12, C-TREE); the draft's personal data (ch. 13, C-SEND); the pre-send confirmation (ch. 09)
+
+- **C-TREE, new:** without a screen reader no frame builds the accessibility tree (TR1); a screen reader that starts
+  receives the whole tree, what appeared before it unannounced (TR2); nothing else changes while one runs (TR3). Through
+  v0.0.14 the tree was built at every frame, and an opened message's body copied into it whole: measured, about 33 ms
+  a frame with a 6 MB message open. A minimal mend now, for the whole tree, decided by the project owner
+  (2026-12-10); what a frame costs with a screen reader running, and a bound on what the tree carries, are out of it.
+- **C-SEND SN4:** the draft is a document like any other, its addresses and personal data kept as every document's
+  (ch. 09), suspected since it is not saved through the editor; a send that leaves closes the window. Decisions made
+  by Claude Fable 5.2 (2026-12-10), based on principles set by the project owner (2026-11-14), cited for the draft as
+  a document and for its personal data.
+- **C-SEND SN5:** a personal-data token sent as its label is not a personal item: no question names it and the ledger
+  records nothing for it. **SN12:** the tests for these, and for a value the store holds as confirmed that no pattern
+  finds (SN6).
+- **Ch. 09, the share ledger:** the pre-send confirmation names each item, never a count alone, as SN6 says; the
+  line said the count through v2.0.278.
+
+---
+
+## 2026-12-10 — v2.0.278: sending's contract, the project owner's three answers and its tests' readings (ch. 13, C-SEND)
+
+- **C-SEND:** only the providers the gate knows send, and no hidden copy, decided by the project owner (2026-12-10);
+  closing a window with text asks « Discard », « Save the draft » or « Keep writing », the draft a document of her
+  workspace and no store of drafts (SN4, her answer: no draft system, a third answer if cheap); the plain-text MIME
+  fields, only the address sent, an address given twice sent once, the greeting the account's domain, a
+  personal-data token sent as its label (SN5); each personal item shown as she wrote it, found without recording,
+  nothing recorded before a send that left (SN6); « Re: » in any case not doubled, a reply to her own message
+  (SN7); the provider's copy taking the kept one's place under one identity, the ledger on a failed and an unknown
+  send (SN8); a recipient refused reaching no one (SN9); no consent written by sending (SN3, SN11). Decisions made
+  by Claude Fable 5.2 (2026-12-10), based on principles set by the project owner (2026-11-14), for SN6's items and
+  the ledger's two cases.
+
+---
+
+## 2026-12-10 — v2.0.277: sending's contract made precise (ch. 13, C-SEND; ch. 09, the share ledger)
+
+- **C-SEND:** « Write » and « Reply » reached by the keyboard (SN4); the personal-data question names each item, the
+  new-recipient question names every address with its marks, one dialog when both are due (SN6); a reply's recipient
+  hers to change, a list asking replies elsewhere a known limit (SN7); the ledger records a recipient it cannot tie
+  to anyone by its address (SN8); an unknown outcome keeps the window open (SN9). Decisions made by Claude Fable 5.2
+  (2026-12-10), based on principles set by the project owner (2026-11-14). **Ch. 09's** « Not built » line points to
+  it.
+
+---
+
+## 2026-12-10 — v2.0.276: sending mail, its contract (ch. 13, C-SEND; ch. 02, LG3; ch. 13, CM23)
+
+- **C-SEND, SN1 to SN12, for v0.0.15:** a switch of its own and a release's line, on `lettre` without `tracing`
+  (SN1); through the gate only, port 465, pinned submission servers (SN2); for the providers the gate knows (SN3); a
+  compose window accessible from the start, no draft kept (SN4); headers Sovereign's alone, nothing naming her device
+  (SN5); « Send » as her confirmation, a question only for personal data leaving or a new recipient (SN6); a reply
+  that goes where it is shown to go (SN7); a message sent kept at once in its conversation, and the sharing ledger
+  (SN8); a failure said, the message kept (SN9); the assistant drafting in its own window, a Chat reply copyable
+  (SN10); the second persona's walk (SN11). Specified, not built. **LG3** and **CM23** point to it. Decided by the
+  project owner: sending in v0.0.15, its library, its confirmation and the assistant's part, what a sent message is
+  (2026-12-08).
+
+---
+
+## 2026-12-10 — v2.0.275: an opened message laid out as far as its view reaches, built (ch. 13, CM27)
+
+- **CM27 « nor laid out »:** built in the desktop shell, held by its tests; that no frame copies a layout or a line's
+  text, read in the code at a second run. Made precise, as its test holds: the text in view stays still on a
+  gesture's own frame too, so a wheel turn up moves it exactly as far as a turn down.
+
+---
+
+## 2026-12-10 — v2.0.274: an opened message's far lines counted by an estimate, the text in view held still (ch. 13, CM27)
+
+- **CM27:** a line not yet laid out counts by an estimated height for the scroll's reach and the scrollbar; when an
+  estimate settles, what is drawn in the view does not move, and at the bottom the last line stays drawn. Decision
+  made by Claude Fable 5.2 (2026-12-10), based on principles set by the project owner (2026-11-14). Specified, not
+  built.
+
+---
+
+## 2026-12-10 — v2.0.273: an opened message is laid out as far as its view reaches (ch. 13, CM27)
+
+- **CM27:** a line of an opened message is laid out only in the view or near it, within a window's height above and
+  below; a line laid out is not laid out again while nothing it depends on changes, lines of the same text included;
+  a frame copies no layout and no line's text to keep them. What a frame costs follows the view, not the message.
+  Specified, not built. Decided for v0.0.15 by the project owner (2026-12-03).
+
+---
+
+## 2026-12-10 — v2.0.272: a server cannot exhaust the device either, built (ch. 13, CM8b)
+
+- **CM8b:** built in the mail engine, the structure survey and the desktop shell, held by its tests; the cost that
+  never grows with its square and the store held per group, read in the code at a second run. Its two sentences, in
+  the inbox and on the account's line, are in the tree, not heard.
+
+---
+
+## 2026-12-10 — v2.0.271: CM8b, a group counted by the bytes that arrive; the inbox asked for by its name (ch. 13)
+
+- **CM8b:** a fetch's group of 64 MiB is counted by the bytes as they arrive, whatever size the server announced; a
+  message that would take its group past it waits for the next fetch, the cursor standing before it. The inbox is
+  asked for by its name, whether the listing names it or not: decision made by Claude Fable 5.2 (2026-12-09), based
+  on principles set by the project owner (2026-11-14). Their tests named.
+
+---
+
+## 2026-12-09 — v2.0.270: CM8b made precise after its tests were written (ch. 13)
+
+- **CM8b:** a bound reached is said in the failed fetch's general words; the nesting is counted from the answer's
+  outermost list; a first sync stopped at its 1,000th goes on with the same month, so no message older than the
+  month is fetched; messages too large count among the 1,000; spam and trash do not count among the 200 folders,
+  and a listing is read no further than its 10,000th name; a fetch's cost that never grows with its square is held
+  by reading, not by a timed test.
+
+---
+
+## 2026-12-09 — v2.0.269: a server cannot exhaust the device either (ch. 13, CM8b, for v0.0.15)
+
+- **CM8b:** what the mail server sends is read within bounds before any library reads it (a line, a message's bytes,
+  the depth of its lists), for the fetch and the structure survey alike; a fetch holds a folder's messages in groups
+  of at most 64 MiB; one fetch brings at most 1,000 new messages per folder, the rest with the next, none skipped;
+  at most 200 folders, the inbox always among them, none named past 1,024 bytes, those left out said; at most 100
+  lines « too large » per account, the first met; a fetch's cost grows with what it brings, never with its square. A
+  bound reached ends the fetch, said as failed. Specified, not built. **CM27** points to it for the entry « Messages
+  too large ». Decided for v0.0.15 by the project owner (2026-12-03); the count per fetch and its sentence, the
+  folders left out and the inbox kept, and the first 100 lines too large: decisions made by Claude Fable 5.2
+  (2026-12-09), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-09 — v2.0.268: a deleted thread's group's buttons named by their thread, built, in the tree, not heard (ch. 12, C-READ RD5)
+
+- **RD5:** the group's three buttons named in the tree by their thread, built in the desktop shell and held by its
+  tests; what a screen reader says of them stays « in the tree, not heard ». Made precise: where the deleted
+  thread's name is unknown, the buttons say « the deleted thread », as the group's row does.
+
+---
+
+## 2026-12-09 — v2.0.267: a deleted thread's group names its thread on its three buttons, in the tree (ch. 12, C-READ RD5)
+
+- **RD5:** in the Alerts window's section on documents whose thread was deleted, each group's three buttons are named
+  in the tree with their thread's name, shown with its marks and its cut, « Trash all of “{name}” » and the like, so
+  that two deleted threads' buttons are told apart by ear; their drawn labels stay. Specified, not built yet.
+  **AL1** points to it. Decision made by Claude Fable 5.2 (2026-12-09), based on principles set by the project owner
+  (2026-11-14).
+
+---
+
+## 2026-12-09 — v2.0.266: C-READ built, in the tree, not heard; what a document sends as it changes; the title's count, the device's name and the deleted thread's section (ch. 12)
+
+- **C-READ:** RD1 to RD6 built in the desktop shell and the editor, held by their tests; what a screen reader says of
+  them stays « in the tree, not heard ».
+- **RD2:** at an edit or a scroll, a run far from the view keeps its last place until it comes near; where the
+  reading is, the place is current.
+- **RD5:** the 80 characters counted on the title as shown, after its marks; the device's name in the same sentence
+  shown the same way; and the section on documents whose thread was deleted shows its title, its thread's name and
+  its device's name the same way, in its lines, its group's row and the tree. Decisions made by Claude Fable 5.2
+  (2026-12-08 and 2026-12-09), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-09 — v2.0.265: the sender's verdict, its mends' first step built (ch. 13, CM24)
+
+- **CM24:** the first step built in the mail engine, the survey and the desktop's inbox, held by its tests; the
+  inbox's two sentences in the tree, not heard. Made precise: until a kept message is judged again, it counts as not
+  verified for everything that reads its verdict, and no contact stub that only such messages made is kept meanwhile.
+
+---
+
+## 2026-12-09 — v2.0.264: the sender's verdict, its mends' first step (ch. 13, CM24)
+
+- **CM24, for v0.0.15:** a provider's line is read item by item as the standard writes it, a quoted string one item
+  and a comment ending at its own parenthesis, and one never closed leaves the message not verified; a verdict
+  judged by an older rule is judged again from the kept original when the store is next opened; the structure survey
+  measures each provider's order in names and counts. Which lines are read as the provider's own comes next, from that
+  measure; their tests. Decided by the project owner (2026-12-02). A kept message that cannot be judged again is not
+  verified, no older verdict is used meanwhile, the inbox says the wait and how many could not be checked again,
+  and an opening cut short resumes: decisions made by Claude Fable 5.2 (2026-12-09), based on principles set by the
+  project owner (2026-11-14).
+
+---
+
+## 2026-12-09 — v2.0.263: C-TALK's second part built, in the tree, not heard; names from elsewhere marked in the phone's questions; two refusals keep their reason (ch. 12)
+
+- **C-TALK:** TK5 to TK7 built in the phone's interface, held by their tests; what TalkBack says of them stays « in
+  the tree, not heard ».
+- **TK5:** a cookie's name and domain, or a model's file name, are shown in the question with their control and
+  direction characters as marks and their line breaks as spaces, as mail shows a sender's name; the recovery keeps the
+  focus inside its own card.
+- **TK6:** the undo of a deletion whose thread was deleted, and the save of a document of several blocks, keep their
+  reason in the phone's own words.
+- Decisions made by Claude Fable 5.2 (2026-12-09), based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-09 — v2.0.262: the phone's questions and messages, C-TALK's second part (ch. 12, TK5 to TK7)
+
+- **C-TALK, its second part, for v0.0.15:** TK5, the five yes-or-no questions the phone asked through the system
+  (deleting a model, redacting a record, deleting a cookie or all of an entity's, abandoning a recovery) become the
+  page's own dialog, the focus on « Cancel », Back cancelling, the focus returned to the control that asked; TK6, the
+  phone's messages say what failed in a plain sentence, the error's own text to the log (about forty places), the
+  guardian app's with the guardians' lot (decision made by Claude Fable 5.2 (2026-12-08), based on principles set by
+  the project owner (2026-11-14)); TK7, nothing else changes; their tests. Every small accessibility correction found
+  and still open goes into v0.0.15, decided by the project owner (2026-12-08).
+- **A known limit leaves:** provenance in the Chat is said by a word as well as by colour; on the canvas's cards it
+  stays with the cards.
+
+## 2026-12-08 — v2.0.261: what is drawn and said reads whole, on the desktop (ch. 12, C-READ new; the 1.4.11 line)
+
+- **C-READ, new, for v0.0.15:** RD1, a notice says what failed in a plain sentence and the error's own text goes to
+  the log (more than thirty notices showed it); RD2, an open document's text has its bounds for a screen reader; RD3,
+  « scroll into view » in every scrolled window, and a Focus on a row of C-REACH's windows brings it into view; RD4,
+  the thin scrollbar and the ring of the assistant's bubble reach 3:1, the ring drawn opaque and its art keeping its
+  look (decided by the project owner, 2026-12-09), the taskbar's launchers leave the known limits
+  (read at 9.07:1 at least); RD5, a received title in the Alerts window shows its control and direction characters as
+  marks and is cut at 80 characters, never inside a character, « Trash all » trashes what its group showed in the last
+  frame, and a key acts on the row the last frame outlined (AL7's rule, one for every hand); RD6, History
+  and Previous values in the tree as the Alerts window is; RD7, nothing else changes; its tests. Every small
+  accessibility correction found and still open goes into v0.0.15, decided by the project owner (2026-12-08); RD1's
+  rule, a decision made by Claude Fable 5.2 (2026-11-24), based on principles set by the project owner (2026-11-14);
+  the bubble's shade (the nearest of its hue that reaches 3:1), the title's cut and AL7's rule for the keys, decisions
+  made by Claude Fable 5.2 (2026-12-08), based on principles set by the project owner (2026-11-14).
+- **The table's 1.4.11 line:** the scrollbar's measures in both themes, and the bubble styles.
+
+---
+
+## 2026-12-08 — v2.0.260: C-REACH's second part built, in the tree, not heard; the paired devices listed by name (ch. 12)
+
+- **C-REACH:** RH5 to RH11 built in the desktop shell, held by their tests; what a screen reader says of them stays
+  « in the tree, not heard ».
+- **RH11:** the Devices window lists the paired devices by name, then by the device's identifier where two share a
+  name; their order could change at each start, and so could Tab's. Decision made by Claude Fable 5.2 (2026-12-08),
+  based on principles set by the project owner (2026-11-14).
+
+---
+
+## 2026-12-08 — v2.0.259: every hand reaches what the pointer reaches, on the desktop, second part (ch. 12, C-REACH RH5 to RH12)
+
+- **C-REACH, its second part, for v0.0.15:** two patterns, each already in the shell. Windows whose actions are on
+  rows are answered as the Alerts window is (Up and Down choose, each action its key, said in a keys line); windows
+  with a bar of buttons, as a dialog is (Tab and Shift+Tab, Enter or Space). RH5, the Settings tabs as a tab list,
+  chosen by Left and Right or Ctrl+Tab and by a screen reader; RH6, the Settings rows that act (« Theme », « Bubble
+  style », the trash's rows and « Empty trash »), their hints no longer saying « click »; RH7, the personal-data
+  window's Keep, Dismiss and Delete; RH8, the models window's router, reasoning and delete; RH9, the browser's buttons;
+  RH10, a search result opened by Down and Enter, Enter in the query still asking the assistant; RH11, the Devices
+  window's buttons; RH12, nothing else changes; their tests. The Devices window's buttons and the browser's Back,
+  Forward and Reload, found reached by the pointer only while this part was written, are in it as well. Every small
+  accessibility correction found and still open goes into v0.0.15, decided by the project owner (2026-12-08).
+- **The gaps' list:** Settings, Devices & Sync, Models, the PII dashboard, the browser and the search results leave it
+  when this part is built.
+
+---
+
+## 2026-12-08 — v2.0.258: C-REACH's first part built, in the tree, not heard; the notice's Click while its window is on top (ch. 12)
+
+- **C-REACH:** RH1 to RH3 built in the desktop shell, held by their tests; what a screen reader says of them stays « in
+  the tree, not heard ».
+- **RH3:** the status line's notice carries Click but while the window it names is the one on top, where a Click
+  would change nothing (RH1). Decision made by Claude Fable 5.2 (2026-12-08), based on principles set by the project
+  owner (2026-11-14).
+
+---
+
+## 2026-12-08 — v2.0.257: every hand reaches what the pointer reaches, on the desktop, first part (ch. 12, C-REACH new; ch. 09, SW6)
+
+- **C-REACH, new, for v0.0.15:** RH1, a node that offers a screen reader's Click does what a click on it does, in every
+  window and dialog (the trash's dialogs, the deleted thread's chooser and the Devices window's rename buttons took
+  none), and while a dialog is on top no node under it offers an action, the lanes' labels included (decision made by
+  Claude Fable 5.2 (2026-12-08), based on principles set by the project owner (2026-11-14)); RH2, « Empty the trash? » answered by the keyboard, the focus on
+  « Cancel »; RH3, the status line's notice opens what it is about, the personal-data window when the count is what
+  waits; RH4, nothing else changes; its tests. Its second part (the Settings tabs, the rows reached by the pointer
+  only) follows when this one is built. Decided by the project owner (2026-12-08); RH3's order, decision made by Claude
+  Fable 5.2 (2026-12-04), based on principles set by the project owner (2026-11-14).
+- **Ch. 09, SW6:** a click on the count opens the personal-data window (RH3).
+
+---
+
 ## 2026-12-04 — v2.0.256: the account form's two dialogs are windows of their own; the focus after the deletion dialog (ch. 13, CM26)
 
 - **CM26:** « Delete {address} on this device? » and the new authority's dialog are each a dialog node of their own

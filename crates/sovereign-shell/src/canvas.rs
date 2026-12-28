@@ -1293,7 +1293,7 @@ mod time_axis_tests {
         assert!((ts_of_x(x, r) - (r + 12_345)).abs() <= 1);
     }
 
-    // v0.0.12, the ruler across a DST change (PANDA2, 2026-10-24; found by the item 8 test
+    // v0.0.12, the ruler across a DST change (2026-10-24; found by the item 8 test
     // writer: `axis_ticks` panicked on `with_second(0).unwrap()`). `with_second`, `with_minute`
     // and `with_hour` on a `DateTime<Local>` give `None` when the local time they land on is
     // ambiguous (the repeated hour when clocks go back) or does not exist. The ruler must never

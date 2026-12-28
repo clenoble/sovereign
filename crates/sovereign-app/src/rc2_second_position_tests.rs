@@ -1,5 +1,4 @@
-//! rc2 — the laptop's second position on `2e8e8ff` (claude-coord
-//! `from-laptop/0108-rc2-second-position.md`), Q1 and Q2, as settled by the
+//! rc2 — a second reading of `2e8e8ff`, Q1 and Q2, as settled by the
 //! coordinator (2026-10-19). Source scans; the salt's behaviour is tested in
 //! `salt_restore_tests.rs` (a child of `setup`).
 //!

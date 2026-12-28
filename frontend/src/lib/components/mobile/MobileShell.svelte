@@ -85,7 +85,8 @@
 				)
 			);
 		} catch (e) {
-			error = String(e);
+			console.error('list_pending_suggestions failed:', e);
+			error = "The suggested links couldn't be read.";
 		}
 	});
 </script>

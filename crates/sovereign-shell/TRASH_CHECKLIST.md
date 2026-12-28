@@ -122,7 +122,7 @@ drawn. Needs two paired devices (or the phone and the desktop), both on test wor
   existing thread. **Empty trash**: validated (asks first, then empties).
 - **Not tested:** everything that starts with deleting a thread (groups, "<name> - deleted",
   restore all into a chosen thread, thread delete all or nothing): the desktop deletes a thread
-  only through the assistant, and the laptop has no model. To do on a machine with a model
-  (PANDA2), or on the phone once an APK with step 5 is built.
+  only through the assistant, and the second run's machine has no model. To do on a machine with a model,
+  or on the phone once an APK with step 5 is built.
 - Found during the run: **new documents cannot be named** (no title field in the shell; the Tauri
   desktop had one) → decided the same day, `doc/plans/TITLE-edit.md`.

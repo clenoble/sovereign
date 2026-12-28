@@ -182,6 +182,9 @@ pub async fn make_row(d: &Dev, table: SyncTable, tag: &str) -> String {
                 shared_at: now,
                 channel: ShareChannel::Email,
                 via_url_nonce: None,
+                to_address: None,
+                to_address_nonce: None,
+                not_confirmed: false,
             })
             .await
             .unwrap()

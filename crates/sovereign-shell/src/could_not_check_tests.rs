@@ -3,8 +3,9 @@
 //! code, by another author: whoever implements it makes these pass without
 //! editing this file; a test that looks wrong is reported, not worked around.
 //!
-//! What was decided (2026-11-17, the Fable maille by delegation of Céline; the
-//! scope by PANDA2, the contract's author: the three lists of the Alerts, on
+//! What was decided (Decision made by Claude Fable 5.2 (2026-11-17), based on
+//! principles set by the project owner (2026-11-14); the scope by the
+//! contract's author: the three lists of the Alerts, on
 //! both hosts):
 //! - a list that cannot be read is said in its section's place, where its
 //!   rows would be, with the words of `sovereign-docs`

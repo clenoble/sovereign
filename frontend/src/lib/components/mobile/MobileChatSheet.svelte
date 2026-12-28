@@ -159,7 +159,8 @@
 		try {
 			await chatMessage(text);
 		} catch (e) {
-			pushSystem(`Error: ${e}`);
+			console.error('chat_message failed:', e);
+			pushSystem("The message couldn't be sent.");
 			clearGenerating();
 		}
 	}

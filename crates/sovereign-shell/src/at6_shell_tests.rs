@@ -4,7 +4,7 @@
 //! proposal was issued, not from when a host displays it: the proposal carries
 //! its deadline, and a host counts down to it. »).
 //!
-//! Found by the Fable maille (claude-coord, from-fable-2nde-position/0050): the
+//! Found by Claude Fable 5.2, on a second reading: the
 //! orchestrator binds each decision and carries the deadline, but the shell
 //! drops both, answers with a bare `ActionDecision` on the bare channel, and its
 //! modal counts 110 s from receipt.

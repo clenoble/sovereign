@@ -23,6 +23,10 @@ pulldown-cmark = { workspace = true }
 regex = { workspace = true }
 serde_yml = { workspace = true }
 csv = { workspace = true }
+# C-PHONE: phone numbers as they are written, by a library that knows each country's numbering (ch. 09);
+# read here, beside the patterns, for the regex stage and the redactor alike.
+# 0.3.10 or later in its 0.3 line, its quick-xml at 0.41 or later (PH7).
+phonenumber = "0.3.10"
 
 # WASM plugin runtime (optional — heavy dependency)
 wasmtime = { workspace = true, optional = true }

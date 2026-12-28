@@ -6,7 +6,8 @@
 //! around. The Svelte side is tested by vitest
 //! (`components/mobile/MobileHistory.c5.svelte.test.ts`).
 //!
-//! What was decided (2026-11-18, the Fable maille by delegation of Céline):
+//! What was decided (Decision made by Claude Fable 5.2 (2026-11-18), based on
+//! principles set by the project owner (2026-11-14)):
 //! - the versions that cannot be read are said, never shown as empty: no list
 //!   and the sentence of `sovereign-docs` (`COULD_NOT_READ_HISTORY`) in
 //!   `could_not_read`; `None` when they read;

@@ -11,7 +11,8 @@
 //! `SOVEREIGN_DATA_DIR` is set to a fresh temporary folder before any `App` is
 //! made, so nothing touches the user's profile.
 //!
-//! - **SU2** (the words, the Fable maille by delegation of Céline, 2026-11-15):
+//! - **SU2** (the words, Decision made by Claude Fable 5.2 (2026-11-15), based on
+//!   principles set by the project owner (2026-11-14)):
 //!   after the supervisor reports a stop (`App::on_sync_stopped`), the status
 //!   line says « Sync stopped »; the notice says « Sync stopped unexpectedly.
 //!   Nothing syncs until you restart it. », once per stop, never why; the
@@ -292,7 +293,7 @@ fn su1_a_start_that_fails_takes_the_stop_s_path() {
     );
 }
 
-// SU2 (the Fable maille, by delegation of Céline, 2026-11-16): the status line says « Sync stopped » first, then what it would say without it; an alert still open is still shown.
+// SU2 (Decision made by Claude Fable 5.2 (2026-11-16), based on principles set by the project owner (2026-11-14)): the status line says « Sync stopped » first, then what it would say without it; an alert still open is still shown.
 #[test]
 fn su2_the_status_line_says_sync_stopped_first_then_the_rest() {
     let mut app = open_shell();

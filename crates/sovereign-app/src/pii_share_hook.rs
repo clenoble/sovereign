@@ -86,6 +86,9 @@ impl PiiShareHook {
                     shared_at,
                     channel: share_channel.clone(),
                     via_url_nonce: None,
+                    to_address: None,
+                    to_address_nonce: None,
+                    not_confirmed: false,
                 };
                 if let Err(e) = self.db.create_share_record(share).await {
                     tracing::warn!(

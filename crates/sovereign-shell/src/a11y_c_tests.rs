@@ -1,10 +1,10 @@
-//! v0.0.13, lot C of the shell's accessibility (spec ch. 12, SQ10 « C », with SQ5 and SQ8; the Fable
-//! maille, by delegation of Céline (2026-11-14), on 2026-11-19, for the picker's and the menu's
-//! particular cases): the bubble-style picker and the right-click menu are in the accessibility tree,
-//! and a key does what a click does. The two email forms left this lot the same day (email is switched
+//! v0.0.13, lot C of the shell's accessibility (spec ch. 12, SQ10 « C », with SQ5 and SQ8; Decision
+//! made by Claude Fable 5.2 (2026-11-19), based on principles set by the project owner (2026-11-14),
+//! for the picker's and the menu's particular cases): the bubble-style picker and the right-click
+//! menu are in the accessibility tree, and a key does what a click does. The two email forms left this lot the same day (email is switched
 //! off in this release; they are built reachable with it).
 //!
-//! Written before the code, by another author than whoever implements it (WSL, lot C's test author):
+//! Written before the code, by another author than whoever implements it (lot C's test author):
 //! whoever implements makes these pass **without editing this file**; a test that looks wrong is
 //! reported, never worked around.
 //!
@@ -30,10 +30,10 @@
 //!   opened (a lane's label).
 //! - « The focus stays inside »: after any number of Tab or Shift+Tab, the focused node is one of the
 //!   menu's rows.
-//! - The picker's styles are a group of choices (v2 of these tests, after the Fable maille amended
-//!   the picker's first answer on 2026-11-19, by delegation of Céline (2026-11-14): one way for the
-//!   setup's choices and the picker): one stop for Tab. Tab enters the group on its **checked**
-//!   style, wherever the arrows had left the focus, and the next Tab goes to « Done »; Shift+Tab the
+//! - The picker's styles are a group of choices (v2 of these tests, after Claude Fable 5.2 amended
+//!   the picker's first answer on 2026-11-19, based on principles set by the project owner
+//!   (2026-11-14): one way for the setup's choices and the picker): one stop for Tab. Tab enters the
+//!   group on its **checked** style, wherever the arrows had left the focus, and the next Tab goes to « Done »; Shift+Tab the
 //!   same way back; the arrows move between the styles inside.
 //! - « The dialog says its keys in one line »: one node of the tree, while the picker is shown, whose
 //!   spoken name says « Tab », the arrows (« arrow », case aside), « Enter », « Space » and « Escape ».

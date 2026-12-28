@@ -181,7 +181,7 @@ specified, flagged).
 | `t7_a_read_only_document_shows_its_title_as_text` — opened read-only, newer format, editing moved: no text input carries the title; a non-body node shows it | editor | assert (today only the body's name carries it) |
 | `t7_no_input_changes_a_read_only_title` | editor | todo |
 
-## Readings chosen (the implementer may not change them; the maille may)
+## Readings chosen (the implementer may not change them; the coordinating instance may)
 
 - **Default part.** An editor opened on a document starts in the **body** (the existing
   C-TEXT suite types into the body without moving there). Only `focus_title` /

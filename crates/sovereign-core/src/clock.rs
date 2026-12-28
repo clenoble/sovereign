@@ -9,7 +9,7 @@
 //! switch, and L6's « the trash's 30 days guarded against a clock jump »
 //! (v0.0.12 review, finding 8).
 //!
-//! **The rule for tests** (claude-coord from-fable-2nde-position/0027 §2):
+//! **The rule for tests** (a second reader's, 2026-11):
 //! the clock is one per process, and cargo runs a binary's tests on several
 //! threads at once.
 //! - A test that moves the clock holds a [`test_clock::ClockGuard`]
@@ -29,8 +29,7 @@
 //! left stay within 0 to 30 and no purge is revived or delayed beyond the
 //! rule; the guard's drop ends it.
 //!
-//! **Types and signatures** (claude-coord from-windows/0249,
-//! from-fable-2nde-position/0025 §1; by the test author): moving the app's
+//! **Types and signatures** (by the test author): moving the app's
 //! other readers of « now » onto [`now`] is the implementer's.
 
 use chrono::{DateTime, Utc};

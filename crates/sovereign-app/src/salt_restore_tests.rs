@@ -1,5 +1,4 @@
-//! rc2, Q2 of the laptop's second position (claude-coord
-//! `from-laptop/0108-rc2-second-position.md`), settled by the coordinator
+//! rc2, Q2 of a second reading, settled by the coordinator
 //! (2026-10-19): the salt file is written after `auth.store`, so a crash
 //! between the two leaves `auth.store` without `salt`; at the next start
 //! `prepare_auth` → `load_or_create_salt` used to mint a new random salt, and

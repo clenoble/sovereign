@@ -143,9 +143,9 @@ the sites unchanged, the three scans print "no `scene.fill(…)` uses `field_fil
 `on_accent` … `scene.fill(Fill::NonZero, Affine::IDENTITY, pal().on_accent, None, &frr);`"
 (`&input_rr` for `draw_search`).
 
-## 6. The laptop's second position on `2e8e8ff` (Q1–Q3)
+## 6. A second reading of `2e8e8ff` (Q1–Q3)
 
-Source: claude-coord `from-laptop/0108-rc2-second-position.md`; contracts settled by the
+Source: that second reading; contracts settled by the
 coordinator (2026-10-19). Written against the implementer's `2e8e8ff`.
 
 ### Q1 — how `save_new` published

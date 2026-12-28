@@ -1,5 +1,6 @@
-/** SW10 on the phone (spec ch. 09, v2.0.161; its sentence as the Fable maille
- *  decided it on 2026-11-24, by delegation): a review gesture that left
+/** SW10 on the phone (spec ch. 09, v2.0.161; its sentence: Decision made by
+ *  Claude Fable 5.2 (2026-11-24), based on principles set by the project owner
+ *  (2026-11-14)): a review gesture that left
  *  documents says so, naming the button pressed, « {n} documents could not be
  *  changed. Press « {button} » again to try them again. » (one: « 1 document
  *  could not be changed. Press « {button} » again to try it again. »), and a

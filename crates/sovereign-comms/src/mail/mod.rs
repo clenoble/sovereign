@@ -8,20 +8,25 @@ mod accounts;
 mod additions;
 pub(crate) mod address;
 mod fields;
+mod files;
 mod mime;
+mod outgoing;
 mod words;
 
 pub use accounts::{CredentialsError, MailAccount, MailAccounts, MailCredentials, PasswordChoice};
 pub use additions::{Additions, AdditionsError, Inbox, InboxEntry, MailAdditions, Nature};
 
 pub use address::{known_provider, sender_address, sender_name, verdict, verdict_by, ProviderIdentifier, Verdict};
+pub use outgoing::{recipients_as_written, OutgoingMail, SendFailure, Sent, MAX_RECIPIENTS};
+pub(crate) use outgoing::{build_message, recipients as recipients_of, scan_message_for_send};
 pub use words::reading_steps;
+pub use files::{set_aside, MailPart};
 pub use mime::{attachment_bytes, html_to_text, line_in_place, links, message_text, Attachment, Body, Bound, MessageText, MAX_DECODED_SIZE, MAX_DEPTH, MAX_MESSAGE_SIZE, MAX_PARTS};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
@@ -70,7 +75,24 @@ impl MessageIdentity {
 pub struct Cursor {
     pub uid_validity: u32,
     pub last_uid: u32,
+    /// A first sync stopped at its count of new messages (CM8b) is not over: the day it began, from
+    /// which the month it fetches is counted, until nothing of that month is left.
+    #[serde(default)]
+    pub first_since: Option<chrono::NaiveDate>,
 }
+
+/// What a fetch of an account that ended without failing leaves for the inbox and the form to say
+/// (CM8b).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FetchReport {
+    /// A folder it fetched still holds new messages it did not bring.
+    pub more_waiting: bool,
+    /// It left a folder out: past 200, a name over 1,024 bytes, or a name past the listing's 10,000th.
+    pub folders_left_out: bool,
+}
+
+/// The most lines too large kept per account (CM8b): the first met.
+const TOO_LARGE_LINES: usize = 100;
 
 /// A message the persona's store keeps. Its original is read from its file when asked
 /// ([`MailStore::original`]).
@@ -217,6 +239,9 @@ impl From<std::io::Error> for MailStoreError {
 /// One folder's messages by UID, each with whether the server marks it `\Seen`.
 type PlaceRecord = (AccountId, String, Vec<(u32, MessageIdentity, bool)>);
 
+/// One folder's messages too large to fetch, its name once: UID, size, date (CM8b).
+type TooLargeRecord = (AccountId, String, Vec<(u32, u64, i64)>);
+
 #[derive(Default, Serialize, Deserialize)]
 struct Index {
     /// (account, folder) → cursor.
@@ -226,9 +251,16 @@ struct Index {
     /// Each fetched folder's messages by UID, with whether the server marks them `\Seen`.
     #[serde(default)]
     places: Vec<PlaceRecord>,
-    /// Each folder's messages too large to fetch, by UID.
-    #[serde(default)]
+    /// Each folder's messages too large to fetch, by UID, one line each (through v0.0.14; read, no
+    /// longer written).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     too_large: Vec<(AccountId, String, u32, u64, i64)>,
+    /// Each folder's messages too large to fetch, its name kept once (CM8b): UID, size, date.
+    #[serde(default)]
+    too_large_by_folder: Vec<TooLargeRecord>,
+    /// The accounts that met more messages too large than the lines kept (CM8b).
+    #[serde(default)]
+    too_large_past: Vec<AccountId>,
     /// The contact stubs derived from verified senders.
     #[serde(default)]
     contacts: Vec<(ContactIdentity, String)>,
@@ -278,7 +310,22 @@ struct KeptRecord {
     attachment_names: Vec<StoredBody>,
     #[serde(default)]
     unsafe_to_read: bool,
+    /// The version of the rule that judged its sender (CM24, v2.0.264); none in a store kept by
+    /// v0.0.14, whose rule recorded nothing.
+    #[serde(default)]
+    rule: Option<u32>,
+    #[serde(default)]
+    kept_at_send: bool,
 }
+
+/// The version of CM24's rule this code judges by: 1 was v0.0.14's, which a kept message records as
+/// none; 2 reads a line's items as the standard writes them (v2.0.264); 3 reads the provider's line
+/// only as the topmost `Authentication-Results` field of the header (v2.0.296).
+const VERDICT_RULE: u32 = 3;
+
+/// How many messages are judged again between two writings of the index, so that an opening cut
+/// short keeps what it judged.
+const JUDGED_BETWEEN_SAVES: usize = 64;
 
 fn not_scanned() -> StoredBody {
     StoredBody::NotScanned
@@ -329,6 +376,11 @@ struct Kept {
     attachment_names: Vec<StoredBody>,
     /// Its walk reached a bound (CM8, v2.0.218).
     unsafe_to_read: bool,
+    /// The version of the rule that judged its sender (CM24, v2.0.264).
+    rule: Option<u32>,
+    /// Kept by this device when the server accepted it, before any folder held it (C-SEND SN8):
+    /// shown though no fetched folder holds it, until the provider's copy takes its place.
+    kept_at_send: bool,
 }
 
 /// One message a sync fetched: UID, raw bytes, `\Seen`, the date the server received it in that
@@ -420,6 +472,9 @@ pub(crate) struct FolderSync {
     /// The messages past the size bound, not fetched: UID, size, date.
     pub too_large: Vec<(u32, u64, chrono::DateTime<chrono::Utc>)>,
     pub cursor: Cursor,
+    /// A later group of the same fetch of this folder (CM8b): what it brings is added to what the
+    /// first group kept, and `still_there` is not read again.
+    pub continues: bool,
 }
 
 struct Inner {
@@ -434,6 +489,20 @@ struct Inner {
     too_large: BTreeMap<(AccountId, String), BTreeMap<u32, (u64, i64)>>,
     contacts: BTreeMap<ContactIdentity, String>,
     providers: BTreeMap<AccountId, Option<String>>,
+    /// The messages judged by an older rule, not yet judged again (CM24, v2.0.264).
+    pending: BTreeSet<MessageIdentity>,
+    /// Of those judged again since the store was opened, how many originals could not be opened;
+    /// given once to whoever asks after the judging ends.
+    not_opened: usize,
+    /// The judging again ended and its outcome is not yet taken.
+    judged_untaken: bool,
+    /// The accounts that met more messages too large than the lines kept (CM8b).
+    too_large_past: BTreeSet<AccountId>,
+    /// What each account's last fetch that ended left to say (CM8b); not kept across an opening.
+    last_fetch: BTreeMap<AccountId, FetchReport>,
+    /// Messages kept at the send whose provider's copy took their place (C-SEND SN8), each with the
+    /// copy's identity, until the engine moves what she added to them.
+    replaced: Vec<(MessageIdentity, MessageIdentity)>,
 }
 
 /// A persona's mail store on a device. A shared handle: a persona's accounts share it.
@@ -490,10 +559,10 @@ fn open_sealed(key: &[u8; 32], aad: &[u8], bytes: &[u8], what: &str) -> Result<V
         .map_err(|_| MailStoreError::Unreadable(what.into()))
 }
 
+/// Every file of mail is written by the protected helper: owner-only where the system has modes,
+/// flushed before it takes the old file's place, the folder flushed after (CM29).
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), MailStoreError> {
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, path)?;
+    sovereign_crypto::fs_private::write_private(path, bytes)?;
     Ok(())
 }
 
@@ -501,7 +570,18 @@ impl MailStore {
     /// Opens a persona's mail store on the device whose data directory is `base`. `key` is the
     /// persona's key that her devices share; the identity's key and the store's sealing key are
     /// derived from it. Only the index is read: one damaged original does not keep the store shut.
+    ///
+    /// A message judged by an older rule than this code's is judged again from its kept original
+    /// (CM24, v2.0.264), on a thread of its own, from the return of this call; until it is, it is
+    /// not verified, and the contact stubs only an older verdict made are not shown.
     pub fn open(base: &Path, persona: PersonaKind, key: [u8; 32]) -> Result<MailStore, MailStoreError> {
+        Self::open_holding(base, persona, key, Arc::new(|| {}))
+    }
+
+    /// [`MailStore::open`], with `before_judging` called on the judging's thread before it judges
+    /// anything: a test seam, so that a test can hold the judging while it looks at what is shown.
+    /// Not called when there is nothing to judge again.
+    pub fn open_holding(base: &Path, persona: PersonaKind, key: [u8; 32], before_judging: Arc<dyn Fn() + Send + Sync>) -> Result<MailStore, MailStoreError> {
         let dir = dir_of(base, persona);
         let seal_key = derive(&key, "sovereign mail store sealing key v1");
         let identity_key = derive(&key, "sovereign mail identity key v1");
@@ -510,6 +590,7 @@ impl MailStore {
         let mut messages = HashMap::new();
         let mut places = BTreeMap::new();
         let mut too_large = BTreeMap::new();
+        let mut too_large_past = BTreeSet::new();
         let mut contacts = BTreeMap::new();
         let mut providers = BTreeMap::new();
         match std::fs::read(dir.join(INDEX)) {
@@ -542,6 +623,8 @@ impl MailStore {
                         subject: r.subject,
                         attachment_names: r.attachment_names,
                         unsafe_to_read: r.unsafe_to_read,
+                        rule: r.rule,
+                        kept_at_send: r.kept_at_send,
                     };
                     messages.insert(r.identity, kept);
                 }
@@ -551,13 +634,20 @@ impl MailStore {
                 for (account, folder, uid, size, date) in index.too_large {
                     too_large.entry((account, folder)).or_insert_with(BTreeMap::new).insert(uid, (size, date));
                 }
+                for (account, folder, lines) in index.too_large_by_folder {
+                    let m = too_large.entry((account, folder)).or_insert_with(BTreeMap::new);
+                    for (uid, size, date) in lines {
+                        m.insert(uid, (size, date));
+                    }
+                }
+                too_large_past.extend(index.too_large_past);
                 contacts.extend(index.contacts);
                 providers.extend(index.providers);
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(e.into()),
         }
-        Ok(MailStore(Arc::new(Mutex::new(Inner {
+        let mut inner = Inner {
             persona,
             dir,
             seal_key,
@@ -569,7 +659,44 @@ impl MailStore {
             too_large,
             contacts,
             providers,
-        }))))
+            pending: BTreeSet::new(),
+            not_opened: 0,
+            judged_untaken: false,
+            too_large_past,
+            last_fetch: BTreeMap::new(),
+            replaced: Vec::new(),
+        };
+        inner.set_aside_older_verdicts();
+        let judge = !inner.pending.is_empty();
+        let store = MailStore(Arc::new(Mutex::new(inner)));
+        if judge {
+            let weak = Arc::downgrade(&store.0);
+            std::thread::Builder::new()
+                .name("mail verdicts judged again".into())
+                .spawn(move || {
+                    before_judging();
+                    judge_again(weak);
+                })
+                .map_err(MailStoreError::Io)?;
+        }
+        Ok(store)
+    }
+
+    /// Whether messages judged by an older rule are being judged again (CM24, v2.0.264): while they
+    /// are, the inbox shows none of the store's messages and says so.
+    pub fn judging_again(&self) -> bool {
+        !self.0.lock().unwrap().pending.is_empty()
+    }
+
+    /// Once the judging again has ended, how many kept originals could not be opened, their
+    /// messages not verified; given once, then `None`.
+    pub fn take_judged_again(&self) -> Option<usize> {
+        let mut inner = self.0.lock().unwrap();
+        if !inner.pending.is_empty() || !inner.judged_untaken {
+            return None;
+        }
+        inner.judged_untaken = false;
+        Some(inner.not_opened)
     }
 
     /// Every message this persona's store holds, all accounts.
@@ -811,6 +938,8 @@ impl MailStore {
         inner.cursors.retain(|(a, _), _| a != account);
         inner.places.retain(|(a, _), _| a != account);
         inner.too_large.retain(|(a, _), _| a != account);
+        inner.too_large_past.remove(account);
+        inner.last_fetch.remove(account);
         inner.providers.remove(account);
         // A stub stays while a message still shown as its contact's names it.
         let named: std::collections::HashSet<ContactIdentity> = inner
@@ -829,6 +958,22 @@ impl MailStore {
             }
         }
         Ok(())
+    }
+
+    /// What the account's last fetch that ended left to say (CM8b): more mail waiting, folders left
+    /// out. `None` before any.
+    pub fn last_fetch(&self, account: &AccountId) -> Option<FetchReport> {
+        self.0.lock().unwrap().last_fetch.get(account).copied()
+    }
+
+    /// Whether the account met more messages too large than the 100 lines kept (CM8b).
+    pub fn too_large_past_kept(&self, account: &AccountId) -> bool {
+        self.0.lock().unwrap().too_large_past.contains(account)
+    }
+
+    /// Records what an account's fetch that ended left to say (CM8b).
+    pub(crate) fn set_last_fetch(&self, account: &AccountId, report: FetchReport) {
+        self.0.lock().unwrap().last_fetch.insert(account.clone(), report);
     }
 
     /// The contact stubs the persona's store derived, from verified senders only (CM14, CM24).
@@ -929,15 +1074,24 @@ impl MailStore {
         let mut inner = self.0.lock().unwrap();
         std::fs::create_dir_all(&inner.dir)?;
         let key = (account.clone(), folder.to_string());
-        let mut place: BTreeMap<u32, (MessageIdentity, bool)> = BTreeMap::new();
         let old = inner.places.remove(&key).unwrap_or_default();
         let mut large = inner.too_large.remove(&key).unwrap_or_default();
-        for (uid, seen) in &found.still_there {
-            if let Some((id, _)) = old.get(uid) {
-                place.insert(*uid, (id.clone(), *seen));
+        let mut place: BTreeMap<u32, (MessageIdentity, bool)> = if found.continues {
+            // A later group of this fetch: the first group already followed the server (CM8b).
+            old
+        } else {
+            let mut place = BTreeMap::new();
+            for (uid, seen) in &found.still_there {
+                if let Some((id, _)) = old.get(uid) {
+                    place.insert(*uid, (id.clone(), *seen));
+                }
             }
-        }
-        large.retain(|uid, _| found.still_there.iter().any(|(u, _)| u == uid));
+            // Which lines too large the folder still holds, by a set: a cost that grows with
+            // their number, never with its square (CM8b).
+            let there: std::collections::HashSet<u32> = found.still_there.iter().map(|(u, _)| *u).collect();
+            large.retain(|uid, _| there.contains(uid));
+            place
+        };
         let mut new = 0;
         for (uid, raw, seen, received_at, scanned) in found.fetched {
             let id = identity(&inner.identity_key, account, &raw);
@@ -977,12 +1131,21 @@ impl MailStore {
                     subject: scanned.subject,
                     attachment_names: scanned.names,
                     unsafe_to_read: scanned.unsafe_to_read,
+                    rule: Some(VERDICT_RULE),
+                    kept_at_send: false,
                 },
             );
             new += 1;
         }
+        // At most 100 lines per account, the first met (CM8b); past them, the account knows more
+        // were met.
+        let elsewhere: usize = inner.too_large.iter().filter(|((a, _), _)| a == account).map(|(_, m)| m.len()).sum();
         for (uid, size, date) in found.too_large {
-            large.insert(uid, (size, date.timestamp()));
+            if large.contains_key(&uid) || elsewhere + large.len() < TOO_LARGE_LINES {
+                large.insert(uid, (size, date.timestamp()));
+            } else {
+                inner.too_large_past.insert(account.clone());
+            }
         }
         inner.places.insert(key.clone(), place);
         if !large.is_empty() {
@@ -1037,6 +1200,13 @@ impl MailStore {
                     k.brought_back = false;
                     k.sender = if k.folders.iter().any(|f| hers.contains(f)) { Sender::Hers } else { k.received.clone() };
                     k.sent_by_her = k.folders.iter().any(|f| sent.contains(f));
+                    // A folder holds it now: the server's, no longer only this device's.
+                    k.kept_at_send = false;
+                }
+                None if k.kept_at_send => {
+                    // Kept at the send, which no folder holds yet (C-SEND SN8): shown as hers until
+                    // the provider's copy comes, or for good where the provider keeps none.
+                    k.hidden = k.hidden_by_her;
                 }
                 None => {
                     // In no fetched folder: hidden, unless she brought it back.
@@ -1052,6 +1222,7 @@ impl MailStore {
         for (c, a) in stubs {
             inner.contacts.entry(c).or_insert(a);
         }
+        inner.replace_kept_at_send(account)?;
         inner.save_index()
     }
 }
@@ -1122,7 +1293,109 @@ fn identity(key: &[u8; 32], account: &AccountId, raw: &[u8]) -> MessageIdentity 
     MessageIdentity(mac.finalize().into_bytes().to_vec())
 }
 
+/// The provider identifier an account's provider was kept by, from the name kept for it (CM27):
+/// the two providers Sovereign knows by the names it shows them, another by its identifier.
+fn provider_kept(shown: &str) -> ProviderIdentifier {
+    match shown {
+        "Gmail" => ProviderIdentifier::Name("mx.google.com".into()),
+        "Fastmail" => ProviderIdentifier::Domain("messagingengine.com".into()),
+        other => ProviderIdentifier::Name(other.to_string()),
+    }
+}
+
+/// Judges again, one by one, the messages the store set aside at its opening (CM24, v2.0.264):
+/// each from its kept original, nothing fetched. Stops when the store is closed; what it judged is
+/// kept, so the next opening judges the rest.
+fn judge_again(store: Weak<Mutex<Inner>>) {
+    let mut since_save = 0usize;
+    loop {
+        let Some(arc) = store.upgrade() else { return };
+        // The next message, and what reading its original needs, without holding the store while
+        // the file is read.
+        let next = {
+            let inner = arc.lock().unwrap();
+            inner.pending.iter().next().cloned().map(|id| {
+                let name = id.file_name();
+                let provider = inner.messages.get(&id).and_then(|k| inner.providers.get(&k.account).cloned().flatten());
+                (id, inner.dir.join(&name), inner.seal_key, associated(inner.persona, &name), provider)
+            })
+        };
+        let Some((id, path, key, aad, provider)) = next else { return };
+        let raw = std::fs::read(&path).ok().and_then(|bytes| open_sealed(&key, &aad, &bytes, "message").ok());
+        let provider = provider.as_deref().map(provider_kept);
+        let mut inner = arc.lock().unwrap();
+        inner.pending.remove(&id);
+        if inner.messages.contains_key(&id) {
+            let claimed = inner.messages[&id].claimed.clone();
+            let received = match &raw {
+                Some(raw) => inner.received_sender(raw, claimed.clone(), provider.as_ref()),
+                // Its original cannot be opened: not verified, and said (CM24, decided 2026-12-09).
+                None => {
+                    inner.not_opened += 1;
+                    Sender::NotVerified { address: claimed.clone() }
+                }
+            };
+            if let (Sender::Contact(c), Some(a)) = (&received, &claimed) {
+                inner.contacts.entry(c.clone()).or_insert_with(|| a.clone());
+            }
+            let k = inner.messages.get_mut(&id).expect("held above");
+            if k.sender != Sender::Hers {
+                k.sender = received.clone();
+            }
+            k.received = received;
+            k.rule = Some(VERDICT_RULE);
+            since_save += 1;
+        }
+        let done = inner.pending.is_empty();
+        if done {
+            inner.judged_untaken = true;
+        }
+        if done || since_save >= JUDGED_BETWEEN_SAVES {
+            since_save = 0;
+            // Not kept now, kept at the next writing; the verdicts stand in the meantime.
+            let _ = inner.save_index();
+        }
+        if done {
+            return;
+        }
+    }
+}
+
 impl Inner {
+    /// At the opening: every message judged by an older rule than this code's is set aside to be
+    /// judged again, not verified until it is, and the contact stubs that only such messages made
+    /// are not kept (CM24, v2.0.264: no verdict of an older rule is used).
+    fn set_aside_older_verdicts(&mut self) {
+        let mut older_contacts = BTreeSet::new();
+        for (id, k) in self.messages.iter_mut() {
+            if k.rule == Some(VERDICT_RULE) {
+                continue;
+            }
+            self.pending.insert(id.clone());
+            for s in [&k.received, &k.sender] {
+                if let Sender::Contact(c) = s {
+                    older_contacts.insert(c.clone());
+                }
+            }
+            k.received = Sender::NotVerified { address: k.claimed.clone() };
+            if k.sender != Sender::Hers {
+                k.sender = k.received.clone();
+            }
+        }
+        if older_contacts.is_empty() {
+            return;
+        }
+        let still: BTreeSet<ContactIdentity> = self
+            .messages
+            .values()
+            .filter_map(|k| match &k.sender {
+                Sender::Contact(c) => Some(c.clone()),
+                _ => None,
+            })
+            .collect();
+        self.contacts.retain(|c, _| !older_contacts.contains(c) || still.contains(c));
+    }
+
     /// The sender of a message as received: verified by the account's provider, or not verified
     /// (with the address it claims).
     fn received_sender(&self, raw: &[u8], claimed: Option<String>, provider_identifier: Option<&ProviderIdentifier>) -> Sender {
@@ -1160,6 +1433,8 @@ impl Inner {
                     subject: k.subject.clone(),
                     attachment_names: k.attachment_names.clone(),
                     unsafe_to_read: k.unsafe_to_read,
+                    rule: k.rule,
+                    kept_at_send: k.kept_at_send,
                 })
                 .collect(),
             places: self
@@ -1167,11 +1442,13 @@ impl Inner {
                 .iter()
                 .map(|((a, f), m)| (a.clone(), f.clone(), m.iter().map(|(u, (i, s))| (*u, i.clone(), *s)).collect()))
                 .collect(),
-            too_large: self
+            too_large: Vec::new(),
+            too_large_by_folder: self
                 .too_large
                 .iter()
-                .flat_map(|((a, f), m)| m.iter().map(move |(u, (size, date))| (a.clone(), f.clone(), *u, *size, *date)))
+                .map(|((a, f), m)| (a.clone(), f.clone(), m.iter().map(|(u, (size, date))| (*u, *size, *date)).collect()))
                 .collect(),
+            too_large_past: self.too_large_past.iter().cloned().collect(),
             contacts: self.contacts.iter().map(|(i, a)| (i.clone(), a.clone())).collect(),
             providers: self.providers.iter().map(|(a, p)| (a.clone(), p.clone())).collect(),
         };

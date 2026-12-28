@@ -189,6 +189,19 @@ pub(crate) struct A11yRun {
     pub nl: bool,
     /// Sent to the accessibility sink already.
     pub sent: bool,
+    /// Its pieces as the accessibility tree holds them (ch. 12, C-TREE TR4): the run cut where it is
+    /// longer than 1,000 characters; one piece, with the run's own id, when it is not.
+    pub parts: Vec<A11yPart>,
+}
+
+/// A piece of a unit's run (C-TREE TR4): its node, its text, the character of the run it starts at,
+/// whether the tree holds it, and the place it was sent with.
+pub(crate) struct A11yPart {
+    pub id: u64,
+    pub run: crate::a11y::Run,
+    pub start: usize,
+    pub sent: bool,
+    pub placed: Option<(f32, f32)>,
 }
 
 pub(crate) struct BlockView {

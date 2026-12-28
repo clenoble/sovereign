@@ -1,5 +1,5 @@
 //! How a prompt is fed to the model (v0.0.12 assistant lot, amendment S6,
-//! claude-coord 0160): pure functions, available without the `llama`
+//! 2026-10-25): pure functions, available without the `llama`
 //! feature, so the plan is tested without a model.
 //!
 //! A prompt longer than the context's batch is decoded in successive chunks

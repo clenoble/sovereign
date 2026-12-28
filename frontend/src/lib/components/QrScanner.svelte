@@ -60,7 +60,8 @@
 				scanInterval = setInterval(scanFrame, 200);
 			}
 		} catch (e) {
-			error = `Camera unavailable: ${e}`;
+			console.error('camera failed:', e);
+			error = "The camera couldn't be opened.";
 		}
 	}
 

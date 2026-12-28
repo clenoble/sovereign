@@ -1,5 +1,4 @@
-//! rc2, Q3 of the laptop's second position (claude-coord
-//! `from-laptop/0108-rc2-second-position.md`): does backup recovery recognise
+//! rc2, Q3 of a second reading: does backup recovery recognise
 //! the passphrase of an account made as onboarding makes it today?
 //!
 //! Onboarding creates the account with `AuthStore::create` (Argon2id,
@@ -7,7 +6,7 @@
 //! AccountKey (`sovereign-app/src/tauri_commands/backup.rs`:
 //! `account_key.derive_backup_tag()`); `RecoveryState::passphrase_matches`
 //! (`src/recovery.rs:298`) re-derives with `MasterKey::from_passphrase` (the
-//! legacy HKDF). The laptop believes the two never meet ("read, not run"); this
+//! legacy HKDF). A second reading believes the two never meet ("read, not run"); this
 //! test is the run. Ignored so it does not block the merge — a decision is
 //! pending with Céline; run it with `-- --ignored`.
 //!

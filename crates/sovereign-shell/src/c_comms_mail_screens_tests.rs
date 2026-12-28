@@ -21,7 +21,10 @@
 //!   account added or deleted while Settings is open shows there at once. » And from the changelog
 //!   of v2.0.245, the rows it replaces: « Status: configured / not set up » and « Set up / sync ».
 //! - CM26, « Close »: « Last comes « Close », drawn and in the tree, which closes the form as Escape
-//!   does, keeping nothing typed: a pointer can leave the form too. »
+//!   does, keeping nothing typed: a pointer can leave the form too. » Since CM30 (v2.0.290), « Close »
+//!   is drawn as an icon at the form's top right, no longer as text at its foot: « drawn » is read as
+//!   the icon drawn, and the pointer clicks the icon (decision made by Claude Fable 5.2, 2026-12-11,
+//!   based on principles set by the project owner, 2026-11-14). What CM26 holds besides is unchanged.
 //! - CM26, the password field: « Ctrl+V pastes the clipboard's text, trimmed, into the focused
 //!   field, the password's included; a button beside the password field, « Show password » or « Hide
 //!   password », drawn and in the tree, and Alt+F8 from any field of the form, show or hide what is
@@ -136,6 +139,7 @@ use sovereign_db::schema::PiiKind;
 use sovereign_db::GraphDB;
 use sovereign_editor::host::ClipboardPrivacy;
 use vello::kurbo::Rect;
+use vello::peniko::Color;
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 
 use super::editor_v2::{use_test_system_clipboard, SystemClipboard};
@@ -358,6 +362,24 @@ fn flat(s: &str) -> String {
 /// Where the last frame drew `text` (SY4's record).
 fn drawn(text: &str) -> Vec<Rect> {
     crate::a11y_bounds::drawn(text)
+}
+
+/// Stand-in for CM30's seam while the code does not give it (as in `cm30_close_icon_tests.rs`).
+trait CloseIconSeam {
+    fn close_icon_drawn(&self) -> Option<(Rect, Color, Color)> {
+        panic!(
+            "the seam `AccountForm::close_icon_drawn(&self) -> Option<(Rect, Color, Color)>` is not given yet: the close icon as \
+             the last frame that drew the form drew it (its target, its lines' colour, the colour under its lines)"
+        )
+    }
+}
+
+impl CloseIconSeam for crate::account_form::AccountForm {}
+
+/// A frame, then the target of « Close »'s icon as that frame drew it (CM30), `None` when it drew none.
+fn close_icon_now(app: &mut App) -> Option<Rect> {
+    frames(app, 1);
+    app.comms_form.as_ref().and_then(|f| f.close_icon_drawn()).map(|(r, _, _)| r)
 }
 
 /// A frame, then where it drew `text`.
@@ -1086,7 +1108,7 @@ mod scenarios {
     // ------------------------------------------------------------------- CM26, « Close »
 
     /// « Close » is the last button of the form's branch, takes a screen reader's Click and Focus, and
-    /// is drawn.
+    /// is drawn: since CM30, as its icon.
     fn assert_close_last(app: &mut App, view: &str) {
         let (t, f) = form_of(app);
         let buttons = t.buttons(f);
@@ -1094,7 +1116,7 @@ mod scenarios {
         assert_eq!(name, CLOSE, "CM26: « {CLOSE} » is last in the form ({view}): {:?}", buttons.iter().map(|(_, n)| n).collect::<Vec<_>>());
         let n = t.node(id).unwrap();
         assert!(n.supports_action(Action::Click) && n.supports_action(Action::Focus), "CM26: « {CLOSE} » takes Click and Focus ({view})");
-        assert!(!drawn_now(app, CLOSE).is_empty(), "CM26: « {CLOSE} » is drawn ({view})");
+        assert!(close_icon_now(app).is_some(), "CM26, with CM30: « {CLOSE} » is drawn, as its icon ({view})");
     }
 
     /// After the form closed: it opens again with nothing typed and nothing chosen.
@@ -1141,7 +1163,10 @@ mod scenarios {
         open_adding(&mut app);
         fill(&mut app, ALICE, ALICE_SERVER, SECRET);
         click_radio(&mut app, ON_DEVICE);
-        pointer_click(&mut app, CLOSE);
+        // Since CM30, « Close » is drawn as its icon: the pointer clicks the icon's centre.
+        let r = close_icon_now(&mut app).unwrap_or_else(|| panic!("CM26, with CM30: « {CLOSE} »'s icon is drawn, for the pointer to click it"));
+        app.handle_click((r.x0 + r.x1) * 0.5, (r.y0 + r.y1) * 0.5);
+        frames(&mut app, 2);
         assert!(!app.mail_account_form_open(), "CM26: a click on « {CLOSE} » closes the form");
         frames(&mut app, 3);
         assert!(accounts(&app).is_empty() && account_consents(&app) == 0, "CM26: « {CLOSE} » adds nothing");

@@ -215,6 +215,7 @@ impl GraphDB for ArcWrapper {
 
     async fn create_share_record(&self, record: ShareRecord) -> DbResult<ShareRecord> { self.0.create_share_record(record).await }
     async fn set_share_record_via_url_encryption(&self, id: &str, via_url_ciphertext: &str, via_url_nonce: &str) -> DbResult<()> { self.0.set_share_record_via_url_encryption(id, via_url_ciphertext, via_url_nonce).await }
+    async fn set_share_record_to_address_encryption(&self, id: &str, to_address_ciphertext: &str, to_address_nonce: &str) -> DbResult<()> { self.0.set_share_record_to_address_encryption(id, to_address_ciphertext, to_address_nonce).await }
     async fn list_share_records_for_entity(&self, entity_id: &str) -> DbResult<Vec<ShareRecord>> { self.0.list_share_records_for_entity(entity_id).await }
     async fn list_all_share_records(&self) -> DbResult<Vec<ShareRecord>> { self.0.list_all_share_records().await }
     async fn get_share_record(&self, id: &str) -> DbResult<ShareRecord> { self.0.get_share_record(id).await }
@@ -411,6 +412,7 @@ impl GraphDB for LayeredGraphDB {
 
     async fn create_share_record(&self, record: ShareRecord) -> DbResult<ShareRecord> { self.current().create_share_record(record).await }
     async fn set_share_record_via_url_encryption(&self, id: &str, via_url_ciphertext: &str, via_url_nonce: &str) -> DbResult<()> { self.current().set_share_record_via_url_encryption(id, via_url_ciphertext, via_url_nonce).await }
+    async fn set_share_record_to_address_encryption(&self, id: &str, to_address_ciphertext: &str, to_address_nonce: &str) -> DbResult<()> { self.current().set_share_record_to_address_encryption(id, to_address_ciphertext, to_address_nonce).await }
     async fn list_share_records_for_entity(&self, entity_id: &str) -> DbResult<Vec<ShareRecord>> { self.current().list_share_records_for_entity(entity_id).await }
     async fn list_all_share_records(&self) -> DbResult<Vec<ShareRecord>> { self.current().list_all_share_records().await }
     async fn get_share_record(&self, id: &str) -> DbResult<ShareRecord> { self.current().get_share_record(id).await }

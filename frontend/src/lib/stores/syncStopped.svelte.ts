@@ -7,8 +7,8 @@
  *  logout, a switch, a lock, the exit) says nothing (SU5).
  *
  *  Signatures by the C-SUP test author (lot LQ). The tests:
- *  `syncStopped.svelte.test.ts`. The words are the Fable maille's, by
- *  delegation of Céline (2026-11-15), the same as the shell's.
+ *  `syncStopped.svelte.test.ts`. The words were decided by Claude Fable 5.2 (2026-11-15), based on principles
+ *  set by the project owner (2026-11-14), the same as the shell's.
  */
 
 import { restartSyncCmd } from '$lib/api/commands';
@@ -41,8 +41,8 @@ export const syncStopped = $state({
 });
 
 /** The stop's notice, with its gesture: shown by the stop itself, and again
- *  in answer to a gesture that needs the node while sync is stopped (the
- *  Fable maille, by delegation of Céline, 2026-11-15). */
+ *  in answer to a gesture that needs the node while sync is stopped (decision made by Claude Fable 5.2 (2026-11-15),
+ *  based on principles set by the project owner (2026-11-14)). */
 export function showSyncStoppedNotice(): void {
 	syncStopped.stopped = true;
 	syncStopped.restartError = null;
@@ -115,7 +115,8 @@ export function syncStoppedNotice(): SyncStoppedNotice | null {
 	return { title: TITLE, text, gesture: GESTURE };
 }
 
-/** DEL-0019 (the Fable maille, by delegation of Céline): the user made a
+/** DEL-0019 (decision made by Claude Fable 5.2, based on principles set by the project owner
+ *  (2026-11-14)): the user made a
  *  gesture that needs the node. While sync is stopped, the stop's notice shows
  *  again, with its gesture, and this returns true (the screen asks nothing of
  *  the backend); otherwise it returns false and changes nothing. An answer to
@@ -132,6 +133,7 @@ export async function restartSync(): Promise<void> {
 		await restartSyncCmd();
 		onSyncRestarted();
 	} catch (e) {
-		onRestartFailed(String(e));
+		console.error('restart_sync failed:', e);
+		onRestartFailed("Sync couldn't restart.");
 	}
 }

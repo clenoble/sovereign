@@ -1,8 +1,9 @@
-//! v0.0.13 rc2 (Céline, 2026-11-20; the way decided by the Fable maille, by delegation of Céline,
-//! the same day): nothing reaches the phone's system log by default. On Android, the process's
-//! stdout and stderr go to the system log, which USB debugging, a bug report or a forensic tool
-//! can read. So the phone's entry, `run()`, installs no log subscriber, and sets a panic hook
-//! that writes nothing (a panic's default message goes to stderr, and can carry a file's path).
+//! v0.0.13 rc2 (the project owner, 2026-11-20; the way: Decision made by Claude Fable 5.2
+//! (2026-11-20), based on principles set by the project owner (2026-11-14)): nothing reaches the
+//! phone's system log by default. On Android, the process's stdout and stderr go to the system log,
+//! which USB debugging, a bug report or a forensic tool can read. So the phone's entry, `run()`,
+//! installs no log subscriber, and sets a panic hook that writes nothing (a panic's default message
+//! goes to stderr, and can carry a file's path).
 //!
 //! No cargo test runs on a phone: these tests read the source of `run()`, the function compiled
 //! for Android and iOS, as SW1's host tests read theirs. What holds it on a candidate is the

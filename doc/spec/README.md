@@ -48,6 +48,19 @@ Every section carries one, right under its heading.
 `Replaces v1.x:` under a section means the code took a different route from the earlier
 specification, and the built route is now the design.
 
+## Who a line names
+
+- **The project owner** decides what the system guarantees, what a person using it sees, and the
+  risks it takes.
+- **Claude Fable 5.2** decides the particular cases met while a contract the project owner has
+  validated is built, by her delegation: « Decision made by Claude Fable 5.2 (date), based on
+  principles set by the project owner (2026-11-14) ». Lines written before 2026-11-24 cite the same
+  delegation in an older form, kept as published.
+- **An instance** is one of the Claude sessions that write the contracts, the tests and the code.
+  A contract's tests and its code are written by different instances, and a second run by another
+  checks them before they are merged. **The release owner** is the instance that prepares a
+  release.
+
 ## Changing the specification
 
 1. **Design decisions are made here first**, then built. A decision found only in a plan, a

@@ -1,6 +1,6 @@
 use crate::content_util::replace_body;
 use crate::manifest::Capability;
-use crate::skills::pii_detector::{detect_extended, Locale};
+use crate::skills::pii_detector::{detect_with_written_phones, Locale};
 use crate::traits::{CoreSkill, SkillContext, SkillDocument, SkillOutput};
 
 pub struct RedactorSkill;
@@ -53,8 +53,10 @@ fn redact(text: &str) -> String {
     // Locale::Swiss is the right default for this product: the Sovereign user
     // is Swiss-based, so AVS / Swiss-postal-address patterns should be
     // redacted alongside the universal kinds. detect_extended is a superset
-    // of the original detect(), so existing redaction behaviour is preserved.
-    let mut findings = detect_extended(text, Locale::Swiss);
+    // of the original detect(), so existing redaction behaviour is preserved;
+    // the phone numbers as they are written are found as the regex stage
+    // finds them (C-PHONE).
+    let mut findings = detect_with_written_phones(text, Locale::Swiss);
     if findings.is_empty() {
         return text.to_string();
     }

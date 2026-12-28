@@ -5,8 +5,8 @@
 //! `Orchestrator::set_session_log_key`, on an orchestrator whose state paths are the persona's
 //! real layout (`OrchestratorStatePaths::for_persona`: the log in `<base>/orchestrator`, the beacon
 //! in `<base>/crypto`). A "login" is a new orchestrator over the same directory, as in the hosts.
-//! L1–L5 name no new API. The amendment (L6, L7, the widened notice; section "Amendment after
-//! PANDA2's second position") names one, `Orchestrator::set_session_log_key_for` (see the L6
+//! L1–L5 name no new API. The amendment (L6, L7, the widened notice; section "Amendment after a
+//! second reading") names one, `Orchestrator::set_session_log_key_for` (see the L6
 //! section at the end of this file): until it exists this module does not compile.
 //!
 //! The conversation log is a prompt-injection surface (SESSIONLOG-001 to 003): each altered log
@@ -850,9 +850,10 @@ async fn l5_a_missing_log_starts_fresh_with_no_notice() {
 
 /// L5, brought to C-LOG LG3 by the C-LOG test author (2026-11-18): a plaintext-only log with no
 /// anchor and no beacon, from before encryption, is no longer tolerated. LG3 has no exception and
-/// a plaintext log is never carried (the Fable maille, by delegation of Céline, 2026-11-18, for
-/// spec v2.0.125): it is quarantined at login, kept unchanged, with the notice, and its turn is
-/// not history. Until then this test held « stays tolerated, as today ».
+/// a plaintext log is never carried (Decision made by Claude Fable 5.2 (2026-11-18), based on
+/// principles set by the project owner (2026-11-14), for spec v2.0.125): it is quarantined at login,
+/// kept unchanged, with the notice, and its turn is not history. Until then this test held « stays
+/// tolerated, as today ».
 #[tokio::test]
 async fn l5_a_plaintext_only_log_without_anchor_is_quarantined() {
     let env = env("plainonly").await;
@@ -901,7 +902,7 @@ async fn l5_the_other_personas_log_is_never_touched() {
     assert!(quarantines(&duress.dir).is_empty());
 }
 
-// ══ Amendment after PANDA2's second position (2026-10-26, claude-coord 0171) ══════════════════
+// ══ Amendment after a second reading (2026-10-26) ══════════════════════════════════════════════
 //
 // ── L6: each persona's log, on a host with one orchestrator ──────────────
 //

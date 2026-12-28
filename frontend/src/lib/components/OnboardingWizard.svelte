@@ -376,7 +376,8 @@
 			// the code is only proven online during the final handshake.
 			qrPreview = await consumePairQrPreview(qrPayload.trim(), '');
 		} catch (e) {
-			qrPreviewError = String(e);
+			console.error('pairing preview failed:', e);
+			qrPreviewError = "The pairing code couldn't be read. Scan it again.";
 		}
 		qrPreviewLoading = false;
 	}
@@ -480,7 +481,7 @@
 					pairingError =
 						'Could not reach the existing device. Make sure both devices are on the same network and its pairing screen is still open.';
 				} else {
-					pairingError = msg;
+					pairingError = "The pairing didn't complete. Try again from the existing device.";
 				}
 			}
 			pairingInProgress = false;
@@ -524,7 +525,7 @@
 				return;
 			}
 			// On the screen, not only in a log (spec ch. 12).
-			createError = msg;
+			createError = "The account couldn't be created. Try again.";
 		}
 	}
 

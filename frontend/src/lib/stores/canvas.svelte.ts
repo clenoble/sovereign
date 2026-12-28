@@ -113,7 +113,7 @@ export async function load() {
 		startNowTimer();
 	} catch (e) {
 		console.error('Failed to load canvas:', e);
-		canvas.loadError = String(e);
+		canvas.loadError = "The documents couldn't be loaded.";
 		canvas.loaded = true;
 	}
 }

@@ -1,6 +1,6 @@
 //! HTML Export escapes the document's text (spec ch. 11; v0.0.13, the review's
-//! item 23, and the link addresses decided by the Fable maille, by delegation
-//! of Céline, 2026-11-18).
+//! item 23, and the link addresses: Decision made by Claude Fable 5.2
+//! (2026-11-18), based on principles set by the project owner (2026-11-14)).
 //!
 //! A synced or imported document can hold raw HTML or a link that runs a
 //! script. The exported page shows what the document holds as text; it never

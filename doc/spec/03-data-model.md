@@ -233,14 +233,14 @@ record exists.
     short id (the first 8 characters of its key) and its last modified date, "(in the trash)"
     where it applies, never a title. The status line says how many and that they are in Alerts.
   - **The Tauri app lists them too** (V2b, built: merged
-    `9f99b7f`, 2026-10-25; PANDA2's contract, the laptop's second position). The heading, the line
+    `9f99b7f`, 2026-10-25; contract by one instance, second run by another). The heading, the line
     "Each one is kept as it was, untouched. Sovereign will try to read it again after its next
     update." and each document's line (short id, "(in the trash)", last modified date in local
     time) are worded in one place, in `sovereign-docs`, and both hosts use them; the shell's text
     is unchanged. The app's Alerts dialog (phone and Tauri desktop) shows them below the orphans:
     a heading, the meaning line, and a list labelled by the heading, with nothing to act on. While
     any remain, the dialog's notice bar says "1 document could not be read" (or "N documents…")
-    as a status, with a button that opens the dialog (PANDA2's choice); it is not the one-time
+    as a status, with a button that opens the dialog (the contract author's choice); it is not the one-time
     migration notice, and it stays while any remain. The list is loaded with the other alerts and
     again when a migration ends. A list that cannot be read gives an empty list, with a warning in
     the log (the shell leaves it empty too, without logging). The notice is announced as a status;
@@ -885,21 +885,21 @@ new one and assign the documents to it from the trash).
 and R20; merged `f879443`, 2026-10-25). A peer's
 deletion or a synced document can change the trash or an orphan group between the moment a list
 is drawn and the moment the person confirms; until v0.0.11 the confirm re-listed and so acted on
-documents nobody had seen. The choices marked PANDA2's were made by the PANDA2 maille on
+documents nobody had seen. The choices marked « chosen in the lot » were made by the instance that built it, on
 2026-10-24.
 - **Empty trash empties what was shown**, on the desktop and on the phone. The confirm carries the
   ids the trash view listed, and the service (`empty_trash_of`) purges exactly those still in the
   trash. A document that entered the trash after the view was drawn stays, and the next view lists
   it; a shown document no longer in the trash (restored or purged meanwhile, here or elsewhere) is
   left alone. The report counts what was purged, and the message names the skipped ones in
-  neutral words: "1 document was no longer in the trash and was left alone." (PANDA2's choice).
+  neutral words: "1 document was no longer in the trash and was left alone." (chosen in the lot).
   The 30-day purge still purges by date, not by a view.
 - **An orphan group's action acts on the documents shown** (a document that arrived for a thread
   deleted here, *Thread deletion*): "Move all to a thread…", "All in a new thread…" and "Trash all"
   apply to the ids the group listed, those still waiting (`resolve_orphans_shown`). A document
   that joined the group after is left waiting and listed at the next refresh. The result says how
   many were acted on; when none of the shown is still waiting, nothing is changed, no thread is
-  created, and it says so (PANDA2's choice: zero, not a refusal). Desktop and phone.
+  created, and it says so (chosen in the lot: zero, not a refusal). Desktop and phone.
 - **Delete says what it did.** `trash` tells "moved to the trash" from "was already in the trash".
   In the second case the desktop and the phone say "Already in the trash", with no Undo; an Undo
   restores only a deletion this Delete made, never one another device made.
@@ -927,7 +927,7 @@ four places at once: the paired list (C-AREA, AR3), the phone's History (« No s
 on a read error), the unreadable documents (« could not check » shown as « none »), and listings that
 skip the rows they cannot decrypt.
 In v0.0.13 two more join them, beside the unreadable documents in the same reading: the list of
-alerts and the list of orphans (PANDA2, 2026-11-17, by the rule's own generality).
+alerts and the list of orphans (added 2026-11-17, by the rule's own generality).
 
 **The rule,** in the words ch. 06 already uses: what cannot be read is **kept, counted and said**,
 never dropped, replaced or shown as nothing. A store or a list that fails to read is left as it is.
@@ -963,7 +963,7 @@ holds for a document's History. The names its rows give are in ch. 12, *History 
   (desktop) are not offered for it. Its document counts as in HR3, once. The mark is made where the
   version is read, so every caller of the document service gets it. Until v0.0.13 the phone showed
   the ciphertext as its title and preview, and the desktop offered Restore and refused it after the
-  click. (The desktop half: PANDA2, 2026-11-18, by the same rule.)
+  click. (The desktop half: added 2026-11-18, by the same rule.)
 
 **Its boundary.** Another persona's rows must look absent, because which persona is which is not
 readable (C-AREA, ATREST-011). C-AREA does this by keeping them out of a session's store. The rule
@@ -991,7 +991,7 @@ from a paired device. So received content chose which local file was read, whole
   medium, its name in the store and its hash, and no longer the outside path. Insertion is the only
   gesture that copies an outside path.
 - **The documents that exist at the update are migrated once, on each device, before any sync is
-  applied** (raised by the Fable maille). For every media block that still names an outside path:
+  applied** (raised by Claude Fable 5.2). For every media block that still names an outside path:
   - ME2's lexical refusals come first, except the refusal of an absolute path: an outside path is
     absolute by nature. A network path, a device name, `..`, the `\\?\` prefix and an alternate
     data stream are neutralised without any file-system call;
@@ -1005,7 +1005,7 @@ from a paired device. So received content chose which local file was read, whole
     - **if they match,** the file is copied into the store, and the block names the store's medium;
     - **if not, or if the file is absent,** the block is neutralised, and counted and said.
   - **Why not by the last writer.** An earlier rule neutralised every block of a document whose
-    current state was written on another device. The Fable maille found its cost:
+    current state was written on another device. Claude Fable 5.2 found its cost:
     - an image inserted on the desktop, followed by a word corrected on the laptop, would have gone
       « not on this device » on the desktop that holds it, since both devices then share one current
       state written on the laptop;
@@ -1106,7 +1106,7 @@ from a paired device. So received content chose which local file was read, whole
       device »: absent, not empty (*What cannot be read is never shown as empty*). As built, no host
       shows a document's media blocks yet; the lot that first shows them says it on the block.
     - A later save of that document, even by its owner, therefore has no outside path to copy.
-    - ME1 then holds by construction. (Raised by the laptop maille: an owned document received by
+    - ME1 then holds by construction. (Raised by an instance: an owned document received by
       sync, then saved, would otherwise have its peer-named path read.)
     - **A neutralised block resolves by its hash in the local store.** When the device that holds
       the medium receives the document back, the image is shown there again.
@@ -1144,7 +1144,7 @@ from a paired device. So received content chose which local file was read, whole
 - **ME3 — Streamed and bounded.** Hashing, copying and conversion read a media file in a stream,
   never whole. Above a size cap, a constant named in the code, the operation stops with a named
   error. Nothing is read beyond the cap.
-  - **The cap is 4 GiB** (Céline, 2026-11-14, on the laptop maille's proposal). It keeps about ten
+  - **The cap is 4 GiB** (the project owner, 2026-11-14, on a proposal put to her). It keeps about ten
     minutes of 4K at 60 frames a second, and an hour or more of 1080p. These are estimates, not
     measures.
     - Many phones split a recording at that size, so each part fits.

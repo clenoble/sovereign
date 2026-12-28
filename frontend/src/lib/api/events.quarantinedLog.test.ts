@@ -1,7 +1,8 @@
-/** C-LOG's host lot on the app (spec ch. 08, DG3; the Fable maille, by delegation of Céline,
- *  2026-11-18): « Show what remains readable » is offered below the quarantine notice and below
- *  the assistant turn that ends after the diagnosis tool found a quarantine. The events mark
- *  those chat messages (`offersReadableLog`); the chat views draw the control
+/** C-LOG's host lot on the app (spec ch. 08, DG3; Decision made by Claude Fable 5.2 (2026-11-18),
+ *  based on principles set by the project owner (2026-11-14)): « Show what remains readable » is
+ *  offered below the quarantine notice and below the assistant turn that ends after the diagnosis
+ *  tool found a quarantine. The events mark those chat messages (`offersReadableLog`); the chat
+ *  views draw the control
  *  (`Chat.clog.svelte.test.ts`, `mobile/MobileChatSheet.clog.svelte.test.ts`).
  *
  *  The names are the app's (`tauri_events.rs`): the notice comes as `action-rejected` with the

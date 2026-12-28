@@ -93,7 +93,7 @@ run "6/9 cargo audit" cargo audit
 
 cd frontend
 # Always npm ci: the gate tests the committed lock, never a node_modules left by
-# an earlier install (WSL, 2026-10-28; Celine).
+# an earlier install (found on the Linux build, 2026-10-28; Celine).
 run "7/9 frontend: npm ci" npm ci
 run "7/9 frontend: npx vitest run" npx vitest run
 npx vitest list > "$LISTDIR/07-vitest.txt"

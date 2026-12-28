@@ -431,3 +431,12 @@ mod cm24_parent_domain;
 
 // CM24 at v2.0.252: a DMARC result is a result of the method dmarc, never a relayed verdict.
 mod cm24_dmarc_method;
+
+// CM24's mends in v0.0.15, first step (v2.0.264): a line's items read by the standard's grammar, and
+// kept verdicts judged again when the rule changes.
+mod cm24_mends_items;
+mod cm24_mends_judged_again;
+
+// CM24's second step in v0.0.15 (v2.0.296): the provider's line is the topmost `Authentication-Results`
+// field of the whole header.
+mod cm24_second_step_position;

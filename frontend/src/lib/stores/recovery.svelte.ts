@@ -96,12 +96,15 @@ export const recovery = $state({
 // truth: each round schedules the next one when it finishes.
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
-function errText(e: unknown): string {
-	return e instanceof Error ? e.message : String(e);
+// The backend's two sentinels, told apart by comparing its reply; the reply itself is never shown (C-TALK TK6).
+function isSessionNotOpen(e: unknown): boolean {
+	if ((e instanceof Error ? e.message : `${e}`).includes(SESSION_NOT_OPEN)) return true;
+	return false;
 }
 
-function isSessionNotOpen(e: unknown): boolean {
-	return errText(e).includes(SESSION_NOT_OPEN);
+function isWrongPassphrase(e: unknown): boolean {
+	if ((e instanceof Error ? e.message : `${e}`) === WRONG_PASSPHRASE) return true;
+	return false;
 }
 
 /** Only an open session waiting for shares has anything to poll. */
@@ -157,7 +160,8 @@ async function refreshStatus() {
 		else apply(status);
 		if (shouldPoll()) startPolling();
 	} catch (e) {
-		recovery.error = errText(e);
+		console.error('access_recovery_status failed:', e);
+		recovery.error = "The recovery's state couldn't be read.";
 	}
 }
 
@@ -192,7 +196,8 @@ export async function start(newPassphrase: string, confirmation: string): Promis
 		if (shouldPoll()) startPolling();
 		return true;
 	} catch (e) {
-		recovery.error = `Couldn't start recovery: ${errText(e)}`;
+		console.error('start_access_recovery failed:', e);
+		recovery.error = "Couldn't start recovery.";
 		return false;
 	} finally {
 		recovery.starting = false;
@@ -217,10 +222,9 @@ export async function resume(passphrase: string): Promise<boolean> {
 		if (shouldPoll()) startPolling();
 		return true;
 	} catch (e) {
-		recovery.error =
-			errText(e) === WRONG_PASSPHRASE
-				? WRONG_PASSPHRASE_MESSAGE
-				: `Couldn't resume recovery: ${errText(e)}`;
+		const wrong = isWrongPassphrase(e);
+		if (!wrong) console.error('resume_access_recovery failed:', e);
+		recovery.error = wrong ? WRONG_PASSPHRASE_MESSAGE : "Couldn't resume recovery.";
 		return false;
 	} finally {
 		recovery.resuming = false;
@@ -247,8 +251,9 @@ async function poll() {
 			stopPolling();
 			return;
 		}
-		// Keep polling through transient errors; surface the text.
-		recovery.error = errText(e);
+		// Keep polling through transient errors; say it, the error's own text in the log (C-TALK TK6).
+		console.error('access_recovery_poll failed:', e);
+		recovery.error = "The guardians' answers couldn't be checked. Trying again.";
 	}
 	recovery.polling = false;
 	scheduleNext();
@@ -286,7 +291,8 @@ export async function finalize(): Promise<boolean> {
 		return status.phase === 'installed';
 	} catch (e) {
 		if (isSessionNotOpen(e)) recovery.sessionOpen = false;
-		recovery.error = errText(e);
+		console.error('access_recovery_finalize failed:', e);
+		recovery.error = "The account couldn't be recovered.";
 		// A failed reconstruction or install is recorded on disk as phase
 		// `failed`; re-read so the wizard shows it.
 		try {

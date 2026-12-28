@@ -4,8 +4,8 @@
  *  - SW5: the window groups by type; checkboxes select one record or several,
  *    and the gestures act on the selection, never on a whole type (Céline,
  *    2026-11-17).
- *  - SW6: `{n} personal data to review`; the notice at login, in the Fable
- *    maille's words, yields to every other notice due at that login.
+ *  - SW6: `{n} personal data to review`; the notice at login, in Claude Fable
+ *    5.2's words, yields to every other notice due at that login.
  *
  *  Written before the code by the test author of lot LS(a); the implementer
  *  does not edit this file. */

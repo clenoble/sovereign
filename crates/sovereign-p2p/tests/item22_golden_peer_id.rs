@@ -1,5 +1,5 @@
-//! v0.0.12 item 22 — a golden vector for the device identity (PANDA2's second
-//! position on item 22, suggestion 1).
+//! v0.0.12 item 22 — a golden vector for the device identity (a second reading
+//! of item 22, its suggestion 1).
 //!
 //! A fixed device key and the exact peer id **v0.0.11's**
 //! `sovereign_p2p::identity::derive_keypair` gave for it. Item 22 moved the

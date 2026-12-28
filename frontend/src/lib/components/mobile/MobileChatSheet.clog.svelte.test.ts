@@ -1,6 +1,7 @@
-/** C-LOG's host lot on the app, the phone's chat sheet (spec ch. 08, DG3; the Fable maille, by
- *  delegation of Céline, 2026-11-18): below a message that offers it (`offersReadableLog`, set by
- *  the events: `events.quarantinedLog.test.ts`), « Show what remains readable »; it opens the
+/** C-LOG's host lot on the app, the phone's chat sheet (spec ch. 08, DG3; Decision made by Claude
+ *  Fable 5.2 (2026-11-18), based on principles set by the project owner (2026-11-14)): below a
+ *  message that offers it (`offersReadableLog`, set by the events: `events.quarantinedLog.test.ts`),
+ *  « Show what remains readable »; it opens the
  *  window of what remains readable, which on the phone offers no Export (Céline, 2026-11-18:
  *  « Mettre l'export du téléphone au backlog »). Written before the code by the lot's test
  *  author; the implementer does not edit this file. */

@@ -227,7 +227,7 @@ pub struct Reconciled {
     /// (`shard_id`/`guardian_peer_id`/`guardian_label`/`enrolled_at`), which
     /// carries **no key material**; the worst case echoes a label. Raw
     /// unparsed bytes are never surfaced either way. (Bound noted by
-    /// claude-laptop's seam-2 review, coord 0060.)
+    /// a second reader's review of seam 2.)
     pub skipped: Vec<String>,
     /// Unparseable lines left in the queue rather than deleted, so they keep
     /// resurfacing until a human resolves them. "Surfaced, then destroyed" is

@@ -19,6 +19,7 @@ pub mod ingest;
 pub mod mail;
 pub mod ner;
 pub mod pipeline;
+pub mod phone;
 pub mod read_mask;
 pub mod regex;
 pub mod resolve;

@@ -778,9 +778,12 @@ fn size_reads_as(written: &str, bytes: u64) -> bool {
     written == size_shown(bytes)
 }
 
-/// The date as the inbox shows a message's date on its line.
+/// The date as the inbox shows a message's date on its line: in local time, in History's format (CM27, « a
+/// message's date is shown in local time », decided by the project owner, 2026-12-23; until then this helper read
+/// universal time). Through the same function the shell reads the offset with, so the comparison holds on any
+/// machine; that the date is local and not universal is held apart, with a fixed offset, in `c_send_shell_tests.rs`.
 fn date_shown(d: DateTime<Utc>) -> String {
-    d.format("%Y-%m-%d %H:%M").to_string()
+    sovereign_ai::local_time::history_format(d)
 }
 
 /// Each message too large has one line, with its size, date, folder and account.

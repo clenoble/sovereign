@@ -1,7 +1,8 @@
 //! Lot A of the shell's accessibility (spec ch. 12, *The shell's questions and notices, heard and
 //! answered from the keyboard*, SQ1 to SQ9; v2.0.133 and v2.0.134). Céline, 2026-11-19: « Dans ce
 //! cas, ce n'est pas ok. L'accessibilité est de base. » and « cela doit faire partie de la release ».
-//! The particular cases are the Fable maille's, by delegation of Céline (2026-11-14), on 2026-11-19:
+//! The particular cases: Decision made by Claude Fable 5.2 (2026-11-19), based on principles set by
+//! the project owner (2026-11-14):
 //! the confirmation's name and its gravity word in ordinary case; a covered prompt leaves the tree;
 //! where the focus starts; Enter presses the focused button in every prompt; the notices and the
 //! toast, with Ctrl+Z on « Undo (Ctrl+Z) » only when a click would reach it. And, decided later the
@@ -53,7 +54,8 @@ const H: f64 = 800.0;
 
 // ── the words the contract fixes ────────────────────────────────────────────────────────────────
 
-/// SQ1, the confirmation's name (the Fable maille, 2026-11-19).
+/// SQ1, the confirmation's name (Decision made by Claude Fable 5.2 (2026-11-19), based on principles
+/// set by the project owner (2026-11-14)).
 const GATE_NAME: &str = "The assistant asks to do this";
 const APPROVE: &str = "Approve";
 const REJECT: &str = "Reject (Esc)";
@@ -68,8 +70,8 @@ const SAVE: &str = "Save";
 const RESTART_SYNC: &str = "Restart sync";
 /// What a restart that fails says, as `restart_sync` says it (C-SUP SU2).
 const RESTART_FAILED: &str = "Sync could not be restarted: ";
-/// SQ7: the toast's text, as `DeleteNotice::text` draws it, and its button (the Fable maille,
-/// 2026-11-19).
+/// SQ7: the toast's text, as `DeleteNotice::text` draws it, and its button (Decision made by Claude
+/// Fable 5.2 (2026-11-19), based on principles set by the project owner (2026-11-14)).
 const TOAST_TEXT: &str = "Moved to the trash \u{2014} it can be restored for 30 days";
 const UNDO: &str = "Undo (Ctrl+Z)";
 
@@ -876,7 +878,8 @@ fn sq6_restart_sync_stays_a_button_inside_the_notice() {
     assert!(t.button_under(d, RESTART_SYNC).is_some(), "« Restart sync » is a button inside it:\n{}", t.dump());
 }
 
-// SQ6, its keys (the Fable maille, 2026-11-19, after reading lot A's code): a notice that offers
+// SQ6, its keys (Decision made by Claude Fable 5.2 (2026-11-19), based on principles set by the
+// project owner (2026-11-14), after reading lot A's code): a notice that offers
 // « Restart sync » is a dialog like the prompts. Tab reaches the button, Enter or Space presses it,
 // Escape still closes; the focus starts on the notice itself, so an Enter there presses nothing; a
 // line says the keys.
@@ -1026,7 +1029,8 @@ fn sq7_ctrl_z_does_nothing_while_a_text_field_holds_the_keyboard() {
     assert!(!ws.has_card(&id), "and brings nothing back");
 }
 
-/// A lane's rename field is a text field too (the Fable maille, 2026-11-19).
+/// A lane's rename field is a text field too (Decision made by Claude Fable 5.2 (2026-11-19), based
+/// on principles set by the project owner (2026-11-14)).
 #[test]
 fn sq7_ctrl_z_does_nothing_while_a_lanes_rename_field_is_open() {
     let mut ws = workspace("sq7-rename");
@@ -1117,7 +1121,8 @@ enum Reach {
     Design,
     /// Never shown in this release, for the reason given: sending mail is compiled off (the
     /// `mail-compose` feature, CM23). The day it is compiled in, the mark fails until the drawing has
-    /// its branch in the tree (the Fable maille, by delegation of Céline (2026-11-14), on 2026-11-19).
+    /// its branch in the tree (Decision made by Claude Fable 5.2 (2026-11-19), based on principles set
+    /// by the project owner (2026-11-14)).
     /// Until v0.0.14 the reason was the whole of mail switched off (`comms::EMAIL_ENABLED`); mail's
     /// reading is switched on in v0.0.14 (decided by the project owner, 2026-12-03) and sending stays
     /// off, so the mark now follows the feature that compiles the compose form.

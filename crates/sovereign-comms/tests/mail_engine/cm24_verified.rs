@@ -157,7 +157,14 @@ fn cm24_a_line_with_another_identifier_is_ignored() {
     assert_eq!(v(&[other_pass]), Verdict::NotVerified, "another identifier's pass was taken for the provider's");
     assert_eq!(v(&[other_pass, mine_fail]), Verdict::NotVerified, "another identifier's line above the provider's was read");
     assert_eq!(v(&[mine_fail, other_pass]), Verdict::NotVerified);
-    assert_eq!(v(&[other_pass, mine_pass]), Verdict::Verified, "another identifier's line above hid the provider's");
+    // Since CM24's second step (spec v2.0.296, decided by the project owner, 2026-12-11), the provider's line
+    // is the topmost `Authentication-Results` field: under another identifier's, it is never read. Through
+    // v2.0.295 this pair verified.
+    assert_eq!(
+        v(&[other_pass, mine_pass]),
+        Verdict::NotVerified,
+        "a provider's line under a topmost line of another identifier was read (CM24's second step)"
+    );
     // A header of another name that carries the identifier is not the provider's line either.
     let arc = "ARC-Authentication-Results: i=1; mx.one.test; dkim=pass header.d=example.test; dmarc=pass header.from=example.test";
     assert_eq!(v(&[arc, mine_fail]), Verdict::NotVerified, "an ARC-Authentication-Results line was read as the provider's");

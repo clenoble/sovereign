@@ -338,7 +338,7 @@ impl AppConfig {
     /// Best-effort project root: the workspace in a desktop debug build (dev),
     /// then the running executable's directory (shipped), then CWD as a last
     /// resort. A release binary never trusts the builder's folder, and a phone
-    /// build never looks for it (PANDA2 as release owner, 2026-11-17): the
+    /// build never looks for it (the release owner, 2026-11-17): the
     /// folder is compiled in only where it can be used, so it is not embedded
     /// in a shipped binary.
     fn project_root() -> std::path::PathBuf {
@@ -360,7 +360,7 @@ impl AppConfig {
 }
 
 /// The project root, from what the build and the process know. A release
-/// binary never trusts the builder's folder (decided by PANDA2 as release
+/// binary never trusts the builder's folder (decided by the release
 /// owner, 2026-11-17): in a debug build, the workspace two levels above
 /// `manifest_dir` (the crate's folder at compile time, `None` when the build
 /// does not know it) when it holds `config/` or `models/`, so dev runs keep
@@ -387,7 +387,7 @@ pub(crate) fn project_root_from(
     exe_dir.map(Path::to_path_buf)
 }
 
-// A release binary never trusts the builder's folder (PANDA2 as release owner,
+// A release binary never trusts the builder's folder (the release owner,
 // 2026-11-17): tests written before the code, by another author; the
 // implementer does not edit them.
 #[cfg(test)]

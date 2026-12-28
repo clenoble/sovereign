@@ -108,7 +108,9 @@ impl Palette {
             card_edge: hex(0x8d929f),
             divider: hex(0x2c2f37),
             divider_strong: hex(0x3f424b),
-            scrollbar: hex(0x6a6e79),
+            // C-READ RD4: the nearest shade of its hue that reads 3:1 on the window, the raised surface
+            // and the dialog (4.47, 3.94, 3.02).
+            scrollbar: hex(0x838792),
             text: hex(0xe6e8eb),
             text_body: hex(0xe2e2e6),
             text_dim: hex(0xc9c9cd),
@@ -155,7 +157,8 @@ impl Palette {
             card_edge: hex(0xc0beb3),
             divider: hex(0xe6e6e6),
             divider_strong: hex(0xd1d1d1),
-            scrollbar: hex(0xa8a8a8),
+            // C-READ RD4: the nearest grey that reads 3:1 on the window and the raised surface (3.36, 3.03).
+            scrollbar: hex(0x8c8c8c),
             text: hex(0x191a1f),
             text_body: hex(0x4c4c4c),
             text_dim: hex(0x5c5c5c),

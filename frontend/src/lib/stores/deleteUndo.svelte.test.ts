@@ -62,14 +62,29 @@ describe('Undo', () => {
 		// refuses it for a document whose thread is gone (sovereign-app,
 		// s5_9_restore_from_trash_when_the_thread_is_gone_needs_a_thread_and_says_so).
 		const calls: (string | null)[] = [];
+		const raw = 'This document’s thread was deleted: choose a thread to restore it into.';
 		mockTauriCommand('restore_from_trash', (args: { id: string; threadId?: string | null }) => {
 			calls.push(args.threadId ?? null);
-			throw new Error('This document’s thread was deleted: choose a thread to restore it into.');
+			throw new Error(raw);
 		});
 		await deleteWithUndo('document:a', T0);
 		expect(await undoDelete(T0 + 2_000)).toBe(false);
 		expect(calls).toEqual([null]);
-		expect(undo.error?.toLowerCase()).toContain('thread');
+		// C-TALK TK6: the phone recognises this refusal and says it in its own words, with
+		// its reason and a way forward (decision made by Claude Fable 5.2 (2026-12-09), based
+		// on principles set by the project owner (2026-11-14)). The checks hold what the
+		// line must say, not its words.
+		const line = undo.error ?? '';
+		// The reason: the document's thread was deleted.
+		expect(line, 'the reason: its thread').toMatch(/thread/i);
+		expect(line, 'the reason: the thread is gone').toMatch(/delet|gone|no longer|removed/i);
+		// A way forward: where it can be restored, the trash or another thread; « restore »
+		// alone does not count, since the sentence that says it failed holds it already.
+		expect(line, 'a way forward').toMatch(
+			/trash|another thread|other thread|different thread|choose a thread|pick a thread|new thread/i
+		);
+		// The backend's own sentence is not shown as it is.
+		expect(line, "the backend's text, verbatim").not.toContain(raw);
 	});
 
 	it('does nothing and says so when the document already left the trash', async () => {

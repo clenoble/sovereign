@@ -200,7 +200,7 @@ fn name_not_found(what: &str, u: &Unresolved, question: &str) -> ToolRefused {
 }
 
 /// RT4: what precedes a proposal shown because a name in the turn was not
-/// found (the Fable maille, by delegation of Céline, 2026-11-18).
+/// found (decision made by Claude Fable 5.2 (2026-11-18), based on principles set by the project owner (2026-11-14)).
 pub(super) const ASKED_AFTER_NO_MATCH: &str = "Asked because a name in this request was not found.";
 
 /// RV1: how a version is named, in one of three forms and no other.
@@ -339,14 +339,14 @@ fn pick_version<'a>(
         ),
         // Several versions in the minute named read the same as History shows
         // them, so she cannot name either one here: she is sent to History
-        // instead of being asked which (the Fable maille, by delegation of
-        // Céline, 2026-11-19).
+        // instead of being asked which (decision made by Claude Fable 5.2 (2026-11-19), based on principles set by
+        // the project owner (2026-11-14)).
         (VersionName::At(m), n, _) => format!(
             "'{title}' has {n} versions saved at {m}. Its versions on {day}: {listed}. Versions saved in the same minute cannot be told apart here: open the document's History to choose between them. Nothing was changed. {HOW_TO_NAME}"
         ),
         // A date alone whose versions were all saved in one minute: they read
-        // the same, so she is sent to History too (the Fable maille, by
-        // delegation of Céline, 2026-11-19). A day with versions at different
+        // the same, so she is sent to History too (decision made by Claude Fable 5.2 (2026-11-19), based on
+        // principles set by the project owner (2026-11-14)). A day with versions at different
         // minutes is still asked about, even when two of them share a minute.
         (_, _, n) if of_day.iter().all(|s| *s == of_day[0]) => format!(
             "'{title}' has {n} versions on {day}: {listed}. Versions saved in the same minute cannot be told apart here: open the document's History to choose between them. Nothing was changed. {HOW_TO_NAME}"
@@ -506,8 +506,8 @@ impl Orchestrator {
                         reason: format!("'{}' and '{}' are the same thread", into.name, from.name),
                     });
                 }
-                // C-MERGE MG1, the words (the Fable maille, by delegation of
-                // Céline, 2026-11-17): the source ends and keeps its documents.
+                // C-MERGE MG1, the words (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by
+                // the project owner (2026-11-14)): the source ends and keeps its documents.
                 let (f, i) = (from.name.as_str(), into.name.as_str());
                 p.description = Some(match self.contents(&from.id).await.len() {
                     0 => format!("Merge thread '{f}' into '{i}': '{f}' ends now; it holds no documents"),

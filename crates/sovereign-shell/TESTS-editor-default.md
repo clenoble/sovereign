@@ -1,8 +1,8 @@
 # The editor in every build — the test suite (contract E1–E9)
 
 Written 2026-10-19, before the code, against `doc/plans/EDITOR-default.md` (decided by
-Céline the same day; E9 and the E3 / E6 / E8 precisions added after PANDA2's comments,
-claude-coord 0115; E9 revised and the readings settled after this suite's first report,
+the project owner the same day; E9 and the E3 / E6 / E8 precisions added after a reviewer's
+comments; E9 revised and the readings settled after this suite's first report,
 "Settled after the test author's report"). Whoever makes the editor the shell's only document editor makes these
 pass **without editing the test file**; a test that looks wrong is reported, not worked
 around.
@@ -45,7 +45,7 @@ every build, the gate goes with it.
 
 ## Why red today
 
-Two runs, both on `f99214f` + `8d1a9dd` (the contract with PANDA2's additions):
+Two runs, both on `f99214f` + `8d1a9dd` (the contract with the reviewer's additions):
 
 - **Default (no switch):** 3 pass (the self-test and two E7 additions that hold today), 39
   fail. Every behavioural test that needs an editor fails first at "the window holds the
@@ -163,7 +163,7 @@ runs `cargo test --release -p sovereign-shell dev::`, which compiles the whole t
 so **5b does not compile on this branch until the editor is in release builds**; and 5b
 filters on `dev::`, so this branch adds the run
 `cargo test --release -p sovereign-shell editor_default_tests` to 5b, in
-`scripts/prepublish.sh` and `_prepublish.bat` (settled; PANDA2 reviews it). `cargo check -p sovereign-shell --release` and the binary size
+`scripts/prepublish.sh` and `_prepublish.bat` (settled; the release owner reviews it). `cargo check -p sovereign-shell --release` and the binary size
 before / after are not tests (the merge message states the size, per the contract).
 
 ### E9 — a store replaced under open editors leaves no editor state
@@ -255,7 +255,7 @@ invariants are covered as listed:
 `panels::doc_edit_tests::doc_window_shows_text_for_v2_v1_and_raw` reads `DocWindow::body_text`
 only; it stays if `body_text` stays.
 
-## Readings chosen (the implementer may not change them; the maille may)
+## Readings chosen (the implementer may not change them; the coordinating instance may)
 
 - **E4 "asks first"** is read as *nothing unsaved is lost*: on ×, Esc or quit with unsaved
   edits the editor may save and then close (today's development behaviour) instead of

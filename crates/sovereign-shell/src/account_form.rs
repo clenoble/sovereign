@@ -8,7 +8,9 @@
 use accesskit::{Action, Live, Node, NodeId, Role, Toggled, Tree, TreeId, TreeUpdate};
 use parley::Layout;
 use sovereign_comms::gate::AuthorityQuestion;
+use crate::app::mail_host::UnopenedPart as MailPart;
 use vello::kurbo::{Point, Rect};
+use vello::peniko::Color;
 
 use crate::text::{Brush, TextShaper};
 
@@ -72,7 +74,7 @@ pub(crate) fn authority_named_later(server: &str) -> String {
     format!("At its first connection, Sovereign will trust the authority {server} presents, and name it here.")
 }
 pub(crate) fn own_network(server: &str) -> String {
-    format!("{server} is on your own network, not reached by Sovereign in v0.0.14.")
+    format!("{server} is on your own network. Sovereign does not reach mail servers there.")
 }
 fn authority_title(server: &str) -> String {
     format!("{server} presented another authority")
@@ -101,7 +103,49 @@ pub(crate) struct AccountLine {
     pub(crate) removed: bool,
     /// Why its last fetch failed, if it did (CM27).
     pub(crate) trouble: Option<String>,
+    /// Its last fetch left a folder out (CM8b).
+    pub(crate) folders_left_out: bool,
 }
+
+/// What the account's line says when its last fetch left a folder out (CM8b).
+pub(crate) const FOLDERS_LEFT_OUT: &str = "Some folders were not fetched: too many, or a name too long.";
+
+/// CM29: a file of mail that does not open, named by what it holds.
+pub(crate) fn unopened_what(part: MailPart) -> &'static str {
+    match part {
+        MailPart::Messages => "its list of messages",
+        MailPart::Accounts => "its accounts",
+        MailPart::Passwords => "its saved passwords",
+        MailPart::Permissions => "its permissions for mail servers",
+    }
+}
+
+/// CM29: the sentence said at the unlock, in the form and in the inbox. Decided by the project owner
+/// (2026-12-11), in the form of her words for the conversation log that cannot be verified.
+pub(crate) fn unopened_sentence(part: MailPart) -> String {
+    format!(
+        "Your mail could not be opened: {} cannot be read. It may have been changed while Sovereign was closed, or a write was cut short (a crash, a full disk). Sovereign left it as it is.",
+        unopened_what(part)
+    )
+}
+
+/// CM29: what follows for that file, said by the question before « Start again ».
+fn unopened_follows(part: MailPart) -> &'static str {
+    match part {
+        MailPart::Messages => {
+            "Your messages will be fetched again from your providers. A message no longer there is not shown again; it stays on this device. A message you hid is shown again."
+        }
+        MailPart::Accounts => "You will add your accounts again.",
+        MailPart::Passwords => "You will type each account's password again.",
+        MailPart::Permissions => "Each mail server will ask for your permission again at its first connection.",
+    }
+}
+
+pub(crate) const SET_ASIDE: &str = "Set it aside and start again";
+pub(crate) const NOT_NOW: &str = "Not now";
+const START_AGAIN: &str = "Start again";
+const SET_ASIDE_QUESTION: &str = "Set the file aside and start again?";
+const KEPT_BESIDE: &str = "The file is kept beside the others, not deleted.";
 
 /// A place the focus can be (Tab's stops), and what a click or Enter presses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,6 +169,11 @@ pub(crate) enum Stop {
     Reveal,
     /// « Close », last in the form.
     Close,
+    /// CM29: beside the sentence of a file that does not open.
+    SetAside,
+    NotNow,
+    /// CM29: the question's answer that sets the file aside.
+    StartAgain,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -132,12 +181,16 @@ enum View {
     List,
     Adding,
     Password(usize),
+    /// CM29: mail did not open; the sentence in place of the list.
+    Unopened(MailPart),
 }
 
 #[derive(Clone, Debug)]
 enum Dialog {
     Delete(usize),
     Authority(AuthorityQuestion),
+    /// CM29: « Set it aside and start again » asks first.
+    SetAside(MailPart),
 }
 
 /// What the shell does after a key, a click or a screen reader's action.
@@ -155,6 +208,8 @@ pub(crate) enum Step {
     /// The new authority refused, or trusted.
     Refuse,
     Trust(AuthorityQuestion),
+    /// CM29: « Start again »: the file set aside, mail opened again.
+    StartAgain(MailPart),
 }
 
 /// The form, and the dialogs it puts on top.
@@ -179,6 +234,10 @@ pub(crate) struct AccountForm {
     facts: ServerFacts,
     /// The rectangles drawn last, for the pointer.
     hits: Vec<(Rect, Stop)>,
+    /// CM30: where the close icon answers the pointer, as the last plan laid it out.
+    close_rect: Option<Rect>,
+    /// CM30: the icon as the last frame drew it: its target, its lines' colour, the colour under them.
+    close_drawn: Option<(Rect, Color, Color)>,
 }
 
 const ID_DIALOG: u64 = 1;
@@ -214,6 +273,9 @@ const ID_DIALOG_TEXT_2: u64 = 25;
 const ID_DIALOG_TEXT_3: u64 = 28;
 const ID_REVEAL: u64 = 26;
 const ID_CLOSE: u64 = 27;
+const ID_SET_ASIDE: u64 = 29;
+const ID_NOT_NOW: u64 = 30;
+const ID_START_AGAIN: u64 = 31;
 /// An account's nodes: `100 + 10 * index + part`.
 const ID_LINES: u64 = 100;
 
@@ -236,6 +298,9 @@ fn stop_id(s: Stop) -> u64 {
         Stop::Trust => ID_TRUST,
         Stop::Reveal => ID_REVEAL,
         Stop::Close => ID_CLOSE,
+        Stop::SetAside => ID_SET_ASIDE,
+        Stop::NotNow => ID_NOT_NOW,
+        Stop::StartAgain => ID_START_AGAIN,
     }
 }
 
@@ -272,6 +337,8 @@ impl AccountForm {
             status: None,
             facts: ServerFacts::default(),
             hits: Vec::new(),
+            close_rect: None,
+            close_drawn: None,
         };
         f.focus = f.stops()[0];
         f
@@ -283,6 +350,49 @@ impl AccountForm {
         f.shown = false;
         f.ask_authority(q);
         f
+    }
+
+    /// CM29: `e` while mail did not open: the form on the sentence, its focus on « Set it aside and
+    /// start again ».
+    pub(crate) fn unopened(part: MailPart) -> AccountForm {
+        let mut f = AccountForm::new(Vec::new());
+        f.view = View::Unopened(part);
+        f.focus = Stop::SetAside;
+        f
+    }
+
+    /// CM29: « Set it aside and start again » pressed in the inbox: the question alone, the form not
+    /// shown, its focus on « Cancel ».
+    pub(crate) fn asking_set_aside(part: MailPart) -> AccountForm {
+        let mut f = AccountForm::new(Vec::new());
+        f.shown = false;
+        f.view = View::Unopened(part);
+        f.show_dialog(Dialog::SetAside(part));
+        f.focus = Stop::DialogCancel;
+        f
+    }
+
+    /// CM29: the question answered by « Cancel » or Escape: back to the sentence, or, asked from the
+    /// inbox, nothing of the form left.
+    fn set_aside_cancelled(&mut self) -> Step {
+        self.dialog = None;
+        if self.shown {
+            self.focus = Stop::SetAside;
+            Step::None
+        } else {
+            Step::Close
+        }
+    }
+
+    /// CM30: the close icon as the last frame drew it (its target, its lines' colour, the colour under
+    /// them), `None` when that frame drew none.
+    pub(crate) fn close_icon_drawn(&self) -> Option<(Rect, Color, Color)> {
+        self.close_drawn
+    }
+
+    /// CM30: what `draw_comms_form` drew of the icon this frame.
+    pub(crate) fn set_close_drawn(&mut self, drawn: Option<(Rect, Color, Color)>) {
+        self.close_drawn = drawn;
     }
 
     pub(crate) fn shown(&self) -> bool {
@@ -383,6 +493,7 @@ impl AccountForm {
         match &self.dialog {
             Some(Dialog::Delete(_)) => return vec![Stop::DialogCancel, Stop::DialogDelete],
             Some(Dialog::Authority(_)) => return vec![Stop::Refuse, Stop::Trust],
+            Some(Dialog::SetAside(_)) => return vec![Stop::DialogCancel, Stop::StartAgain],
             None => {}
         }
         match self.view {
@@ -400,6 +511,7 @@ impl AccountForm {
             }
             View::Adding => vec![Stop::Address, Stop::Server, Stop::Password, Stop::Reveal, Stop::OnDevice, Stop::OnAll, Stop::Add, Stop::Close],
             View::Password(_) => vec![Stop::Password, Stop::Reveal, Stop::OnDevice, Stop::OnAll, Stop::Save, Stop::Cancel, Stop::Close],
+            View::Unopened(_) => vec![Stop::SetAside, Stop::NotNow],
         }
     }
 
@@ -424,6 +536,7 @@ impl AccountForm {
                         self.deletion_cancelled(i);
                         Step::None
                     }
+                    Some(Dialog::SetAside(_)) => self.set_aside_cancelled(),
                     None => {
                         self.clear_typed();
                         Step::Close
@@ -439,12 +552,19 @@ impl AccountForm {
                 };
             }
             Key::Named(NamedKey::Space) if matches!(self.focus, Stop::OnDevice | Stop::OnAll) => return self.press(self.focus),
+            // CM29: each of its buttons answers Space as Enter.
+            Key::Named(NamedKey::Space)
+                if matches!(self.focus, Stop::SetAside | Stop::NotNow | Stop::StartAgain | Stop::Close)
+                    || (self.focus == Stop::DialogCancel && matches!(self.dialog, Some(Dialog::SetAside(_)))) =>
+            {
+                return self.press(self.focus)
+            }
             Key::Named(NamedKey::Enter) => {
                 return match self.focus {
                     Stop::Address | Stop::Server | Stop::Password => match self.view {
                         View::Adding => self.press(Stop::Add),
                         View::Password(_) => self.press(Stop::Save),
-                        View::List => Step::None,
+                        View::List | View::Unopened(_) => Step::None,
                     },
                     s => self.press(s),
                 };
@@ -536,8 +656,22 @@ impl AccountForm {
             Stop::Cancel => self.back_to_list(),
             Stop::DialogCancel => match self.dialog {
                 Some(Dialog::Delete(i)) => self.deletion_cancelled(i),
+                Some(Dialog::SetAside(_)) => return self.set_aside_cancelled(),
                 _ => self.dialog_answered(),
             },
+            Stop::SetAside => {
+                if let View::Unopened(part) = self.view {
+                    self.show_dialog(Dialog::SetAside(part));
+                    self.focus = Stop::DialogCancel;
+                }
+            }
+            // « Not now » changes nothing, and closes the form it is in.
+            Stop::NotNow => return Step::Close,
+            Stop::StartAgain => {
+                if let Some(Dialog::SetAside(part)) = self.dialog.take() {
+                    return Step::StartAgain(part);
+                }
+            }
             Stop::DialogDelete => {
                 if let Some(Dialog::Delete(i)) = self.dialog.take() {
                     return Step::Delete(i);
@@ -618,6 +752,9 @@ impl AccountForm {
             v.push(REMOVED.into());
         }
         v.extend(l.trouble.clone());
+        if l.folders_left_out {
+            v.push(FOLDERS_LEFT_OUT.into());
+        }
         v
     }
 
@@ -643,6 +780,13 @@ impl AccountForm {
                 push(&mut nodes, &mut kids, ID_DIALOG_CANCEL, button(CANCEL));
                 push(&mut nodes, &mut kids, ID_DIALOG_DELETE, button(DELETE));
             }
+            Some(Dialog::SetAside(part)) => {
+                dialog.set_label(SET_ASIDE_QUESTION);
+                push(&mut nodes, &mut kids, ID_DIALOG_TEXT, label(unopened_follows(*part)));
+                push(&mut nodes, &mut kids, ID_DIALOG_TEXT_2, label(KEPT_BESIDE));
+                push(&mut nodes, &mut kids, ID_DIALOG_CANCEL, button(CANCEL));
+                push(&mut nodes, &mut kids, ID_START_AGAIN, button(START_AGAIN));
+            }
             Some(Dialog::Authority(q)) => {
                 dialog.set_label(authority_title(&q.server));
                 push(&mut nodes, &mut kids, ID_DIALOG_TEXT, label(&format!("It presented {}.", q.presented)));
@@ -654,6 +798,11 @@ impl AccountForm {
                 dialog.set_label(TITLE);
                 push(&mut nodes, &mut kids, ID_TITLE, label(TITLE));
                 match &self.view {
+                    View::Unopened(part) => {
+                        push(&mut nodes, &mut kids, ID_SAYS, label(&unopened_sentence(*part)));
+                        push(&mut nodes, &mut kids, ID_SET_ASIDE, button(SET_ASIDE));
+                        push(&mut nodes, &mut kids, ID_NOT_NOW, button(NOT_NOW));
+                    }
                     View::List => {
                         for (i, l) in self.lines.iter().enumerate() {
                             for (k, w) in Self::line_words(l).iter().enumerate() {
@@ -722,6 +871,12 @@ impl AccountForm {
                         }
                     }
                 }
+                if let View::Unopened(_) = self.view {
+                    // CM29: the sentence and its two buttons, nothing else of the form.
+                    dialog.set_children(kids);
+                    nodes.insert(0, (NodeId(ID_DIALOG), dialog));
+                    return TreeUpdate { nodes, tree: Some(Tree::new(NodeId(ID_DIALOG))), tree_id: TreeId::ROOT, focus: NodeId(stop_id(self.focus)) };
+                }
                 if self.view == View::List {
                     if let Some(said) = &self.status {
                         let mut st = Node::new(Role::Status);
@@ -732,7 +887,13 @@ impl AccountForm {
                 }
                 push(&mut nodes, &mut kids, ID_KEYS, label(KEYS));
                 // Last, so a pointer can leave the form too (CM26).
-                push(&mut nodes, &mut kids, ID_CLOSE, button(CLOSE));
+                // CM30: drawn as an icon at the top right; in the tree and for Tab it stays last, named
+                // « Close », its bounds the icon's.
+                let mut close = button(CLOSE);
+                if let Some(r) = self.close_rect {
+                    close.set_bounds(accesskit::Rect { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 });
+                }
+                push(&mut nodes, &mut kids, ID_CLOSE, close);
             }
         }
         dialog.set_children(kids);
@@ -754,6 +915,10 @@ impl AccountForm {
         let x0 = (w - card_w) / 2.0;
         let y0 = 60.0_f64.min(h * 0.1);
         let card = Rect::new(x0, y0, x0 + card_w, (h - 40.0).max(y0 + 200.0));
+        // CM30: the close icon at the card's top right, its target 28 by 28, 12 pixels in, as the
+        // desktop windows' cross stands; only over the form itself, never over a question on it.
+        let icon = Rect::new(card.x1 - 12.0 - CLOSE_TARGET, card.y0 + 12.0, card.x1 - 12.0, card.y0 + 12.0 + CLOSE_TARGET);
+        self.close_rect = (self.dialog.is_none() && !matches!(self.view, View::Unopened(_))).then_some(icon);
         let inner = (card_w - 40.0) as f32;
         let x = x0 + 20.0;
         let mut out = Plan { card, items: Vec::new() };
@@ -794,6 +959,13 @@ impl AccountForm {
                 btn(&mut out, shaper, CANCEL, Stop::DialogCancel, &mut y, &mut hits);
                 btn(&mut out, shaper, DELETE, Stop::DialogDelete, &mut y, &mut hits);
             }
+            Some(Dialog::SetAside(part)) => {
+                text(&mut out, shaper, SET_ASIDE_QUESTION, 17.0, &mut y, TextKind::Title);
+                text(&mut out, shaper, unopened_follows(part), 13.0, &mut y, TextKind::Body);
+                text(&mut out, shaper, KEPT_BESIDE, 13.0, &mut y, TextKind::Body);
+                btn(&mut out, shaper, CANCEL, Stop::DialogCancel, &mut y, &mut hits);
+                btn(&mut out, shaper, START_AGAIN, Stop::StartAgain, &mut y, &mut hits);
+            }
             Some(Dialog::Authority(q)) => {
                 text(&mut out, shaper, &authority_title(&q.server), 17.0, &mut y, TextKind::Title);
                 text(&mut out, shaper, &format!("It presented {}.", q.presented), 13.0, &mut y, TextKind::Body);
@@ -803,6 +975,13 @@ impl AccountForm {
             }
             None => {
                 text(&mut out, shaper, TITLE, 17.0, &mut y, TextKind::Title);
+                if let View::Unopened(part) = self.view {
+                    text(&mut out, shaper, &unopened_sentence(part), 13.0, &mut y, TextKind::Body);
+                    btn(&mut out, shaper, SET_ASIDE, Stop::SetAside, &mut y, &mut hits);
+                    btn(&mut out, shaper, NOT_NOW, Stop::NotNow, &mut y, &mut hits);
+                    self.hits = hits;
+                    return out;
+                }
                 match self.view.clone() {
                     View::List => {
                         for (i, l) in self.lines.clone().iter().enumerate() {
@@ -857,7 +1036,10 @@ impl AccountForm {
                     text(&mut out, shaper, &st, 12.5, &mut y, TextKind::Status);
                 }
                 text(&mut out, shaper, KEYS, 11.5, &mut y, TextKind::Dim);
-                btn(&mut out, shaper, CLOSE, Stop::Close, &mut y, &mut hits);
+                if let Some(rect) = self.close_rect {
+                    hits.push((rect, Stop::Close));
+                    out.items.push(Drawn::CloseIcon { rect, focused: focus == Stop::Close });
+                }
             }
         }
         self.hits = hits;
@@ -887,4 +1069,9 @@ pub(crate) enum Drawn {
     Field { rect: Rect, text: Layout<Brush>, focused: bool },
     Radio { centre: Point, label: Layout<Brush>, label_at: Point, checked: bool, focused: bool },
     Button { rect: Rect, label: Layout<Brush>, focused: bool },
+    /// CM30: the close icon, a cross in its target.
+    CloseIcon { rect: Rect, focused: bool },
 }
+
+/// CM30: the close icon's target, on each side (WCAG 2.5.8 asks 24 or more).
+const CLOSE_TARGET: f64 = 28.0;

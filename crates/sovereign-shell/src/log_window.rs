@@ -1,6 +1,6 @@
 //! What remains readable of a quarantined conversation log, and what she can do
-//! with it (spec ch. 08, C-LOG, DG3 and DG4; the Fable maille, by delegation of
-//! Céline, 2026-11-18, on the window's place and words, and on where Export
+//! with it (spec ch. 08, C-LOG, DG3 and DG4; decision made by Claude Fable 5.2 (2026-11-18), based on principles set
+//! by the project owner (2026-11-14), on the window's place and words, and on where Export
 //! writes).
 //!
 //! The window opens from a control the shell adds below the quarantine notice,
@@ -21,8 +21,9 @@
 //! the shell. What was done is said in the chat, as the quarantine was.
 //!
 //! The Downloads folder is the one under her home folder, as the import finds
-//! it; a Downloads folder moved elsewhere is not followed (the Fable maille's
-//! decision, 2026-11-18: no Downloads folder found, nothing is exported).
+//! it; a Downloads folder moved elsewhere is not followed (a decision made by
+//! Claude Fable 5.2, 2026-11-18, based on principles set by the project owner (2026-11-14): no Downloads
+//! folder found, nothing is exported).
 //!
 //! To a screen reader the window is a modal dialog named « What remains
 //! readable »: its lines as labels, then its buttons, the focus on the button
@@ -50,7 +51,8 @@ pub(crate) const LOG_WINDOW_NS: u64 = 1 << 51;
 /// messages: this range plus the message's index.
 pub(crate) const LOG_CONTROL_NS: u64 = 1 << 50;
 
-/// The control's words (the Fable maille, by delegation of Céline, 2026-11-18).
+/// The control's words (decision made by Claude Fable 5.2 (2026-11-18), based on principles set by the project owner
+/// (2026-11-14)).
 pub(crate) const SHOW: &str = "Show what remains readable";
 
 const TITLE: &str = "What remains readable";

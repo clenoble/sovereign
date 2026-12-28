@@ -139,7 +139,8 @@ export async function save(id: string, explicit = false, retried = false) {
 				const current = await getDocument(id);
 				panel.doc.revision = current.revision;
 			} catch (e2) {
-				panel.saveError = String(e2);
+				console.error('get_document failed:', e2);
+				panel.saveError = "The document couldn't be saved.";
 				return;
 			}
 			panel.saveInfo =
@@ -147,9 +148,18 @@ export async function save(id: string, explicit = false, retried = false) {
 			await save(id, true, true);
 		} else if (msg.startsWith(SAVE_CONFLICT_PREFIX)) {
 			panel.conflict = true;
-			panel.saveError = msg.slice(SAVE_CONFLICT_PREFIX.length);
+			console.error('save conflict:', msg);
+			panel.saveError = 'This document was changed elsewhere.';
+		} else if (/blocks of text/.test(msg)) {
+			// A refusal the person can act on, recognised by comparison and said in the phone's words (C-TALK TK6;
+			// decision made by Claude Fable 5.2, 2026-12-09, based on principles set by the project owner, 2026-11-14).
+			// If the backend's wording moves, this misses and the plain sentence below is said.
+			console.error('save_document refused:', msg);
+			panel.saveError =
+				"This document has more than one block of text, so it can't be changed here. Open it on the desktop to change it.";
 		} else {
-			panel.saveError = msg;
+			console.error('save_document failed:', msg);
+			panel.saveError = "The document couldn't be saved.";
 		}
 	}
 }
@@ -167,7 +177,8 @@ export async function keepMine(id: string) {
 		panel.dirty = true;
 		await save(id, true);
 	} catch (e) {
-		panel.saveError = String(e);
+		console.error('keep mine failed:', e);
+		panel.saveError = "The document couldn't be saved.";
 	}
 }
 
@@ -181,7 +192,8 @@ export async function loadStored(id: string) {
 		panel.conflict = false;
 		panel.saveError = null;
 	} catch (e) {
-		panel.saveError = String(e);
+		console.error('reload failed:', e);
+		panel.saveError = "The stored version couldn't be read.";
 	}
 }
 

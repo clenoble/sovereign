@@ -4,8 +4,8 @@
 `doc/plans/C-DOC-adoption.md`, *Step 6 … contract* (M1–M7), spec ch. 03 (*Content encoding*,
 decision v2.0.42; C-DOC G2, G3) and ch. 07 (*Primary and duress personas*, ATREST-011). Round 2
 (same day, after merging main 3155fcb): *Settled after the test author's report* — M2 revised,
-M2b, the decoy seeded in v2 (M5), with PANDA2's review points (claude-coord 0112). Author: Claude
-Opus 5.5 (laptop, sub-agent, test author). Whoever implements step 6 makes these pass **without
+M2b, the decoy seeded in v2 (M5), with a reviewer's points. Author: Claude
+Opus 5.5 (sub-agent, test author). Whoever implements step 6 makes these pass **without
 editing the test files** below; a test that looks wrong is reported, not worked around.*
 
 ## Test files (protected) and the stubs they need
@@ -50,14 +50,14 @@ fixed before the commit (see *Accepted*).
 | M5 the four callers go through the one seed; dates spread | `m5_every_decoy_seeding_goes_through_the_one_seed_function` (scan), `m5_the_seeded_decoy_rows_keep_spread_dates` | pass today by design; must stay green |
 | M6 tolerant read gone | `m6_the_tolerant_read_does_not_exist`, readers gate | `content.rs` still defines `parse`, `parse_with_kind` (and its tests use them) |
 | M7 nothing writes an old form | `m7_nothing_writes_an_old_form_…` | `content.rs:147`, the `"body"` key inside `parse_with_kind` (goes with M6) |
-| M8 the store record sealed at rest (round 3, PANDA2 from-windows/0113) | `sovereign-db/tests/encrypted_over_surreal.rs` (`--features encryption`): `m8_the_store_record_is_sealed_at_rest_and_round_trips`, `m8_other_keys_cannot_read_the_store_record` | on `docs/migrate-impl` b04e8ab, `EncryptedGraphDB::put_store_record` forwards the value unsealed: the raw store holds it as written, and another persona's keys read it (a throwaway seal through `encrypt_with` passes both) |
+| M8 the store record sealed at rest (round 3, a second reading) | `sovereign-db/tests/encrypted_over_surreal.rs` (`--features encryption`): `m8_the_store_record_is_sealed_at_rest_and_round_trips`, `m8_other_keys_cannot_read_the_store_record` | on `docs/migrate-impl` b04e8ab, `EncryptedGraphDB::put_store_record` forwards the value unsealed: the raw store holds it as written, and another persona's keys read it (a throwaway seal through `encrypt_with` passes both) |
 
 The writers gate (`no_document_write_around_the_service_except_the_later_steps`) is green and
 must stay green. M7 keeps `duress.rs` as an exception for assigning `content` (it still writes
 into the raw store, out of scope); if the v2 seed stops assigning `content`, that exception goes
 stale and the test says so — report it rather than edit it.
 
-## The decoy's other rows (PANDA2's point 3)
+## The decoy's other rows (the reviewer's point 3)
 
 The seed's contacts, conversation and messages carry **no document-format content**: contact
 names and addresses, a conversation title, message bodies as plain text — none of them is a

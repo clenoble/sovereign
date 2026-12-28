@@ -325,7 +325,8 @@ impl AppState {
         crate::sync_startup::node_stopped(&self.orch_tx, &self.profile_dir, end);
     }
 
-    /// C-SUP, DEL-0019 (the Fable maille, by delegation of Céline): the words
+    /// C-SUP, DEL-0019 (decision made by Claude Fable 5.2, based on principles set by the project owner
+    /// (2026-11-14)): the words
     /// a command that needs the node answers when no node runs. While sync is
     /// stopped (the node ended without the session asking), the stop's notice
     /// text, « Sync stopped unexpectedly. Nothing syncs until you restart it. »,

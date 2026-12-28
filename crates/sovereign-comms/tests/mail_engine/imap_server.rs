@@ -27,6 +27,19 @@
 //! `text/plain` part, unless a test gives the description itself (`deliver_with_bodystructure`). The
 //! engine shows a message's text by its own MIME walk of the kept original (C-COMMS CM8), never from
 //! the server's description of it; a tool that prints structure is tested with a given description.
+//!
+//! **Dishonest on request, for CM8b** (a server cannot exhaust the device either; added with CM8b's
+//! tests, spec v2.0.269): a test may make it lie about a message's size (`deliver_announcing_size`:
+//! `RFC822.SIZE`, `LARGER` and `SMALLER` use the announced size, `BODY[]` serves the bytes), list a
+//! mailbox last or remove one (`list_last`, `remove_mailbox`), leave one out of `LIST` while it can
+//! still be opened by its name (`unlist`, v2.0.271), and interfere with its answers
+//! (`interfere`: bytes sent before an answer, or the connection closed instead of it; and, for the
+//! rule that an answer counts only with its tagged OK, bytes in place of an answer, or an answer cut
+//! before its tagged status line, the connection then closed). It records
+//! each interference and the end of each connection (`interferences`, `ended_connections`). Nothing
+//! of this changes how it answers a test that does not ask for it. Its sets are read once per
+//! command and its messages found by UID range, so that a folder of hundreds of thousands of
+//! messages is answered in time proportional to what is asked: the same answers, only faster.
 
 #![allow(dead_code)]
 
@@ -77,7 +90,43 @@ pub struct Msg {
     /// The server answers no `INTERNALDATE` for this message, though asked: its date is not known
     /// to a client (C-COMMS CM25, « a message whose date is not known »).
     pub internal_date_withheld: bool,
+    /// The size the server announces for it (`RFC822.SIZE`, and what `LARGER` and `SMALLER`
+    /// compare), when it is not its length: a server that lies about a size (CM8b).
+    pub announced_size: Option<u64>,
 }
+
+impl Msg {
+    /// The size the server announces: its length, unless the test made it lie.
+    pub fn announced(&self) -> u64 {
+        self.announced_size.unwrap_or(self.raw.len() as u64)
+    }
+}
+
+/// What a test makes the server do instead of answering a command honestly (CM8b).
+#[derive(Clone, Debug)]
+pub enum Interfere {
+    /// These bytes are sent first, as they are, then the command's honest answer.
+    Before(Vec<u8>),
+    /// The connection is closed, the command not answered.
+    Close,
+    /// These bytes are sent in place of the command's answer, the connection kept (a tagged `NO` or `BAD`,
+    /// for instance). The command's honest answer is not sent.
+    Instead(Vec<u8>),
+    /// The command's honest answer is sent without its tagged status line, then the connection is closed:
+    /// the stream ends after its untagged answers, before the server said the command was done.
+    Truncated,
+}
+
+/// An interference the server made: on which connection, at which command (its place in
+/// [`ImapServer::commands`]), and which.
+#[derive(Clone, Debug)]
+pub struct Interfered {
+    pub conn: usize,
+    pub at: usize,
+    pub close: bool,
+}
+
+type Hook = Box<dyn FnMut(&Command, usize) -> Option<Interfere> + Send>;
 
 #[derive(Clone, Debug)]
 pub struct Mailbox {
@@ -87,6 +136,9 @@ pub struct Mailbox {
     pub uid_next: u32,
     /// In ascending UID order: a message's sequence number is its place here, from 1.
     pub messages: Vec<Msg>,
+    /// `LIST` does not name it, though it can be opened by its name (CM8b, v2.0.271: the inbox asked
+    /// for by its name, whether the listing names it or not).
+    pub unlisted: bool,
 }
 
 /// A command as the server received it.
@@ -156,6 +208,12 @@ struct State {
     flag_changes: Vec<FlagChange>,
     /// The server does not announce `UIDNEXT` on opening a mailbox (it is optional in RFC 3501).
     no_uidnext: bool,
+    /// What a test asked the server to do instead of answering honestly, consulted at every
+    /// command after it is recorded.
+    hook: Option<Arc<Mutex<Hook>>>,
+    interfered: Vec<Interfered>,
+    /// The connections that ended, by either side, in the order they ended.
+    ended: Vec<usize>,
 }
 
 /// A point in the server's records: what came after it is one path of the engine.
@@ -228,6 +286,7 @@ impl ImapServer {
                 uid_validity: *v,
                 uid_next: 1,
                 messages: Vec::new(),
+                unlisted: false,
             })
             .collect();
         self.state
@@ -248,6 +307,7 @@ impl ImapServer {
             uid_validity,
             uid_next: 1,
             messages: Vec::new(),
+            unlisted: false,
         });
     }
 
@@ -301,8 +361,141 @@ impl ImapServer {
             raw: raw.to_vec(),
             bodystructure,
             internal_date_withheld: false,
+            announced_size: None,
         });
         uid
+    }
+
+    /// Delivers `raw`, unread, and from now on the server announces `announced` as its size
+    /// (`RFC822.SIZE`, `LARGER`, `SMALLER`) while `BODY[]` serves `raw` as it is: a server that lies
+    /// about a size (CM8b), or a message the server says is past the size bound without the test
+    /// holding its megabytes. Returns its UID.
+    pub fn deliver_announcing_size(
+        &self,
+        user: &str,
+        mailbox: &str,
+        raw: &[u8],
+        internal_date: DateTime<Utc>,
+        announced: u64,
+    ) -> u32 {
+        let uid = self.deliver_full(user, mailbox, raw, internal_date, &[], None);
+        let mut st = self.state.lock().unwrap();
+        let mb = mailbox_mut(&mut st, user, mailbox);
+        mb.messages.last_mut().expect("the message just delivered").announced_size = Some(announced);
+        uid
+    }
+
+    /// Many messages delivered at once into one mailbox, unread, in the order given, each with its
+    /// internal date and, when given, the size the server announces for it. Returns their UIDs. The
+    /// same as as many `deliver` and `deliver_announcing_size`, under one lock.
+    pub fn deliver_many(&self, user: &str, mailbox: &str, mails: Vec<(Vec<u8>, DateTime<Utc>, Option<u64>)>) -> Vec<u32> {
+        let mut st = self.state.lock().unwrap();
+        let mb = mailbox_mut(&mut st, user, mailbox);
+        let mut uids = Vec::with_capacity(mails.len());
+        for (raw, internal_date, announced_size) in mails {
+            let uid = mb.uid_next;
+            mb.uid_next += 1;
+            mb.messages.push(Msg {
+                uid,
+                internal_date,
+                flags: BTreeSet::new(),
+                raw,
+                bodystructure: None,
+                internal_date_withheld: false,
+                announced_size,
+            });
+            uids.push(uid);
+        }
+        uids
+    }
+
+    /// The mailbox is listed last by `LIST` from now on (the server lists its mailboxes in an order
+    /// of its own).
+    pub fn list_last(&self, user: &str, mailbox: &str) {
+        let mut st = self.state.lock().unwrap();
+        let u = st.users.get_mut(user).expect("a known user");
+        let at = u.mailboxes.iter().position(|m| same_mailbox(&m.name, mailbox)).unwrap_or_else(|| panic!("no mailbox {mailbox}"));
+        let mb = u.mailboxes.remove(at);
+        u.mailboxes.push(mb);
+    }
+
+    /// The mailbox no longer exists for `user`, with its messages.
+    pub fn remove_mailbox(&self, user: &str, mailbox: &str) {
+        let mut st = self.state.lock().unwrap();
+        let u = st.users.get_mut(user).expect("a known user");
+        let before = u.mailboxes.len();
+        u.mailboxes.retain(|m| !same_mailbox(&m.name, mailbox));
+        assert_eq!(u.mailboxes.len() + 1, before, "no mailbox {mailbox}");
+    }
+
+    /// From now on `LIST` does not name the mailbox, which can still be opened by its name.
+    pub fn unlist(&self, user: &str, mailbox: &str) {
+        let mut st = self.state.lock().unwrap();
+        mailbox_mut(&mut st, user, mailbox).unlisted = true;
+    }
+
+    /// The mailboxes `user` has, in the order `LIST` names them (an unlisted one included, in its place).
+    pub fn mailbox_names(&self, user: &str) -> Vec<String> {
+        let st = self.state.lock().unwrap();
+        st.users.get(user).expect("a known user").mailboxes.iter().map(|m| m.name.clone()).collect()
+    }
+
+    /// From now on, at every command, once it is recorded, `hook` is asked what to do with it, given
+    /// the command and how many body sections the server had served until then: `None` answers it
+    /// honestly; [`Interfere::Before`] sends its bytes first; [`Interfere::Close`] closes the
+    /// connection without answering. Replaces any earlier hook.
+    pub fn interfere(&self, hook: impl FnMut(&Command, usize) -> Option<Interfere> + Send + 'static) {
+        let boxed: Hook = Box::new(hook);
+        self.state.lock().unwrap().hook = Some(Arc::new(Mutex::new(boxed)));
+    }
+
+    /// The server answers honestly again.
+    pub fn stop_interfering(&self) {
+        self.state.lock().unwrap().hook = None;
+    }
+
+    /// Every interference the server made, in order.
+    pub fn interferences(&self) -> Vec<Interfered> {
+        self.state.lock().unwrap().interfered.clone()
+    }
+
+    /// The connections that ended, by either side, in the order they ended.
+    pub fn ended_connections(&self) -> Vec<usize> {
+        self.state.lock().unwrap().ended.clone()
+    }
+
+    /// How many body sections the server has served so far (what [`ImapServer::served`] would
+    /// count, without copying their bytes).
+    pub fn served_count(&self) -> usize {
+        self.state.lock().unwrap().served.len()
+    }
+
+    /// The body sections served from `at` on, without the messages' bytes (`raw` left empty): for
+    /// tests whose messages are tens of megabytes, or hundreds of thousands.
+    pub fn served_light_since(&self, at: usize) -> Vec<Served> {
+        let st = self.state.lock().unwrap();
+        st.served[at.min(st.served.len())..]
+            .iter()
+            .map(|s| Served {
+                user: s.user.clone(),
+                mailbox: s.mailbox.clone(),
+                uid_validity: s.uid_validity,
+                uid: s.uid,
+                section: s.section.clone(),
+                raw: Vec::new(),
+            })
+            .collect()
+    }
+
+    /// The commands recorded from `at` on (`at` a count of commands, as [`Mark::commands_at`]).
+    pub fn commands_from(&self, at: usize) -> Vec<Command> {
+        let st = self.state.lock().unwrap();
+        st.commands[at.min(st.commands.len())..].to_vec()
+    }
+
+    /// How many commands were recorded so far.
+    pub fn command_count(&self) -> usize {
+        self.state.lock().unwrap().commands.len()
     }
 
     /// From now on, the server answers no `INTERNALDATE` for the message `uid` of `mailbox`, though
@@ -467,7 +660,8 @@ fn accept_on(listener: TcpListener, acceptor: TlsAcceptor, state: Arc<Mutex<Stat
             tokio::spawn(async move {
                 let Ok(tls) = acceptor.accept(tcp).await else { return };
                 let conn = CONNS.fetch_add(1, Ordering::SeqCst) + 1;
-                let _ = serve(tls, st, conn).await;
+                let _ = serve(tls, st.clone(), conn).await;
+                st.lock().unwrap().ended.push(conn);
             });
         }
     });
@@ -699,6 +893,60 @@ fn answer(state: &Mutex<State>, conn: &mut Conn, raw: &str, text: &str) -> (Vec<
     let args: Vec<Tok> = toks.get(rest..).map(|a| a.to_vec()).unwrap_or_default();
     record(state, conn, &tag, &name, raw, args.clone());
 
+    // A test's interference, if it asked for one (CM8b): asked outside the state's lock, so that
+    // the hook may read the server.
+    let hook = state.lock().unwrap().hook.clone();
+    if let Some(hook) = hook {
+        let (cmd, at, served) = {
+            let st = state.lock().unwrap();
+            (st.commands.last().cloned().expect("the command just recorded"), st.commands.len() - 1, st.served.len())
+        };
+        let what = (hook.lock().unwrap())(&cmd, served);
+        match what {
+            None => {}
+            Some(Interfere::Close) => {
+                state.lock().unwrap().interfered.push(Interfered { conn: conn.id, at, close: true });
+                return (Vec::new(), true);
+            }
+            Some(Interfere::Before(bytes)) => {
+                state.lock().unwrap().interfered.push(Interfered { conn: conn.id, at, close: false });
+                let (reply, close) = respond(state, conn, &tag, &name, &args, raw);
+                let mut out = bytes;
+                out.extend(reply);
+                return (out, close);
+            }
+            Some(Interfere::Instead(bytes)) => {
+                state.lock().unwrap().interfered.push(Interfered { conn: conn.id, at, close: false });
+                return (bytes, false);
+            }
+            Some(Interfere::Truncated) => {
+                state.lock().unwrap().interfered.push(Interfered { conn: conn.id, at, close: true });
+                let (reply, _) = respond(state, conn, &tag, &name, &args, raw);
+                // The honest answer up to its tagged status line, which starts a line with the tag.
+                let status = format!("{tag} ");
+                let mut cut = reply.len();
+                let mut line_start = 0;
+                for (i, b) in reply.iter().enumerate() {
+                    if i == line_start && reply[i..].starts_with(status.as_bytes()) {
+                        cut = i;
+                        break;
+                    }
+                    if *b == b'\n' {
+                        line_start = i + 1;
+                    }
+                }
+                return (reply[..cut].to_vec(), true);
+            }
+        }
+    }
+    respond(state, conn, &tag, &name, &args, raw)
+}
+
+/// The honest answer to a recorded command.
+fn respond(state: &Mutex<State>, conn: &mut Conn, tag: &str, name: &str, args: &[Tok], raw: &str) -> (Vec<u8>, bool) {
+    let tag = tag.to_string();
+    let name = name.to_string();
+    let args = args.to_vec();
     let ok = |what: &str| format!("{tag} OK {what} completed\r\n").into_bytes();
     let bad = |why: &str| (format!("{tag} BAD {why}\r\n").into_bytes(), false);
     let no = |why: &str| (format!("{tag} NO {why}\r\n").into_bytes(), false);
@@ -795,6 +1043,9 @@ fn list(state: &Mutex<State>, conn: &Conn, tag: &str, args: &[Tok]) -> (Vec<u8>,
         let st = state.lock().unwrap();
         let user = &st.users[conn.user.as_ref().unwrap()];
         for mb in &user.mailboxes {
+            if mb.unlisted {
+                continue;
+            }
             if only_special && mb.special_use.is_none() {
                 continue;
             }
@@ -852,17 +1103,84 @@ fn open_mailbox(state: &Mutex<State>, conn: &mut Conn, tag: &str, name: &str, ar
 /// Whether `n` is in the set, `*` being `max` (the largest number in use). Nothing is in a set
 /// when there is no number in use.
 pub fn in_set(set: &str, n: u32, max: u32) -> bool {
-    if max == 0 {
-        return false;
+    ParsedSet::parse(set).contains(n, max)
+}
+
+/// A set read once: each piece a range whose ends are a number or `*` (`None`), a single number
+/// being a range of one. A piece that is not a number, a `*` or a range of them names nothing.
+#[derive(Clone, Debug)]
+pub struct ParsedSet(Vec<(Option<u32>, Option<u32>)>);
+
+impl ParsedSet {
+    pub fn parse(set: &str) -> ParsedSet {
+        let end = |s: &str| -> Result<Option<u32>, ()> {
+            if s == "*" {
+                Ok(None)
+            } else {
+                s.parse().map(Some).map_err(|_| ())
+            }
+        };
+        let mut pieces = Vec::new();
+        for piece in set.split(',') {
+            match piece.split_once(':') {
+                Some((a, b)) => {
+                    if let (Ok(a), Ok(b)) = (end(a), end(b)) {
+                        pieces.push((a, b));
+                    }
+                }
+                None => {
+                    if let Ok(a) = end(piece) {
+                        pieces.push((a, a));
+                    }
+                }
+            }
+        }
+        ParsedSet(pieces)
     }
-    let val = |s: &str| -> Option<u32> { if s == "*" { Some(max) } else { s.parse().ok() } };
-    set.split(',').any(|piece| match piece.split_once(':') {
-        Some((a, b)) => match (val(a), val(b)) {
-            (Some(a), Some(b)) => (a.min(b)..=a.max(b)).contains(&n),
-            _ => false,
-        },
-        None => val(piece) == Some(n),
-    })
+
+    /// Each piece as an inclusive range, `*` being `max`; nothing when no number is in use.
+    pub fn ranges(&self, max: u32) -> Vec<(u32, u32)> {
+        if max == 0 {
+            return Vec::new();
+        }
+        self.0
+            .iter()
+            .map(|(a, b)| {
+                let (a, b) = (a.unwrap_or(max), b.unwrap_or(max));
+                (a.min(b), a.max(b))
+            })
+            .collect()
+    }
+
+    pub fn contains(&self, n: u32, max: u32) -> bool {
+        self.ranges(max).iter().any(|(a, b)| (*a..=*b).contains(&n))
+    }
+}
+
+/// The places (from 0) of the messages a set names, by UID or by sequence number, in ascending
+/// order, each once; `messages` in ascending UID order.
+fn named(set: &ParsedSet, messages: &[Msg], by_uid: bool) -> Vec<usize> {
+    let mut out = Vec::new();
+    if by_uid {
+        let max = messages.last().map(|m| m.uid).unwrap_or(0);
+        for (a, b) in set.ranges(max) {
+            let from = messages.partition_point(|m| m.uid < a);
+            let to = messages.partition_point(|m| m.uid <= b);
+            out.extend(from..to);
+        }
+    } else {
+        let count = messages.len() as u32;
+        for (a, b) in set.ranges(count) {
+            let from = a.max(1) as usize - 1;
+            let to = (b.min(count)) as usize;
+            if from < to {
+                out.extend(from..to);
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 fn is_set(s: &str) -> bool {
@@ -884,8 +1202,8 @@ enum Key {
     Since(NaiveDate),
     Before(NaiveDate),
     On(NaiveDate),
-    Uid(String),
-    Seq(String),
+    Uid(ParsedSet),
+    Seq(ParsedSet),
     Larger(usize),
     Smaller(usize),
     Contains(String),
@@ -936,7 +1254,7 @@ fn parse_key(toks: &[Tok], i: &mut usize) -> Result<Key, String> {
         "SINCE" | "SENTSINCE" => Key::Since(date(arg(i)?)?),
         "BEFORE" | "SENTBEFORE" => Key::Before(date(arg(i)?)?),
         "ON" | "SENTON" => Key::On(date(arg(i)?)?),
-        "UID" => Key::Uid(arg(i)?),
+        "UID" => Key::Uid(ParsedSet::parse(&arg(i)?)),
         "LARGER" => Key::Larger(arg(i)?.parse().map_err(|_| "LARGER takes a number")?),
         "SMALLER" => Key::Smaller(arg(i)?.parse().map_err(|_| "SMALLER takes a number")?),
         "SUBJECT" | "FROM" | "TO" | "CC" | "BCC" | "BODY" | "TEXT" => Key::Contains(arg(i)?),
@@ -950,7 +1268,7 @@ fn parse_key(toks: &[Tok], i: &mut usize) -> Result<Key, String> {
             let b = parse_key(toks, i)?;
             Key::Or(Box::new(a), Box::new(b))
         }
-        _ if is_set(&s) => Key::Seq(s),
+        _ if is_set(&s) => Key::Seq(ParsedSet::parse(&s)),
         other => return Err(format!("a search key this test server does not know: {other}")),
     })
 }
@@ -964,10 +1282,10 @@ fn matches(k: &Key, m: &Msg, seq: u32, mb: &Mailbox) -> bool {
         Key::Since(d) => day >= *d,
         Key::Before(d) => day < *d,
         Key::On(d) => day == *d,
-        Key::Uid(set) => in_set(set, m.uid, max_uid),
-        Key::Seq(set) => in_set(set, seq, mb.messages.len() as u32),
-        Key::Larger(n) => m.raw.len() > *n,
-        Key::Smaller(n) => m.raw.len() < *n,
+        Key::Uid(set) => set.contains(m.uid, max_uid),
+        Key::Seq(set) => set.contains(seq, mb.messages.len() as u32),
+        Key::Larger(n) => m.announced() > *n as u64,
+        Key::Smaller(n) => m.announced() < *n as u64,
         Key::Contains(s) => {
             String::from_utf8_lossy(&m.raw).to_ascii_lowercase().contains(&s.to_ascii_lowercase())
         }
@@ -1196,16 +1514,12 @@ fn fetch(state: &Mutex<State>, conn: &Conn, tag: &str, by_uid: bool, args: &[Tok
     let mut st = state.lock().unwrap();
     let st = &mut *st;
     let mb = st.users.get_mut(&user).unwrap().mailboxes.iter_mut().find(|m| m.name == open).unwrap();
-    let max_uid = mb.messages.last().map(|m| m.uid).unwrap_or(0);
-    let count = mb.messages.len() as u32;
     let (validity, mbname) = (mb.uid_validity, mb.name.clone());
+    let hits = named(&ParsedSet::parse(&set), &mb.messages, by_uid);
     let mut out: Vec<u8> = Vec::new();
-    for (i, m) in mb.messages.iter_mut().enumerate() {
+    for i in hits {
+        let m = &mut mb.messages[i];
         let seq = i as u32 + 1;
-        let hit = if by_uid { in_set(&set, m.uid, max_uid) } else { in_set(&set, seq, count) };
-        if !hit {
-            continue;
-        }
         let mut parts: Vec<Vec<u8>> = Vec::new();
         let mut flags_given = false;
         if by_uid {
@@ -1227,7 +1541,7 @@ fn fetch(state: &Mutex<State>, conn: &Conn, tag: &str, by_uid: bool, args: &[Tok
                 Item::InternalDate => parts.push(
                     format!("INTERNALDATE \"{}\"", m.internal_date.format("%d-%b-%Y %H:%M:%S +0000")).into_bytes(),
                 ),
-                Item::Size => parts.push(format!("RFC822.SIZE {}", m.raw.len()).into_bytes()),
+                Item::Size => parts.push(format!("RFC822.SIZE {}", m.announced()).into_bytes()),
                 Item::Structure(n) => parts.push(
                     format!("{n} {}", m.bodystructure.clone().unwrap_or_else(|| bodystructure(&m.raw))).into_bytes(),
                 ),

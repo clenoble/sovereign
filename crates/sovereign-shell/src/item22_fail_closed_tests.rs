@@ -1,5 +1,5 @@
 //! v0.0.12 item 22 — the shell fails closed when this device's identity
-//! cannot be had (PANDA2's second position on item 22, suggestion 2; the
+//! cannot be had (a second reading of item 22, its suggestion 2; the
 //! branch added by `b6df6b2`).
 //!
 //! When `App::stamp_identity` has no device key, or the derivation fails,

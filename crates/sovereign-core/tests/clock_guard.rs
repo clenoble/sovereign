@@ -1,8 +1,7 @@
 //! `sovereign_core::clock::test_clock` is one clock per process, and cargo
-//! runs these tests on several threads (claude-coord from-fable-2nde-position
-//! /0027 §2). With the guard, a test that moves the clock and a test that
-//! reads the wall clock never see each other: run this binary without
-//! `--test-threads=1`, many times.
+//! runs these tests on several threads. With the guard, a test that moves the
+//! clock and a test that reads the wall clock never see each other: run this
+//! binary without `--test-threads=1`, many times.
 //!
 //! Runs with the `test-support` feature (`cargo test -p sovereign-core
 //! --features test-support --test clock_guard`; CI's `--all-features` run of

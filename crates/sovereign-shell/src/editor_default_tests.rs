@@ -1,6 +1,6 @@
 //! The editor in every build, the plain text path removed — contract E1–E9
 //! (`doc/plans/EDITOR-default.md`, decided by Céline 2026-10-19, with the
-//! additions after PANDA2's comments, claude-coord 0115).
+//! additions after a reviewer's comments).
 //!
 //! Written before the code, by another author: whoever makes the editor the
 //! shell's only document editor makes these pass **without editing this

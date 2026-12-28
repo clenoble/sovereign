@@ -1,6 +1,6 @@
 //! What remains readable of a quarantined conversation log, and what she can do
-//! with it, on the app (spec ch. 08, C-LOG, DG3, DG4 and DG6; the Fable maille,
-//! by delegation of Céline, 2026-11-18, on what Export gives, which quarantine
+//! with it, on the app (spec ch. 08, C-LOG, DG3, DG4 and DG6; decision made by Claude Fable 5.2 (2026-11-18), based
+//! on principles set by the project owner (2026-11-14), on what Export gives, which quarantine
 //! the choices act on, and where the window opens).
 //!
 //! The window is the frontend's `QuarantinedLogWindow.svelte`, opened from the
@@ -9,8 +9,8 @@
 //! Delete refuses unless `confirmed`: the window asks first (« Delete this
 //! quarantined log? It cannot be brought back. »).
 //!
-//! Export waits: on the phone it is Céline's to decide (the Fable maille,
-//! 2026-11-18), and its layer and tests come with her answer.
+//! Export waits: on the phone it is the project owner's to decide (2026-11-18), and its layer and tests
+//! come with her answer.
 //!
 //! Types and signatures by the test author of C-LOG's host lot; the bodies, the
 //! commands over them and their registration are the implementer's.

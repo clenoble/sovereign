@@ -17,12 +17,12 @@
 //!   count is drawn in `text_on_fill(meaning::UNREAD)` (TC1).
 //!
 //! **Readings chosen** (the contract leaves them open; reported with the tests):
-//! - « Every fill it is drawn on » is the fill each text is drawn on today, as PANDA2's record of the 22 texts lists
+//! - « Every fill it is drawn on » is the fill each text is drawn on today, as the record of the 22 texts lists
 //!   it (`doc/plans/v0.0.14-cpal-colours.md`, last section; read on `main` at `2a3ee03a`), taken from the palette as
 //!   built: `modal`, `panel`, `popup` and `surface`, and `meaning::DANGER_ROW` under the pointer. The record names the
 //!   fill by its palette entry; a text moved onto another fill is reported, and the table below follows.
 //! - **No fill under these texts changes under the pointer or the focus** (read in these functions on `2a3ee03a`,
-//!   for the Fable maille's question): pairing's Copy button is filled `surface` whatever the pointer, and its focus
+//!   for Claude Fable 5.2's question): pairing's Copy button is filled `surface` whatever the pointer, and its focus
 //!   is an outline (`focus_outline`); the Chat's and Models' rows take no hover fill; the error and status lines lie
 //!   on their card. The hover fills in `draw_inbox`, `draw_devices` and `draw_settings` are under rows no text of
 //!   PL11 is drawn on. The assistant's and the reasoning colours are drawn in windows (`panel`), never in a dialog
@@ -91,7 +91,7 @@ const TABLE: [(Meaning, &str, &str, &str); 8] = [
     (Meaning::Reasoning, "a reasoning model in Models", "#6972A6", "#96A0D7"),
 ];
 
-/// Each text in a colour of meaning and the fill it is drawn on (PANDA2's record, the readings above).
+/// Each text in a colour of meaning and the fill it is drawn on (the record, the readings above).
 fn texts(p: &Palette) -> Vec<(&'static str, Meaning, Color)> {
     vec![
         ("the setup's error line, on the setup's card", Meaning::Error, p.modal),

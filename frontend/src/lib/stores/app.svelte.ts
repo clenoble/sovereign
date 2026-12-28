@@ -47,7 +47,8 @@ export async function confirmPendingAction() {
 	try {
 		await approveAction();
 	} catch (e) {
-		pushSystem(`Approve error: ${e}`);
+		console.error('approve_action failed:', e);
+		pushSystem("The action couldn't be approved.");
 	}
 }
 
@@ -59,7 +60,8 @@ export async function rejectPendingAction(reason: string) {
 	try {
 		await rejectAction(reason);
 	} catch (e) {
-		pushSystem(`Reject error: ${e}`);
+		console.error('reject_action failed:', e);
+		pushSystem("The action couldn't be rejected.");
 	}
 }
 

@@ -48,7 +48,8 @@ export async function refreshRoster() {
 	try {
 		recoverySetup.roster = await listGuardians();
 	} catch (e) {
-		recoverySetup.error = String(e);
+		console.error('list_guardians failed:', e);
+		recoverySetup.error = "The guardians couldn't be read.";
 	}
 	recoverySetup.loading = false;
 	recoverySetup.loaded = true;
@@ -69,7 +70,10 @@ export async function beginEnrollment(): Promise<boolean> {
 		return true;
 	} catch (e) {
 		// C-SUP, DEL-0019: while sync is stopped, the stop's notice and its gesture.
-		if (!answeredSyncStopped(e)) recoverySetup.offerError = String(e);
+		if (!answeredSyncStopped(e)) {
+			console.error('guardian offer failed:', e);
+			recoverySetup.offerError = "The guardian's invitation couldn't be made.";
+		}
 		recoverySetup.enrolling = false;
 		return false;
 	}

@@ -139,6 +139,19 @@ pub fn detect_extended(text: &str, locale: Locale) -> Vec<PiiFinding> {
     sort_and_dedupe(out)
 }
 
+/// [`detect_extended`], and the phone numbers as they are written that its phone pattern misses,
+/// recognised by the phone library among the candidates no other pattern took (C-PHONE PH1, PH3).
+/// The one detection the regex stage and the redactor share. It waits for the library's tables the
+/// first time, on a thread of their own.
+pub fn detect_with_written_phones(text: &str, locale: Locale) -> Vec<PiiFinding> {
+    let mut out = detect_extended(text, locale);
+    let taken: Vec<(usize, usize)> = out.iter().map(|f| (f.start, f.end)).collect();
+    for (start, end) in super::phone::written_phone_numbers(text, &taken) {
+        out.push(PiiFinding { kind: "phone", start, end, sample: text[start..end].to_string() });
+    }
+    sort_and_dedupe(out)
+}
+
 /// Sort findings by start, then drop overlaps (earlier wins).
 fn sort_and_dedupe(mut findings: Vec<PiiFinding>) -> Vec<PiiFinding> {
     findings.sort_by_key(|f| (f.start, f.end));

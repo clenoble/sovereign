@@ -1,7 +1,7 @@
-/** C-LOG's host lot on the app (spec ch. 08, DG3 and DG4; the Fable maille, by delegation of
- *  Céline, 2026-11-18, on the window's words; Céline, 2026-11-18: « Mettre l'export du téléphone
- *  au backlog »). Written before the code by the lot's test author; the implementer does not edit
- *  this file.
+/** C-LOG's host lot on the app (spec ch. 08, DG3 and DG4; Decision made by Claude Fable 5.2
+ *  (2026-11-18), based on principles set by the project owner (2026-11-14), on the window's words;
+ *  the phone's export put in the backlog by the project owner, 2026-11-18). Written before the
+ *  code by the lot's test author; the implementer does not edit this file.
  *
  *  The window shows what `quarantined_log_readable` gives: the entries as plain text, the count
  *  of those not shown in the decided words, the older format's sentence, the earlier quarantines.

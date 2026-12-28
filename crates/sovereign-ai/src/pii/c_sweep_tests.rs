@@ -15,8 +15,9 @@
 //! - **SW5:** review grouped by type; confirm and dismiss one or several;
 //!   dismissing restores the value as written, one `pii-review` version; the
 //!   dismissal holds through an edit of another paragraph; both gestures taken
-//!   back; a label has one form, the one the model reads (the Fable maille,
-//!   by delegation, 2026-11-17).
+//!   back; a label has one form, the one the model reads (Decision made by
+//!   Claude Fable 5.2 (2026-11-17), based on principles set by the project
+//!   owner (2026-11-14)).
 //! - **SW6:** the words of the signal and the count since the last login.
 //! - **SW8:** the sweep detects by regex only.
 //!
@@ -447,8 +448,8 @@ async fn sw4_another_persona_never_sees_the_queue() {
 // ======================================================================== SW5
 
 /// SW5: the window groups every record by type, whatever its state, across
-/// documents; each row says its state in words (the Fable maille, by
-/// delegation of Céline, 2026-11-17).
+/// documents; each row says its state in words (Decision made by Claude Fable
+/// 5.2 (2026-11-17), based on principles set by the project owner (2026-11-14)).
 #[tokio::test]
 async fn sw5_the_window_groups_by_type_with_the_state_in_words() {
     let d = her_device("sw5-groups", "a").await;
@@ -472,7 +473,7 @@ async fn sw5_the_window_groups_by_type_with_the_state_in_words() {
 
 /// SW5, the words of each state: her own label (Céline, 2026-11-17: « je
 /// préfère mon libellé, Suspected seul ne dit pas ce qui est suspected »),
-/// replacing the Fable maille's first wording of the same day.
+/// replacing Claude Fable 5.2's first wording of the same day.
 #[test]
 fn sw5_the_states_in_words() {
     assert_eq!(state_words(&ReviewState::Unreviewed), "PII suspected - TBC");
@@ -620,8 +621,9 @@ async fn sw5_taking_back_a_confirmation_suspects_again_and_keeps_the_token() {
 
 // ======================================================================== SW6
 
-/// SW6: the status bar's words (the Fable maille, by delegation of Céline,
-/// 2026-11-17); nothing when none waits.
+/// SW6: the status bar's words (Decision made by Claude Fable 5.2 (2026-11-17),
+/// based on principles set by the project owner (2026-11-14)); nothing when
+/// none waits.
 #[test]
 fn sw6_the_status_words() {
     assert_eq!(signal::status_words(0), None);
@@ -699,8 +701,8 @@ async fn sw5_taking_back_an_editor_confirmation_suspects_it() {
     assert_eq!(d.docs.versions(&id).await.unwrap().len(), versions);
 }
 
-/// SW1 (« Only her review changes a suspected value's state »; added on the
-/// Fable maille's read of 2026-11-17): she takes back a confirmation, then
+/// SW1 (« Only her review changes a suspected value's state »; added on
+/// Claude Fable 5.2's reading of 2026-11-17): she takes back a confirmation, then
 /// types the same value again in that document and saves in the editor. The
 /// value stays suspected: a save confirms what it replaces, not a value she
 /// has put back in the queue.
@@ -724,7 +726,8 @@ async fn sw1_a_value_taken_back_stays_suspected_when_typed_again_in_the_editor()
 }
 
 // ------------------------------------------------------------------ copies --
-// The Fable maille, by delegation of Céline, 2026-11-17: in a copy, (1) a token
+// Decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the
+// project owner (2026-11-14): in a copy, (1) a token
 // keeps the same record and state, and reviewing that record settles it in
 // every document linked to it; (2) a value dismissed in the source is dismissed
 // in the copy too, then independent; (3) a value the source had not analysed
@@ -836,10 +839,10 @@ fn every_kind() -> Vec<PiiKind> {
     all
 }
 
-/// SW5, « A label has one form » (the Fable maille, by delegation of Céline,
-/// 2026-11-17): the one the model reads (`[IBAN]`, `[Card]`, `[IP]`,
-/// `[Name]`…), in titles and text alike; a type's code name (`[Iban]`) is
-/// never shown.
+/// SW5, « A label has one form » (Decision made by Claude Fable 5.2
+/// (2026-11-17), based on principles set by the project owner (2026-11-14)):
+/// the one the model reads (`[IBAN]`, `[Card]`, `[IP]`, `[Name]`…), in titles
+/// and text alike; a type's code name (`[Iban]`) is never shown.
 ///
 /// The form the model reads is the table of `pii::resolve`
 /// (`preview_label_for_kind`, what the masking at read puts in a prompt, SW3).

@@ -134,8 +134,9 @@ describe('save', () => {
 
 	it('closing over a failed save keeps the panel open', async () => {
 		const panel = await opened();
+		const raw = 'This document has 2 blocks of text; nothing was changed.';
 		mockTauriCommand('save_document', () => {
-			throw 'This document has 2 blocks of text; nothing was changed.';
+			throw raw;
 		});
 		let closed = 0;
 		mockTauriCommand('close_document', () => {
@@ -145,6 +146,18 @@ describe('save', () => {
 		await close(panel.doc.id);
 		expect(panels).toHaveLength(1);
 		expect(closed).toBe(0);
-		expect(panels[0].saveError).toContain('2 blocks');
+		// C-TALK TK6: the phone recognises this refusal and says it in its own words, with
+		// its reason and a way forward (decision made by Claude Fable 5.2 (2026-12-09), based
+		// on principles set by the project owner (2026-11-14)). The checks hold what the
+		// line must say, not its words.
+		const line = panels[0].saveError ?? '';
+		// The reason: the document has more than one block of text.
+		expect(line, 'the reason: more than one block').toMatch(/blocks|more than one block/i);
+		// A way forward: that it cannot be changed here, or where it can be.
+		expect(line, 'a way forward').toMatch(
+			/(n't|\bnot\b|cannot)[^.]*\bhere\b|desktop|computer|another device|other device/i
+		);
+		// The backend's own sentence is not shown as it is.
+		expect(line, "the backend's text, verbatim").not.toContain(raw);
 	});
 });

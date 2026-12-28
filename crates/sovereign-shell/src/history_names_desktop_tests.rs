@@ -112,8 +112,9 @@ fn hn2_hn3_a_restore_names_the_version_by_its_time() {
     assert!(!lines.contains(key), "HN2: not even its key ({key})\n{lines}");
 }
 
-/// Every time a History row shows is local, the row's own included (the
-/// Fable maille, by delegation of Céline, 2026-11-18, after AT11): each row's
+/// Every time a History row shows is local, the row's own included (Decision
+/// made by Claude Fable 5.2 (2026-11-18), based on principles set by the
+/// project owner (2026-11-14), after AT11): each row's
 /// time is its version's, in local time, and the restored row names the
 /// version restored with the same words as that version's own row.
 ///

@@ -4,7 +4,8 @@
  *  file; a test that looks wrong is reported, not worked around. The Rust side
  *  is tested in `crates/sovereign-app/src/c5_history_tests.rs`.
  *
- *  What was decided (2026-11-18, the Fable maille by delegation of Céline):
+ *  What was decided (Decision made by Claude Fable 5.2 (2026-11-18), based on
+ *  principles set by the project owner (2026-11-14)):
  *  - versions that cannot be read are said in their place, never as « No saved
  *    versions yet »; a list that read and is empty still says it;
  *  - one version that cannot be read stays in the list; its preview is the

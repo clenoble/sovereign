@@ -4,7 +4,7 @@
  *  the field says it. Céline, 2026-11-20: « c'est la responsabilité de l'utilisateur, on ne peut pas tout
  *  gérer à sa place ».
  *
- *  Written before the code, by another author than whoever implements it (WSL, as lot R3's test
+ *  Written before the code, by another author than whoever implements it (lot R3's test
  *  author): whoever implements makes these pass without editing this file. A test that looks wrong is
  *  reported, never worked around.
  *

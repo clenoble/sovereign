@@ -39,6 +39,17 @@ pub mod host;
 pub mod input;
 
 mod a11y;
+
+/// C-TREE TR6 and TR8 (ch. 12): past this many characters, a text reaches the accessibility tree only
+/// in the part near its view, the document's in the editor as an opened message's in the shell. Set
+/// by measurement: the characters whose pieces, all built and handed over in one frame, take at most
+/// 16 ms of a frame's work on the desktop computer of the measurement.
+///
+/// Measured on 2026-12-10 (AMD Ryzen 5 5600X, release build, under WSL; an opened message whose pieces
+/// are all built and handed over to an accessibility tree in one frame, median of five): 1,200,000
+/// characters 11.3 ms, 1,300,000 12.9 ms, 1,400,000 18.2 ms, 1,600,000 17.2 ms. The limit keeps a
+/// margin under the first measure past 16 ms; the platform adapter's own share is not in it.
+pub const TREE_TEXT_LIMIT: usize = 1_200_000;
 mod clip;
 mod editor;
 mod ids;

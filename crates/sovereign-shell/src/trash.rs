@@ -167,7 +167,11 @@ impl TrashView {
     ) -> Result<usize, String> {
         let exists = active_thread(db, into_thread_id)
             .await
-            .map_err(|e| format!("The thread couldn't be read ({e}). Nothing was restored."))?
+            .map_err(|e| {
+                // C-READ RD1: the error to the log, a sentence to the notice.
+                tracing::warn!("restore all: the thread couldn't be read: {e}");
+                "The thread couldn't be read. Nothing was restored.".to_string()
+            })?
             .is_some();
         if !exists || into_thread_id == deleted_thread_id {
             return Err("That thread does not exist (it was deleted, or never existed): choose an existing thread. \
@@ -181,20 +185,22 @@ impl TrashView {
             .map(|g| g.ids)
             .unwrap_or_default();
         let mut restored = 0;
-        let mut failed: Option<String> = None;
+        // The first refusal's sentence (`restore_to_thread` says what was not restored, never an error's own
+        // text, C-READ RD1).
+        let mut first_refusal: Option<String> = None;
         for id in &ids {
             match restore_to_thread(docs, db, id, Some(into_thread_id)).await {
                 Ok(()) => restored += 1,
-                Err(e) => {
-                    failed.get_or_insert(e);
+                Err(sentence) => {
+                    first_refusal.get_or_insert(sentence);
                 }
             }
         }
         let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
         self.refresh(docs, db, now, &refs).await;
-        match failed {
+        match first_refusal {
             None => Ok(restored),
-            Some(e) => Err(format!("{restored} of {} documents were restored. {e}", ids.len())),
+            Some(sentence) => Err(format!("{restored} of {} documents were restored. {sentence}", ids.len())),
         }
     }
 
@@ -238,7 +244,10 @@ impl TrashView {
         let out = docs
             .empty_trash_of(&shown)
             .await
-            .map_err(|e| format!("The trash couldn't be emptied ({e}). Some documents may remain in it."))?;
+            .map_err(|e| {
+                tracing::warn!("the trash couldn't be emptied: {e}");
+                "The trash couldn't be emptied. Some documents may remain in it.".to_string()
+            })?;
         self.lines.retain(|l| !shown.contains(&l.id));
         Ok(Emptied { purged: out.purged.documents.len(), skipped: out.skipped.len() })
     }
@@ -262,7 +271,10 @@ pub(crate) fn emptied_message(e: Emptied) -> String {
 async fn read_lines(docs: &DocumentService, db: &dyn GraphDB, now: DateTime<Utc>) -> Result<Vec<TrashLine>, String> {
     let listing = list_trash_named(docs, db, now)
         .await
-        .map_err(|e| format!("The trash couldn't be read ({e})."))?;
+        .map_err(|e| {
+            tracing::warn!("the trash couldn't be read: {e}");
+            "The trash couldn't be read.".to_string()
+        })?;
     let mut lines = Vec::with_capacity(listing.len());
     for l in listing {
         let thread_deleted = l.thread_name.is_none();

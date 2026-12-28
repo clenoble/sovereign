@@ -511,8 +511,10 @@ async fn the_first_recipient_field_is_read_whatever_its_length_and_a_second_neve
 
 /// CM8: the provider's line is « the topmost bearing its identifier, known from the line's first item,
 /// read within a small bound of its own ». A first item longer than any small bound cannot be known to
-/// be the provider's identifier: that line is not the provider's, and the next line bearing the
-/// identifier is the topmost.
+/// be the provider's identifier: that line is not the provider's. Since CM24's second step (spec v2.0.296,
+/// decided by the project owner, 2026-12-11) it is still the topmost `Authentication-Results` field, so the
+/// sender is not verified and no line below is read, a pass or not; through v2.0.295 the next line bearing
+/// the identifier was the topmost and decided.
 #[test]
 fn a_line_whose_first_item_is_past_any_small_bound_is_not_the_provider_s() {
     for (who, provider, long_item, below_id) in [
@@ -526,8 +528,8 @@ fn a_line_whose_first_item_is_past_any_small_bound_is_not_the_provider_s() {
             let raw = bank_mail("two steps first item", &[&unknown, &pass], &[CEO_FROM]);
             assert_eq!(
                 verdict_by(&raw, Some(&provider)),
-                Verdict::Verified,
-                "{who}: a line whose first item cannot be known (dmarc={result}) was taken for the provider's; the passing line below it is the topmost"
+                Verdict::NotVerified,
+                "{who}: a topmost line whose first item cannot be known (dmarc={result}) is not the provider's, so the sender is not verified; the passing line below it was read"
             );
             let fail = provider_line(&below_id, "fail", "bank.example");
             let raw = bank_mail("two steps first item", &[&unknown, &fail], &[CEO_FROM]);
@@ -579,13 +581,19 @@ fn a_first_item_of_253_bytes_is_the_provider_s_and_one_of_257_is_not() {
             // A `Received` between them, so that the first line, when it is the provider's, is read
             // alone (contiguous, the two would be read as one: two DMARC results).
             let raw = bank_mail("two steps first item edge", &[&first, RECEPTION, &next], &[CEO_FROM]);
-            let decides = if known { top } else { below };
-            let expected = if decides == "pass" { Verdict::Verified } else { Verdict::NotVerified };
+            // Since CM24's second step (spec v2.0.296, decided by the project owner, 2026-12-11): the topmost
+            // `Authentication-Results` field decides. Past the bound it is not the provider's, so the sender is
+            // not verified and the line below is never read; through v2.0.295 the line below decided.
+            let expected = if known && top == "pass" { Verdict::Verified } else { Verdict::NotVerified };
             assert_eq!(
                 verdict_by(&raw, Some(&fastmail())),
                 expected,
                 "a first item of {len} bytes (dmarc={top}), the line below dmarc={below}: {}",
-                if known { "a host name within the bound is the provider's, and its line decides" } else { "a first item past the bound is not the provider's; the line below decides" }
+                if known {
+                    "a host name within the bound is the provider's, and its line decides"
+                } else {
+                    "a first item past the bound is not the provider's; it is the topmost line, so not verified, and the line below is never read"
+                }
             );
         }
     }

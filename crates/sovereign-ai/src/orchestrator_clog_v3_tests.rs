@@ -132,7 +132,8 @@ async fn the_most_recent_quarantine_is_diagnosed_and_the_earlier_one_named() {
     assert!(!text.contains("quarantine-"), "no directory name:\n{text}");
 }
 
-/// The route she uses (the Fable maille, by delegation of Céline, 2026-11-18): she asks « what
+/// The route she uses (Decision made by Claude Fable 5.2 (2026-11-18), based on principles set by
+/// the project owner (2026-11-14)): she asks « what
 /// happened to my log? » in the chat, over a quarantined log whose broken part and whose path hold
 /// a marker. The model, scripted, calls the diagnosis tool first, then answers. The prompt of the
 /// model's last call holds the diagnosis's sentences and offers the three choices; no prompt holds

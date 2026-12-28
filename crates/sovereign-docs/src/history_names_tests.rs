@@ -103,9 +103,10 @@ fn hn2_no_row_shows_a_raw_commit_id() {
 }
 
 /// « Before restoring {commit id} », the version kept before a restore, is
-/// named as HN2 names a version (the Fable maille, by delegation of Céline,
-/// 2026-11-18): « Before restoring the version of {YYYY-MM-DD HH:MM} », local
-/// time, or « Before restoring an earlier version ».
+/// named as HN2 names a version (Decision made by Claude Fable 5.2
+/// (2026-11-18), based on principles set by the project owner (2026-11-14)):
+/// « Before restoring the version of {YYYY-MM-DD HH:MM} », local time, or
+/// « Before restoring an earlier version ».
 #[test]
 fn hn2_before_restoring_names_the_version_as_hn2_does() {
     let f = fixture();

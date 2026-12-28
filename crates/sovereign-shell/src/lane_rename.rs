@@ -502,7 +502,11 @@ pub(crate) async fn save_thread_rename(
     let thread = match db.get_thread(thread_id).await {
         Ok(t) => t,
         Err(DbError::NotFound(_)) | Err(DbError::InvalidId(_)) => return Ok(RenameOutcome::ThreadGone),
-        Err(e) => return Err(e.to_string()),
+        Err(e) => {
+            // C-READ RD1: the error to the log, a sentence to the notice.
+            tracing::warn!("a thread to rename couldn't be read: {e}");
+            return Err("The thread couldn't be read. Nothing was changed.".into());
+        }
     };
     if thread.deleted_at.is_some() {
         return Ok(RenameOutcome::ThreadGone);

@@ -47,16 +47,15 @@ function toLine(d: TrashEntryDto): TrashLine {
 	};
 }
 
-function message(e: unknown): string {
-	return e instanceof Error ? e.message : String(e);
-}
 
 /** Reads the trash (newest first). */
 export async function loadTrash(): Promise<void> {
 	try {
 		trash.lines = (await listTrash()).map(toLine);
 	} catch (e) {
-		trash.error = message(e);
+		// C-TALK TK6: the error's own text to the log, a sentence to the screen.
+		console.error('list_trash failed:', e);
+		trash.error = "The trash couldn't be read.";
 	}
 }
 
@@ -85,7 +84,8 @@ export async function restore(id: string, threadId?: string): Promise<boolean> {
 		trash.error = null;
 		return true;
 	} catch (e) {
-		trash.error = message(e);
+		console.error('restore_from_trash failed:', e);
+		trash.error = "The document couldn't be restored.";
 		return false;
 	} finally {
 		await loadTrash();
@@ -127,7 +127,8 @@ export async function restoreGroup(threadId: string, intoThreadId: string): Prom
 			await restoreFromTrash(id, intoThreadId);
 			restored += 1;
 		} catch (e) {
-			failure ??= message(e);
+			console.error('restore_from_trash failed:', e);
+			failure ??= "The documents couldn't be restored.";
 			// The target is refused the same way for every document: stop at
 			// the first refusal rather than repeat it.
 			if (restored === 0) break;
@@ -168,7 +169,8 @@ export async function confirmEmpty(): Promise<number | null> {
 		trash.leftAlone = Math.max(0, ids.length - n);
 		return n;
 	} catch (e) {
-		trash.error = message(e);
+		console.error('empty_trash failed:', e);
+		trash.error = "The trash couldn't be emptied. Some documents may remain in it.";
 		return null;
 	} finally {
 		await loadTrash();

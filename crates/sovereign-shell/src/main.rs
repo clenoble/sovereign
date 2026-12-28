@@ -15,6 +15,10 @@
 //! Controls: drag = pan, scroll = zoom (toward cursor). FPS / visible-cards /
 //! visible-links / zoom in the window title.
 
+// A release build on Windows opens no console window beside the shell (decided by the project owner,
+// 2026-12-18); its log is read by redirecting its output to a file. Debug builds keep their console.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod a11y_bounds;
 mod app;
 mod approval;
@@ -31,7 +35,9 @@ mod card_menu;
 mod chat_field;
 mod clip;
 mod account_form;
+mod mail_compose;
 mod mail_inbox;
+mod motion;
 mod comms;
 mod crypto;
 // S5-8: the one-click delete's notice and Undo.
@@ -146,7 +152,7 @@ mod chosen_row_outline_tests;
 // implementer does not edit them.
 #[cfg(test)]
 mod auth_store_write_tests;
-// rc2 Q2 (laptop's second position): the salt restored from auth.store, through
+// rc2 Q2 (a second reader's finding): the salt restored from auth.store, through
 // `crypto::load_or_create_salt_in`. The tests, written before the code; the
 // implementer does not edit them.
 #[cfg(test)]

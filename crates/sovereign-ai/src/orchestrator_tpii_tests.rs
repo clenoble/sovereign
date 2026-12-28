@@ -276,9 +276,10 @@ async fn tp1_a_shared_word_or_the_same_value_in_another_title_is_not_the_title()
 }
 
 /// TP1: a value in the words given is compared as the title is, ignoring case
-/// and surrounding spaces, nothing else (the Fable maille, by delegation of
-/// Céline, 2026-11-17). The address typed in capitals finds the document whose
-/// title holds it in lower case.
+/// and surrounding spaces, nothing else (Decision made by Claude Fable 5.2
+/// (2026-11-17), based on principles set by the project owner (2026-11-14)).
+/// The address typed in capitals finds the document whose title holds it in
+/// lower case.
 #[tokio::test]
 async fn tp1_a_value_typed_in_capitals_finds_the_title_that_holds_it() {
     let w = keyed_world("tp1-value-case", answer("")).await;
@@ -486,9 +487,10 @@ async fn tp3_two_documents_with_the_same_value_named_as_typed_are_listed_with_la
 
 // ------------------------------- TP3, the other replies that show a title --
 
-/// TP3 for the « search » action (decided by the Fable maille, by delegation
-/// of Céline, 2026-11-17): a search keeps its partial match, and the titles
-/// its reply lists are shown with their labels.
+/// TP3 for the « search » action (Decision made by Claude Fable 5.2
+/// (2026-11-17), based on principles set by the project owner (2026-11-14)): a
+/// search keeps its partial match, and the titles its reply lists are shown
+/// with their labels.
 #[tokio::test]
 async fn tp3_the_search_reply_shows_titles_with_labels() {
     let w = keyed_world("tp3-search", answer("")).await;
@@ -502,9 +504,10 @@ async fn tp3_the_search_reply_shows_titles_with_labels() {
     assert_no_stored_form_nor_value(&line, &[MAIL], "the search reply");
 }
 
-/// TP3: the two functions that say « the title as shown » agree (decided by
-/// the Fable maille, by delegation of Céline, 2026-11-17): the document
-/// service's `DocumentView::labelled_title` and the assistant's
+/// TP3: the two functions that say « the title as shown » agree (Decision made
+/// by Claude Fable 5.2 (2026-11-17), based on principles set by the project
+/// owner (2026-11-14)): the document service's `DocumentView::labelled_title`
+/// and the assistant's
 /// `document_titles::shown_title`, for one document in four cases — a token
 /// of a record linked to it; a token whose record is deleted (the
 /// placeholder); a token naming another document's record (left as written);
@@ -547,9 +550,10 @@ async fn tp3_the_title_as_shown_is_one_function_of_the_title() {
     assert_eq!(w.docs.read(&linked).await.unwrap().labelled_title(), SHOWN, "precondition: the service labels it");
 }
 
-/// TP3 for the links the assistant suggests (decided by the Fable maille, by
-/// delegation of Céline, 2026-11-17): `LinkSuggested` carries the two titles
-/// as shown, never their stored form nor a value.
+/// TP3 for the links the assistant suggests (Decision made by Claude Fable 5.2
+/// (2026-11-17), based on principles set by the project owner (2026-11-14)):
+/// `LinkSuggested` carries the two titles as shown, never their stored form
+/// nor a value.
 #[tokio::test]
 async fn tp3_a_suggested_link_names_both_titles_as_shown() {
     let scoring = r#"[{"pair":1,"related":true,"type":"supports","strength":0.9,"reason":"both about a transfer"}]"#;

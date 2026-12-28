@@ -11,7 +11,7 @@
 # NOTE: transformers must be 4.x — 5.x dropped SmolVLMImageProcessor and fails to
 # load SmolVLM2. torchvision is required by SmolVLM2's video/image processor.
 #
-# Pinned 2026-07-08 from the verified working venv (Python 3.12.10, PANDA2).
+# Pinned 2026-07-08 from the verified working venv (Python 3.12.10, Windows).
 # Full transitive set: requirements.lock.txt. torch/torchvision pins below are
 # the version numbers only — the +cu124 build variant comes from installing via
 # the CUDA index per the install-order note above.

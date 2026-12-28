@@ -132,7 +132,8 @@ pub enum OrchestratorEvent {
     /// C-LOG (spec ch. 08, DG3): in a chat turn, the diagnosis tool found a quarantine of the
     /// logged-in persona's log. Sent before that turn's `ChatTurnEnded`, never when the tool
     /// answered that there is none; the host then offers « Show what remains readable » below the
-    /// assistant turn that ends next (the Fable maille, by delegation of Céline, 2026-11-18).
+    /// assistant turn that ends next (decision made by Claude Fable 5.2 (2026-11-18), based on principles set by the
+    /// project owner (2026-11-14)).
     /// Named by C-LOG's implementer, declared by the host lot's test author.
     QuarantinedLogDiagnosed,
 }

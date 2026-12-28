@@ -3,8 +3,9 @@
 //! `OrchestratorEvent::QuarantinedLogDiagnosed` and `Orchestrator::set_log_choices`.
 //!
 //! - **The event** tells a host that a chat turn's diagnosis tool found a quarantine, so it can
-//!   offer « Show what remains readable » below the assistant turn that ends next (the Fable
-//!   maille, by delegation of Céline, 2026-11-18). It comes before that turn's `ChatTurnEnded`,
+//!   offer « Show what remains readable » below the assistant turn that ends next (Decision made
+//!   by Claude Fable 5.2 (2026-11-18), based on principles set by the project owner (2026-11-14)).
+//!   It comes before that turn's `ChatTurnEnded`,
 //!   and never when there was nothing to diagnose or the tool was not called.
 //! - **The host's choices:** the model is offered only the choices the host carries out, in the
 //!   host's order; all three without a call. The app offers Keep and Delete (Céline, 2026-11-18:

@@ -117,16 +117,16 @@ impl RegexMailIngest {
                 *e = (f.start, f.end);
             }
         }
-        let mut dismissed: Vec<&str> = Vec::new();
+        let mut dismissed: std::collections::HashSet<&str> = std::collections::HashSet::new();
         for (sample, (start, end)) in &first_span {
             let id = field_record_id(identity, field, *start, *end);
             if let Ok(r) = self.db.get_pii_record(&id).await {
                 if r.review_state == ReviewState::Dismissed && r.deleted_at.is_none() {
-                    dismissed.push(sample);
+                    dismissed.insert(sample);
                 }
             }
         }
-        let findings: Vec<_> = found.findings.iter().filter(|sf| !dismissed.contains(&sf.finding.sample.as_str())).cloned().collect();
+        let findings: Vec<_> = found.findings.iter().filter(|sf| !dismissed.contains(sf.finding.sample.as_str())).cloned().collect();
         let tokenized = tokenize(text, &findings);
         let source_id = field_source(identity, field);
 
@@ -148,20 +148,20 @@ impl RegexMailIngest {
         }
         let (canonical, final_slots) = substitute_record_ids(&tokenized.canonical, &tokenized.slots, &slot_ids);
 
-        // Each record with every place its token stands in the stored body.
+        // Each record with every place its token stands in the stored body, gathered in one pass over
+        // the slots, so that the cost grows with the slots, not with the values times the slots.
         let now = Utc::now();
+        let mut places: std::collections::HashMap<&str, Vec<SourceRef>> = std::collections::HashMap::new();
+        for (s, sid) in final_slots.iter().zip(slot_ids.iter()) {
+            places.entry(sid.as_str()).or_default().push(SourceRef {
+                source_kind: SourceKind::Message,
+                source_id: source_id.clone(),
+                span_start: s.canonical_start,
+                span_end: s.canonical_end,
+            });
+        }
         for (id, scanned) in &first {
-            let sources: Vec<SourceRef> = final_slots
-                .iter()
-                .zip(slot_ids.iter())
-                .filter(|(_, sid)| *sid == id)
-                .map(|(s, _)| SourceRef {
-                    source_kind: SourceKind::Message,
-                    source_id: source_id.clone(),
-                    span_start: s.canonical_start,
-                    span_end: s.canonical_end,
-                })
-                .collect();
+            let sources = places.remove(id.as_str()).unwrap_or_default();
             // A message is fetched, not written in her editor: what its scan replaces waits for her
             // review, suspected (C-SWEEP SW1).
             self.write(id, scanned, ReviewState::Unreviewed, sources, now).await?;
@@ -219,6 +219,8 @@ impl RegexMailIngest {
 /// raw token; a token whose record is not there (not yet received by sync) by a label too.
 pub fn body_for_display(tokenised: &str, records: &[PiiRecord]) -> String {
     const UNKNOWN: &str = "[PII]";
+    // Made at the first token only: a body with none costs nothing more.
+    let mut kinds = None;
     let mut out = String::with_capacity(tokenised.len());
     let mut rest = tokenised;
     while let Some(at) = rest.find("[pii:") {
@@ -230,7 +232,8 @@ pub fn body_for_display(tokenised: &str, records: &[PiiRecord]) -> String {
             break;
         };
         let id = &after[..end];
-        let label = records.iter().find(|r| r.id_string().as_deref() == Some(id)).map(|r| r.kind.label()).unwrap_or(UNKNOWN);
+        let kinds = kinds.get_or_insert_with(|| super::resolve::kinds_by_id(records));
+        let label = kinds.get(id).map(|kind| kind.label()).unwrap_or(UNKNOWN);
         out.push_str(label);
         rest = &after[end + 1..];
     }

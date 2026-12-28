@@ -1,5 +1,6 @@
-//! Contract C-LOG, the host lot on the desktop (spec ch. 08, DG3, DG4 and DG6; the Fable maille,
-//! by delegation of Céline, 2026-11-18, on what Export gives, which quarantine the choices act on,
+//! Contract C-LOG, the host lot on the desktop (spec ch. 08, DG3, DG4 and DG6; Decision made by
+//! Claude Fable 5.2 (2026-11-18), based on principles set by the project owner (2026-11-14), on what
+//! Export gives, which quarantine the choices act on,
 //! where the window opens and its words). Written before the code by its test author: whoever
 //! builds the lot makes these pass without editing this file; a test that looks wrong is
 //! reported, not worked around.
@@ -39,7 +40,9 @@ fn module() -> &'static str {
     module_path!()
 }
 
-// ── the words decided (the Fable maille, by delegation of Céline, 2026-11-18) ─
+// ── the words decided ─
+// (Decision made by Claude Fable 5.2 (2026-11-18), based on principles set by the project
+// owner (2026-11-14).)
 
 const SHOW: &str = "Show what remains readable";
 const KEEP: &str = "Keep it";
@@ -55,8 +58,8 @@ const EXPORTED_START: &str = "The quarantined log was exported to ";
 const EXPORTED_KEPT: &str = "It is still kept here.";
 const NAME_TAKEN: &str = "A folder of that name already exists in Downloads. Nothing was exported.";
 const NO_DOWNLOADS: &str = "No Downloads folder was found. Nothing was exported.";
-/// The count of what is not shown, for two (the Fable maille, by delegation of Céline,
-/// 2026-11-18).
+/// The count of what is not shown, for two (Decision made by Claude Fable 5.2 (2026-11-18), based on
+/// principles set by the project owner (2026-11-14)).
 const COUNT_TWO: &str = "2 entries are not shown: from the break on, they no longer verify.";
 /// The action gate's own buttons (`app.rs`, the action modal): Export is a Transmit action.
 const APPROVE: &str = "Approve";
@@ -337,9 +340,10 @@ fn downloads(tag: &str) -> PathBuf {
 }
 
 /// The export's folder names for the minute before, this minute and the next, in local time:
-/// « Sovereign quarantined log YYYY-MM-DD HHMM » (the Fable maille, by delegation of Céline,
-/// 2026-11-18). The minute before is for a name read after the export formed it, the minute turning
-/// in between under load; the next one is for a name taken before the export forms it.
+/// « Sovereign quarantined log YYYY-MM-DD HHMM » (Decision made by Claude Fable 5.2 (2026-11-18),
+/// based on principles set by the project owner (2026-11-14)). The minute before is for a name read
+/// after the export formed it, the minute turning in between under load; the next one is for a name
+/// taken before the export forms it.
 fn folder_names_now() -> [String; 3] {
     let now = chrono::Local::now();
     let name = |t: chrono::DateTime<chrono::Local>| format!("Sovereign quarantined log {}", t.format("%Y-%m-%d %H%M"));
@@ -675,7 +679,8 @@ fn long_entry() {
     end(app);
 }
 
-/// One Downloads folder for both personas (the Fable maille, by delegation of Céline, 2026-11-19):
+/// One Downloads folder for both personas (Decision made by Claude Fable 5.2 (2026-11-19), based on
+/// principles set by the project owner (2026-11-14)):
 /// a duress session's export goes where the primary's goes: a new folder directly in
 /// Downloads, under the one name « Sovereign quarantined log YYYY-MM-DD HHMM », with no persona's
 /// name in it or in its place.
@@ -719,7 +724,8 @@ fn a_turn(app: &mut App, diagnosed: bool, words: &str) {
     frames(app, 5);
 }
 
-/// DG3, the control below the turn (the Fable maille, by delegation of Céline, 2026-11-18): a turn
+/// DG3, the control below the turn (Decision made by Claude Fable 5.2 (2026-11-18), based on
+/// principles set by the project owner (2026-11-14)): a turn
 /// whose diagnosis tool found the quarantine ends with one more « Show what remains readable »,
 /// and it opens the window; a turn without the event adds none.
 fn the_turns_control() {

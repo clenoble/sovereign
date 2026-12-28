@@ -1,6 +1,7 @@
 //! Lot C of the shell's accessibility (spec ch. 12, SQ10 « C », with SQ5 and SQ8): the bubble-style
 //! picker and the right-click menu in the accessibility tree, and a key does what a click does. The
-//! particular cases are the Fable maille's, by delegation of Céline (2026-11-14), on 2026-11-19:
+//! particular cases were decided by Claude Fable 5.2 (2026-11-19), based on principles set by the project owner
+//! (2026-11-14):
 //! - the picker is a dialog; its styles are radio buttons, the current one checked and holding the
 //!   focus when it opens; the styles are one group, one stop for Tab (Tab and Shift+Tab go between
 //!   the group, entered on its checked style, and « Done »), the arrows moving inside it; Enter or
@@ -90,8 +91,9 @@ impl App {
             // The styles are one group, one stop for Tab (ch. 12, SQ10): Tab and Shift+Tab go
             // between the group, entered on its checked style, and « Done ».
             Key::Named(NamedKey::Tab) => moved(if f < styles { styles } else { checked }),
-            // The arrows are a radio group's (ch. 12, SQ10; the Fable maille, by delegation of
-            // Céline, 2026-11-19): Right and Down to the next style, Left and Up to the previous,
+            // The arrows are a radio group's (ch. 12, SQ10; decision made by Claude Fable 5.2 (2026-11-19), based on
+            // principles set by the project owner (2026-11-14)): Right and Down to the next style, Left and Up to
+            // the previous,
             // in the tree's order, wrapping; from « Done » they come back to the current style.
             Key::Named(NamedKey::ArrowRight | NamedKey::ArrowDown) if f < styles => moved((f + 1) % styles),
             Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowUp) if f < styles => moved((f + styles - 1) % styles),

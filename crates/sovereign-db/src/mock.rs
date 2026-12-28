@@ -1260,6 +1260,19 @@ impl GraphDB for MockGraphDB {
         Ok(())
     }
 
+    async fn set_share_record_to_address_encryption(
+        &self,
+        id: &str,
+        to_address_ciphertext: &str,
+        to_address_nonce: &str,
+    ) -> DbResult<()> {
+        let mut records = self.share_records.write().unwrap();
+        let r = records.get_mut(id).ok_or_else(|| DbError::NotFound(id.to_string()))?;
+        r.to_address = Some(to_address_ciphertext.to_string());
+        r.to_address_nonce = Some(to_address_nonce.to_string());
+        Ok(())
+    }
+
     async fn list_share_records_for_entity(
         &self,
         entity_id: &str,

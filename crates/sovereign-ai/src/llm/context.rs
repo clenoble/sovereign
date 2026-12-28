@@ -74,7 +74,8 @@ pub async fn gather_workspace_context_masked(
         doc_count: docs.len(),
         // C-MERGE MG3: the names the model places documents in are the live
         // threads' only; the count is of all threads, as their lanes are
-        // drawn (the Fable maille, by delegation of Céline, 2026-11-17).
+        // drawn (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the project owner
+        // (2026-11-14)).
         thread_names: threads.iter().filter(|t| !t.is_ended()).take(10).map(|t| t.name.clone()).collect(),
         recent_doc_titles: indices
             .iter()

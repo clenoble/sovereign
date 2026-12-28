@@ -1,4 +1,4 @@
-# pip freeze of the verified jiminy-vision venv — Python 3.12.10, Windows/PANDA2 (GTX 1660, CUDA 12.4), 2026-07-08.
+# pip freeze of the verified jiminy-vision venv — Python 3.12.10, Windows (GTX 1660, CUDA 12.4), 2026-07-08.
 # torch/torchvision are +cu124 builds: install those two from https://download.pytorch.org/whl/cu124 first.
 absl-py==2.4.0
 accelerate==1.13.0

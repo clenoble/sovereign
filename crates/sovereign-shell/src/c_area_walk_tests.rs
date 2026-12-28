@@ -51,8 +51,7 @@
 //!   has is named by a feature of the walk (a new one fails to compile, or
 //!   fails this test, until it is).
 //!
-//! **Second round (2026-11-14, claude-coord from-windows/0241 and
-//! from-fable-2nde-position/0016):**
+//! **Second round (2026-11-14):**
 //! - AR1's features test is a ratchet: the features not driven yet are named
 //!   in [`NOT_DRIVEN_YET`]; a new one, or one driven and still listed, fails.
 //! - The primary session at P0 makes a lane and a document of its own, and
@@ -80,15 +79,13 @@
 //! and whether a second device can pair (AR3, AR4). AR2 follows v2.0.79's
 //! table (« written once, by whichever persona logs in first »).
 //!
-//! **Fourth round (2026-11-14, from-fable-2nde-position/0019 §2, spec
-//! v2.0.78):** AR2 follows the spec's verdict table ([`VERDICTS`]): a shared
-//! file not in it fails, a « read only » or « the primary's only » file a
-//! duress session writes fails. A second order of setup: a fresh account
-//! whose first login is the duress one (`store_only`, then the walk), for
-//! AR1 and AR2.
+//! **Fourth round (2026-11-14, spec v2.0.78):** AR2 follows the spec's verdict
+//! table ([`VERDICTS`]): a shared file not in it fails, a « read only » or
+//! « the primary's only » file a duress session writes fails. A second order
+//! of setup: a fresh account whose first login is the duress one
+//! (`store_only`, then the walk), for AR1 and AR2.
 //!
-//! **Third round (2026-11-14, from-windows/0242, from-fable-2nde-position
-//! /0017):** the seams exist as signatures (« types and signatures »
+//! **Third round (2026-11-14):** the seams exist as signatures (« types and signatures »
 //! commit), so the gated tests compile and fail until their bodies are
 //! written; open vs write also requires that, in each direction, the store
 //! met no row it could not decrypt (`EncryptedGraphDB::undecryptable_rows_met`);
@@ -253,7 +250,7 @@ const VERDICTS: &[(&str, Verdict, &str)] = &[
     ("device_name.txt", Verdict::IntoTheArea, "it is what the persona's paired devices are shown; it differs per persona"),
     ("comms.toml", Verdict::IntoTheArea, "it holds the mail address (C-COMMS: each store's persona)"),
     ("recovery/", Verdict::PrimaryOnly, "an access recovery in progress, before any login; a duress session neither reads nor writes it"),
-    // v12 (from-fable-2nde-position/0066): the recovery store is the four
+    // v12: the recovery store is the four
     // `crypto/` files of `sovereign_crypto::recovery_store` on both hosts
     // (the shell's `crypto::recovery_store`, `RecoveryStore::new(crypto_dir())`).
     ("crypto/recovery_roster.enc", Verdict::PrimaryOnly, "the recovery store: guardian recovery belongs to the primary; a duress session neither reads nor writes it, and its decoy answers as a persona with no roster"),
@@ -1625,7 +1622,7 @@ fn child_primary() {
     drop(second);
 }
 
-/// The second order's account (from-fable-2nde-position/0019 §2): what the
+/// The second order's account (fourth round): what the
 /// wizard writes before its first session — the setup-started record, then
 /// `auth.store` (with the salt and the device id) — and nothing else: a
 /// setup interrupted right after the store. Its first login is the walk's,
@@ -1836,7 +1833,7 @@ fn child_walk() {
 }
 
 /// How many rows the session's store met and could not decrypt (open vs
-/// write, from-fable-2nde-position/0017 §1), or why it is not known.
+/// write, third round), or why it is not known.
 fn unreadable(app: &App) -> String {
     let Some(docs) = app.docs.clone() else { return "no document service".into() };
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| docs.store().undecryptable_rows_met())) {
@@ -2167,8 +2164,8 @@ fn undecided_note(rel: &str) -> String {
 
 // =================================================================== tests
 
-/// AR1's undriven features, **named** (from-fable-2nde-position/0016, the
-/// ratchet form of AR8): a feature the walk cannot drive yet is on this list;
+/// AR1's undriven features, **named** (second round, the ratchet form of
+/// AR8): a feature the walk cannot drive yet is on this list;
 /// the test fails when a feature fails that is not on it, and when one on it
 /// is driven, or is no longer in the walk (the list must shrink with it).
 /// Order is not the test author's to decide; the list is only made explicit.
@@ -2336,7 +2333,7 @@ fn ar3_shell_a_list_that_fails_to_decrypt_is_kept_and_reported() {
 
 // ============================================================ open vs write
 
-/// Open vs write (from-fable-2nde-position/0016): a primary session after the
+/// Open vs write (second round): a primary session after the
 /// duress walk finds none of the objects the duress session created.
 #[test]
 fn area_shell_a_primary_session_finds_nothing_the_duress_session_created() {
@@ -2548,7 +2545,7 @@ fn ar2_shell_every_shared_file_has_its_verdict_and_keeps_it() {
     assert!(problems.is_empty(), "C-AREA AR2 (shell):\n  {}", problems.join("\n  "));
 }
 
-/// AR1 in the second order (from-fable-2nde-position/0019 §2): a fresh
+/// AR1 in the second order (fourth round): a fresh
 /// profile whose first login is the duress one, with no primary session
 /// before it (the account as a setup interrupted right after the store
 /// leaves it). What the first login writes is caught here, not in the
@@ -3567,8 +3564,7 @@ mod mail {
 // =========================================================== l1c-tests-v7
 
 /// **Seventh round (`l1c-tests-v7`, 2026-11-14; spec v2.0.87-88, ch. 07,
-/// AR2 and AR4; claude-coord from-fable-2nde-position/0037, 0038, 0039,
-/// from-windows/0267, from-laptop/0261).**
+/// AR2 and AR4).**
 ///
 /// - **Before any login, on a device that has an account** (v2.0.87-88: « no
 ///   command answers or writes a persona's identity, on either host. A
@@ -3606,8 +3602,8 @@ mod mail {
 /// - The browser's place is read through the seam: a WebView cannot be built
 ///   without a window, so `sync_browser_webview` is read from the source too.
 ///
-/// **Eighth round (`l1c-tests-v8`; DEL-0006, by delegation of Céline,
-/// from-fable-2nde-position/0048, from-laptop/0270):** at the first duress
+/// **Eighth round (`l1c-tests-v8`; DEL-0006, Decision made by Claude Fable
+/// 5.2, based on principles set by the project owner (2026-11-14)):** at the first duress
 /// login on an older install, the names are drawn name by name. Two more
 /// older installs: a duress profile as v0.0.12 wrote it when a duress session
 /// opened Settings (a random designation, no nickname; no duress device
@@ -3967,7 +3963,7 @@ mod v7 {
         );
     }
 
-    /// AR2, v2.0.88 (from-fable-2nde-position/0038): the commands that answer
+    /// AR2, v2.0.88: the commands that answer
     /// an account's designation are refused once the device has one. In the
     /// shell that is `App::onboard_designation`, which the wizard shows; on a
     /// device with an account, before any login, `ensure_wizard`'s
@@ -4121,8 +4117,7 @@ mod v7 {
         end(app);
     }
 
-    /// v9, AR4 (the guardian enrollment's decoy; claude-coord
-    /// from-windows/0286, from-laptop/0275): the duress session's guardian
+    /// v9, AR4 (the guardian enrollment's decoy): the duress session's guardian
     /// decoy goes through the same key stretch as the real offer, held by
     /// structure, not by timing, in the form of the pairing decoy's test. The
     /// walk counts the runs of the one stretch both paths share
@@ -4183,7 +4178,8 @@ mod v7 {
         );
     }
 
-    /// v9, DEL-0010 (the Fable maille, by delegation of Céline, 2026-11-14): a
+    /// v9, DEL-0010 (Decision made by Claude Fable 5.2 (2026-11-14), based on
+    /// principles set by the project owner (2026-11-14)): a
     /// duress profile that cannot be read shows « (not set) », as the
     /// primary's does, and the file is left as it is. The duress persona's
     /// profile file is made unreadable (not valid JSON); in a duress session,
@@ -4230,7 +4226,7 @@ mod v7 {
     const CARD_OWNER_TAG: &str = "walk-v12-owner-tag-of-the-primary";
     const CARD_GUARDIAN: &str = "12D3KooWWalkV12PrimarysEnrolledGuardianPeer";
 
-    /// v12 (from-fable-2nde-position/0066, the shell's form of v11): the
+    /// v12 (the shell's form of v11): the
     /// run's primary holds a recovery card naming one enrolled guardian, in
     /// the form and place the real store writes it
     /// (`RecoveryStore::write_recovery_card`: `serde_json::to_vec_pretty` of
@@ -4310,7 +4306,8 @@ mod v7 {
         (draws, primary)
     }
 
-    /// v8, AR2 and DEL-0006 (by delegation of Céline, 2026-11-14: « name by
+    /// v8, AR2 and DEL-0006 (Decision made by Claude Fable 5.2 (2026-11-14), based on principles set by
+    /// the project owner (2026-11-14): « name by
     /// name »): on an install as v0.0.12 left it after a duress session opened
     /// Settings — a duress profile of its own with a random designation and no
     /// nickname, and no duress device name — the first duress login draws the
@@ -4419,9 +4416,9 @@ mod v7 {
         );
     }
 
-    /// AR4 (« Pairing shows the same decoy »; from-fable-2nde-position/0037
-    /// §2): the duress session's pairing decoy goes through the same key
-    /// stretch as the real offer, held by structure, not by timing. The walk
+    /// AR4 (« Pairing shows the same decoy »): the duress session's pairing
+    /// decoy goes through the same key stretch as the real offer, held by
+    /// structure, not by timing. The walk
     /// counts the runs of the one stretch both paths share
     /// (`p2p::stretch_pairing_key`, counted by `p2p::pairing_key_stretches`)
     /// around a primary session's « Pair a device » (`primary` launch) and

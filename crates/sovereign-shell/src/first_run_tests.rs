@@ -201,7 +201,7 @@ pub(super) fn profile() -> tempfile::TempDir {
 ///
 /// A forgotten App kept its runtime alive, so its tasks went on querying RocksDB while `exit()`
 /// destroyed RocksDB's statics: "pure virtual method called", status 134, in 1 to 3 of 11
-/// child launches on Linux (read from a core by WSL, claude-coord 0028). The App itself is still
+/// child launches on Linux (read from a core dump). The App itself is still
 /// forgotten, as before. An idle runtime takes the old one's place.
 pub(super) fn shut_runtime(app: &mut App) {
     let idle = tokio::runtime::Builder::new_current_thread().build().expect("an idle runtime");

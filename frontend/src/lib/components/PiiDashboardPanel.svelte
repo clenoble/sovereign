@@ -25,6 +25,13 @@
 		type PiiEntity
 	} from '$lib/api/commands';
 	import VaultAddDialog from './VaultAddDialog.svelte';
+	import ConfirmQuestion from './ConfirmQuestion.svelte';
+	import { Asker } from '$lib/question.svelte';
+	import { markedName } from '$lib/marked';
+
+	// C-TALK TK5: the page's own question, and the list the focus goes to when a row it asked from is removed.
+	const asker = new Asker();
+	let listEl: HTMLDivElement | undefined = $state();
 	import PiiReviewGroups from './PiiReviewGroups.svelte';
 	import { loadReviewGroups, loadPiiSignal, piiStatusWords } from '$lib/stores/piiReview.svelte';
 
@@ -108,18 +115,23 @@
 
 	async function redact(record: PiiRecord) {
 		// Confirm before destructive action — L5 per the plan.
-		const ok = window.confirm(
-			`Redact this ${record.kind} record? It will be soft-deleted from the inventory.`
+		const ok = await asker.ask(
+			`Redact this ${record.kind} record? It will be soft-deleted from the inventory.`,
+			'Redact'
 		);
-		if (!ok) return;
+		if (!ok) {
+			await asker.giveBack();
+			return;
+		}
 		try {
 			await redactPiiRecord(record.id);
 			delete revealed[record.id];
 			revealed = { ...revealed };
-			refreshPiiRecords();
+			await refreshPiiRecords();
 		} catch (e) {
 			console.error('redact failed:', e);
 		}
+		await asker.giveBack(listEl);
 	}
 
 
@@ -245,10 +257,15 @@
 	}
 
 	async function deleteCookieRow(c: BrowserCookie) {
-		const ok = window.confirm(
-			`Delete cookie "${c.name}" for ${c.domain}? The site may sign you out.`
+		// The cookie's name and domain came from a site: shown with their marks; the action keeps them (TK5).
+		const ok = await asker.ask(
+			`Delete cookie "${markedName(c.name)}" for ${markedName(c.domain)}? The site may sign you out.`,
+			'Delete'
 		);
-		if (!ok) return;
+		if (!ok) {
+			await asker.giveBack();
+			return;
+		}
 		try {
 			await deleteCookie(c.name, c.domain, c.path);
 			if (piiState.selectedEntityId !== null) {
@@ -257,21 +274,28 @@
 		} catch (e) {
 			console.error('delete_cookie failed:', e);
 		}
+		await asker.giveBack(listEl);
 	}
 
 	async function clearAllCookies() {
 		if (piiState.selectedEntityId === null) return;
-		const ok = window.confirm(
-			`Clear ALL cookies for this entity? You'll be signed out everywhere on its domains.`
+		const entity = piiState.selectedEntityId;
+		const ok = await asker.ask(
+			`Clear ALL cookies for this entity? You'll be signed out everywhere on its domains.`,
+			'Clear all'
 		);
-		if (!ok) return;
+		if (!ok) {
+			await asker.giveBack();
+			return;
+		}
 		try {
-			await clearEntityCookies(piiState.selectedEntityId);
+			await clearEntityCookies(entity);
 			cookieRevealed = {};
-			await refreshCookiesForEntity(piiState.selectedEntityId);
+			await refreshCookiesForEntity(entity);
 		} catch (e) {
 			console.error('clear_entity_cookies failed:', e);
 		}
+		await asker.giveBack(listEl);
 	}
 
 	async function promoteCookieToVault(_c: BrowserCookie) {
@@ -485,7 +509,7 @@
 					</div>
 				{/if}
 
-				<div class="record-list">
+				<div class="record-list" tabindex="-1" bind:this={listEl}>
 					{#if piiState.activeTab === 'cookies'}
 						{#each visibleCookies as cookie (cookieKey(cookie))}
 							<div class="record-row cookie-row">
@@ -664,6 +688,10 @@
 		onClose={() => (vaultAddOpen = false)}
 		defaultEntityId={piiState.selectedEntityId}
 	/>
+{/if}
+
+{#if asker.open}
+	<ConfirmQuestion question={asker.open.question} verb={asker.open.verb} onanswer={asker.answer} />
 {/if}
 
 <style>

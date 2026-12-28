@@ -1,6 +1,6 @@
 //! Login errors say what failed: the core tells a wrong passphrase apart
 //! (spec ch. 07, « Login errors say what failed — contract (LE) », LE1 and
-//! LE5). Specified 2026-11-19 (Céline, through the Fable maille).
+//! LE5). Specified 2026-11-19 (the project owner, through Claude Fable 5.2).
 //!
 //! Written before the code, by another author: whoever implements the
 //! contract makes these pass without editing this file.

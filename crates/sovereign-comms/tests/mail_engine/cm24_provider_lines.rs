@@ -389,13 +389,15 @@ fn another_identifier(p: &Provider) -> Vec<Case> {
             false,
         ));
         let d = domain(p, &format!("other-id-above-{i}"));
-        // Brought to CM24 at v2.0.243 (2026-12-01): a provider that writes one line is read alone; its
-        // topmost line here holds no DMARC result.
+        // Brought to CM24's second step (spec v2.0.296, decided by the project owner, 2026-12-11): the
+        // topmost `Authentication-Results` field decides, so a line of another identifier there leaves the
+        // sender not verified, and the provider's lines under it are never read. Through v2.0.295 they verified
+        // (a run), or the one-line provider's topmost line, here with no DMARC result, was read alone.
         out.push(case(
-            &format!("a line signed {shown:?} above the provider's lines is not theirs, and they verify (one-line provider: its topmost line alone, no DMARC)"),
+            &format!("a line signed {shown:?} above the provider's lines is the topmost: the provider's lines under it are never read, not verified"),
             d.clone(),
             top(p, &d, [vec![l_dmarc(&other, "fail", &d)], four(id, "pass", &d)].concat(), vec![]),
-            run_verifies(p),
+            false,
         ));
     }
     out

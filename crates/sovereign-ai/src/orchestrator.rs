@@ -247,7 +247,7 @@ impl Orchestrator {
     }
 
     /// An orchestrator over a fake model, for host tests (C-AREA's walk in the
-    /// shell, claude-coord from-windows/0242): its session log, trust state
+    /// shell, by the release owner): its session log, trust state
     /// and beacon at `paths` (a persona's own, as the host gives them), and a
     /// router whose `generate` is answered by `generate` (no model is loaded).
     /// Behind the `test-support` feature, which only a host's
@@ -1048,8 +1048,8 @@ impl Orchestrator {
             sp
         };
 
-        // C-LOG, the route her question takes (the Fable maille, by delegation of
-        // Céline, 2026-11-18): while the persona has a quarantined log, the
+        // C-LOG, the route her question takes (decision made by Claude Fable 5.2 (2026-11-18), based on principles
+        // set by the project owner (2026-11-14)): while the persona has a quarantined log, the
         // model is offered the diagnosis as a tool. It takes no argument, and
         // its turn is the diagnosis's fixed sentences, nothing of the log.
         #[cfg(feature = "encrypted-log")]
@@ -1454,8 +1454,8 @@ impl Orchestrator {
                     // titles, a move's reply, a write that did not resolve). A
                     // document's reading was already masked with its id; here no
                     // id is known, so a value she dismissed anywhere stays as
-                    // written (the Fable maille, by delegation of Céline,
-                    // 2026-11-17).
+                    // written (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the
+                    // project owner (2026-11-14)).
                     let tool_output = self.read_mask().await.mask_unattributed(&tool_output);
 
                     // Record the round as the model will see it: the tool result is
@@ -2369,8 +2369,8 @@ impl Orchestrator {
                 if n == 0 {
                     ActionOutcome::Reported { summary: format!("No documents found for '{search_term}'") }
                 } else {
-                    // SW5: each title as shown, never a token (the Fable maille, by
-                    // delegation of Céline, 2026-11-17).
+                    // SW5: each title as shown, never a token (decision made by Claude Fable 5.2 (2026-11-17), based
+                    // on principles set by the project owner (2026-11-14)).
                     let mut titles: Vec<String> = vec![];
                     for d in docs.iter().take(5) {
                         titles.push(format!("'{}'", crate::document_titles::shown_title(self.db.as_ref(), d).await));
@@ -2662,8 +2662,8 @@ impl Orchestrator {
                             target_id: into.id,
                             source_id: from.id,
                         });
-                        // The words (the Fable maille, by delegation of
-                        // Céline, 2026-11-17), the verb agreeing with one.
+                        // The words (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the
+                        // project owner (2026-11-14)), the verb agreeing with one.
                         let summary = match staying {
                             0 => format!("Merged '{}' into '{}'", from.name, into.name),
                             1 => format!("Merged '{}' into '{}' (1 document stays in '{}')", from.name, into.name, from.name),
@@ -3175,8 +3175,8 @@ impl Orchestrator {
             let to_id = sugg.in_.as_ref().map(|t| sovereign_db::schema::thing_to_raw(t)).unwrap_or_default();
 
             // Look up titles
-            // SW5: the titles as shown, set here so no host has to (the Fable
-            // maille, by delegation of Céline, 2026-11-17).
+            // SW5: the titles as shown, set here so no host has to (decision made by Claude Fable 5.2 (2026-11-17),
+            // based on principles set by the project owner (2026-11-14)).
             let from_title = match self.db.get_document(&from_id).await {
                 Ok(d) => crate::document_titles::shown_title(self.db.as_ref(), &d).await,
                 Err(_) => String::new(),
@@ -3472,7 +3472,7 @@ fn pick_reading<T>(
 /// "title" (document). With `quotes` — rename, move and merge, whose request
 /// is read with quotes (T6, T7) — a no-match reply ends by suggesting quotes;
 /// an action that takes its target whole gains nothing from them, so its
-/// reply does not (claude-coord 0163, 0165).
+/// reply does not (2026-10-25).
 fn unresolved_outcome(u: Unresolved, what: &str, quotes: bool) -> ActionOutcome {
     let or_quotes = if quotes { format!(", or put the exact {what} in quotes") } else { String::new() };
     let reason = match u {
@@ -3549,7 +3549,7 @@ fn summarize_prompt(
 }
 
 /// The model's window as Summarize measures it (v0.0.12 item 13, S2; settled
-/// reading 4, amended after claude-coord 0160): a call fits when
+/// reading 4, amended 2026-10-25): a call fits when
 /// `ceil(1.15 × chars / chars_per_token) + answer <= n_ctx`, with the
 /// formatter's chars-per-token ratio. The 15 % margin covers text the ratio
 /// undercounts (accented, CJK, emoji-heavy).
@@ -4874,7 +4874,7 @@ mod thread_names_tests;
 #[path = "orchestrator_summarize_parts_tests.rs"]
 mod summarize_parts_tests;
 
-// Amendment of 2026-10-25 (claude-coord 0160): S2's measure with a 15 %
+// Amendment of 2026-10-25: S2's measure with a 15 %
 // margin. The S6 tests (chunked prompt decode) are in tests/s6_prompt_chunks.rs.
 #[cfg(test)]
 #[path = "orchestrator_summarize_margin_tests.rs"]
@@ -4977,7 +4977,8 @@ mod b1_merge_tests;
 mod adopt_trust_tests;
 
 // v0.0.13, spec ch. 09 SW3: every string that becomes a tool's turn for the
-// model has passed the read mask (the Fable maille, by delegation, 2026-11-17),
+// model has passed the read mask (decision made by Claude Fable 5.2 (2026-11-17), based on principles set by the
+// project owner (2026-11-14)),
 // written before the code by another author.
 #[cfg(test)]
 #[path = "orchestrator_tool_mask_tests.rs"]

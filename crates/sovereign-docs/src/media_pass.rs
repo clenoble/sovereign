@@ -43,8 +43,8 @@ impl MediaPassRun {
     /// What the person is told after the pass, when there is anything to
     /// tell (spec v2.0.86, Céline: « Ajouter le registre »): how many were
     /// copied, how many could not be, and that the list of what was not copied
-    /// is kept, encrypted, on this device. No path, no title. Worded by the
-    /// Fable maille, by delegation of Céline (2026-11-14): only what is built.
+    /// is kept, encrypted, on this device. No path, no title. Worded by Claude Fable 5.2, based on principles set by
+    /// the project owner (2026-11-14): only what is built.
     pub fn notice(&self) -> Option<String> {
         let MediaPassRun::Ran { report, .. } = self else { return None };
         let mut parts: Vec<String> = vec![];

@@ -22,6 +22,8 @@ use tokio::net::TcpStream;
 use tokio::task::AbortHandle;
 
 pub use consents::{ConsentError, ConsentKind, ConsentRecord, ConsentStore};
+/// The persona's consents' file, for mail's files that are set aside (CM29).
+pub(crate) use consents::file_of as consents_file;
 pub use stream::GateStream;
 
 use tls::{Anchors, Verdict};
@@ -52,7 +54,8 @@ pub enum Purpose {
     /// Listing folders, examining them, fetching headers, bodies and an attachment the person
     /// promotes.
     FetchMail,
-    /// Sending mail. Named so that it can be refused (LG3): it is never allowed.
+    /// Sending mail (ch. 13, C-SEND): let through only while the gate's `sending` is on, to its
+    /// sending port, to a pinned submission server her account's reading server derives (SN2).
     SendMail,
 }
 
@@ -127,6 +130,10 @@ pub enum Refusal {
     Unreachable,
     /// The consent pinning a provider's authority at its first connection could not be kept.
     ConsentNotKept,
+    /// A sending purpose named a server that is no known provider's pinned submission server (SN2).
+    NotASubmissionServer,
+    /// A sending purpose named another port than the sending port (SN2).
+    SendingPort(u16),
 }
 
 impl fmt::Display for Refusal {
@@ -159,6 +166,10 @@ impl fmt::Display for Refusal {
             Refusal::ConsentNotKept => {
                 f.write_str("refused: the authority to pin for this server could not be kept")
             }
+            Refusal::NotASubmissionServer => {
+                f.write_str("refused: mail is sent only to a known provider's submission server")
+            }
+            Refusal::SendingPort(p) => write!(f, "refused: mail is sent over TLS on port 465 only, not port {p}"),
         }
     }
 }
@@ -203,6 +214,15 @@ impl Resolver for SystemResolver {
     }
 }
 
+/// A known provider's submission server, derived from its reading server (C-SEND SN3).
+#[derive(Clone, Debug)]
+pub struct SubmissionServer {
+    /// The provider's reading server, as an account names it.
+    pub reading: String,
+    /// The server that takes its mail to send.
+    pub submission: String,
+}
+
 /// How the gate is built.
 pub struct GateConfig {
     pub normal_roots: Roots,
@@ -212,6 +232,15 @@ pub struct GateConfig {
     /// Lets loopback addresses through, and nothing else, for tests that stand a server on
     /// loopback. Off in [`GateConfig::builtin`].
     pub allow_loopback_for_tests: bool,
+    /// Sending is switched on: a sending purpose may go through (C-SEND SN1). `builtin()` sets it
+    /// to the release's switch, [`crate::SENDING_ENABLED`].
+    pub sending: bool,
+    /// The one port a sending purpose may name: 465, implicit TLS (SN2). Ports 25 and 587 stay
+    /// refused whatever it is.
+    pub sending_port: u16,
+    /// The submission server each known provider's reading server derives (SN3); each is also
+    /// pinned, in `pinned`, with its provider's roots (SN2).
+    pub submission_servers: Vec<SubmissionServer>,
 }
 
 const GOOGLE_TRUST_SERVICES: &str = include_str!("roots/google-trust-services.pem");
@@ -232,12 +261,15 @@ impl GateConfig {
         GateConfig {
             normal_roots: Roots::System,
             pinned: vec![
+                // Each provider's submission server is pinned to the same roots as its reading
+                // server: their chains, read on 2026-12-10, end in the same authorities (Google
+                // Trust Services for both of Gmail's, ISRG for both of Fastmail's).
                 PinnedProvider {
-                    hosts: vec!["imap.gmail.com".into()],
+                    hosts: vec!["imap.gmail.com".into(), "smtp.gmail.com".into()],
                     roots: pem_roots(GOOGLE_TRUST_SERVICES),
                 },
                 PinnedProvider {
-                    hosts: vec!["imap.fastmail.com".into()],
+                    hosts: vec!["imap.fastmail.com".into(), "smtp.fastmail.com".into()],
                     roots: pem_roots(ISRG),
                 },
             ],
@@ -248,9 +280,18 @@ impl GateConfig {
                 read: Duration::from_secs(60),
             },
             allow_loopback_for_tests: false,
+            sending: crate::SENDING_ENABLED,
+            sending_port: SENDING_PORT,
+            submission_servers: vec![
+                SubmissionServer { reading: "imap.gmail.com".into(), submission: "smtp.gmail.com".into() },
+                SubmissionServer { reading: "imap.fastmail.com".into(), submission: "smtp.fastmail.com".into() },
+            ],
         }
     }
 }
+
+/// The port mail is sent to: implicit TLS (C-SEND SN2).
+const SENDING_PORT: u16 = 465;
 
 /// Where the gate writes what it let through and what it refused (LG7). The host writes it to
 /// the persona's session log.
@@ -299,6 +340,10 @@ struct Session {
 
 /// The gate.
 pub struct Gate {
+    sending: bool,
+    sending_port: u16,
+    /// (reading server, submission server), each in the one form.
+    submission: Vec<(String, String)>,
     timeouts: Timeouts,
     resolver: Arc<dyn Resolver>,
     allow_loopback: bool,
@@ -321,6 +366,8 @@ fn key(p: PersonaKind) -> SessionKey {
 }
 
 const SUBMISSION_PORTS: [u16; 3] = [25, 465, 587];
+/// The submission ports no sending purpose may name, whatever the sending port is (C-SEND SN2).
+const REFUSED_FOR_SENDING: [u16; 2] = [25, 587];
 const PLAIN_IMAP_PORT: u16 = 143;
 
 impl Gate {
@@ -337,7 +384,15 @@ impl Gate {
             .into_iter()
             .map(|p| (p.hosts, Arc::new(Anchors::from_der(p.roots))))
             .collect();
+        let submission = config
+            .submission_servers
+            .iter()
+            .map(|s| (one_form(&s.reading), one_form(&s.submission)))
+            .collect();
         Gate {
+            sending: config.sending,
+            sending_port: config.sending_port,
+            submission,
             timeouts: config.timeouts,
             resolver: config.resolver,
             allow_loopback: config.allow_loopback_for_tests,
@@ -386,6 +441,16 @@ impl Gate {
         self.closed_session_refusals.load(Ordering::SeqCst)
     }
 
+    /// The submission server an account's reading server derives (C-SEND SN3): its name and the
+    /// sending port. `None` for a provider the gate does not know.
+    pub fn submission_server(&self, reading_host: &str) -> Option<Server> {
+        let reading = one_form(reading_host);
+        self.submission
+            .iter()
+            .find(|(r, _)| *r == reading)
+            .map(|(_, s)| Server { host: s.clone(), port: self.sending_port })
+    }
+
     /// Asks for a connection. A stream is handed back only after both validations pass.
     pub async fn open(&self, request: Request) -> Result<GateStream, Refusal> {
         let line = |outcome: Outcome| GateLogLine {
@@ -423,26 +488,56 @@ impl Gate {
         let persona = req.persona.ok_or(Refusal::MissingPersona)?;
         let purpose = req.purpose.ok_or(Refusal::MissingPurpose)?;
         let consent = req.consent.as_ref().ok_or(Refusal::MissingConsent)?;
-        if purpose == Purpose::SendMail || !Purpose::ALLOWED.contains(&purpose) {
-            return Err(Refusal::Sending);
-        }
         let port = req.server.port;
-        if SUBMISSION_PORTS.contains(&port) {
-            return Err(Refusal::SubmissionPort(port));
-        }
-        if port == PLAIN_IMAP_PORT {
-            return Err(Refusal::PlainPort(port));
+        let host = one_form(&req.server.host);
+        let sending = purpose == Purpose::SendMail;
+        if sending {
+            // Sending (C-SEND SN1, SN2): only while switched on, never to 25 or 587, only to the
+            // sending port, only to a submission server some known provider derives and pins.
+            if !self.sending {
+                return Err(Refusal::Sending);
+            }
+            if REFUSED_FOR_SENDING.contains(&port) {
+                return Err(Refusal::SubmissionPort(port));
+            }
+            if port != self.sending_port {
+                return Err(Refusal::SendingPort(port));
+            }
+            let derived = self.submission.iter().any(|(_, s)| *s == host);
+            let pinned = self.pinned.iter().any(|(hosts, _)| hosts.iter().any(|h| one_form(h) == host));
+            if !derived || !pinned {
+                return Err(Refusal::NotASubmissionServer);
+            }
+        } else {
+            if !Purpose::ALLOWED.contains(&purpose) {
+                return Err(Refusal::Sending);
+            }
+            if SUBMISSION_PORTS.contains(&port) {
+                return Err(Refusal::SubmissionPort(port));
+            }
+            if port == PLAIN_IMAP_PORT {
+                return Err(Refusal::PlainPort(port));
+            }
         }
         let (store, generation) = {
             let sessions = self.sessions.lock().unwrap();
             let s = sessions.get(&key(persona)).ok_or(Refusal::PersonaNotOpen)?;
             (s.consents.clone(), s.generation)
         };
-        if !store.allows(consent, &req.server) {
+        let consented = if sending {
+            // The account's consent covers its provider's submission server (SN3): a consent of
+            // this persona for an account whose reading server derives this one.
+            store
+                .account_server(consent)
+                .and_then(|reading| self.submission_server(&reading.host))
+                .is_some_and(|s| one_form(&s.host) == host)
+        } else {
+            store.allows(consent, &req.server)
+        };
+        if !consented {
             return Err(Refusal::ConsentNotGiven);
         }
 
-        let host = one_form(&req.server.host);
         let addrs = self.public_addresses(&host).await?;
         let tcp = self.connect(&addrs, port).await?;
 

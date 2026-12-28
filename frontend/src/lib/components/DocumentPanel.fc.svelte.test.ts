@@ -1,6 +1,7 @@
 /** Item 9 through a skill run from a document (spec ch. 03, *Two threads of the name sought: asked
- *  once, remembered*, FC1 and FC2; v0.0.13; the Fable maille, 2026-11-18: the document panel asks
- *  as the skills panel does). The journal skill is offered for every document, so « Open Today's
+ *  once, remembered*, FC1 and FC2; v0.0.13; Decision made by Claude Fable 5.2 (2026-11-18), based
+ *  on principles set by the project owner (2026-11-14): the document panel asks as the skills
+ *  panel does). The journal skill is offered for every document, so « Open Today's
  *  Journal » can be pressed from the document panel. When two live « Journal » threads exist and
  *  no choice holds, the skill answers `ask_thread`, having written nothing: the panel asks which,
  *  with the same window as the skills panel (`SkillsPanel.fc.svelte.test.ts`); her answer is

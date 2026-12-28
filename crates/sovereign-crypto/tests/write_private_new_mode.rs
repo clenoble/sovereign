@@ -1,5 +1,4 @@
-//! rc2, Q1 of the laptop's second position (claude-coord
-//! `from-laptop/0108-rc2-second-position.md`): `write_private_new` publishes
+//! rc2, Q1 of a second reading: `write_private_new` publishes
 //! the new file by a hard link, or — where links are refused (possibly the
 //! Android app sandbox) — by an exclusive in-place write. Which path it took is
 //! returned, so the app can log it and Céline's phone test shows it in logcat.

@@ -316,7 +316,7 @@ pub async fn access_recovery_finalize(
         // that can't decrypt returns Err with the prior auth.store untouched, so
         // a failed recovery never bricks an otherwise-recoverable account. This
         // is the same check the shell's recover_and_install uses — one copy of
-        // the brick-the-account ordering, not two (coord from-windows/0061).
+        // the brick-the-account ordering, not two (the release owner's reading).
         let crypto_dir = crate::setup::crypto_dir();
         // v0.0.12 item 22 (D6): with the duress persona's peer id, for the
         // decoy's pre-seed below.

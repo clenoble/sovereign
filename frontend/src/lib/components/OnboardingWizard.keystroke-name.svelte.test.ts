@@ -4,7 +4,7 @@
  *  page's markup on rc1 (2026-11-19): the field had a placeholder only. Céline, 2026-11-20, on the page
  *  of rc1's findings: « oui, à faire ».
  *
- *  Written before the code, by another author than whoever implements it (WSL, as lot R3's test
+ *  Written before the code, by another author than whoever implements it (lot R3's test
  *  author): whoever implements makes these pass without editing this file. A test that looks wrong is
  *  reported, never worked around.
  *

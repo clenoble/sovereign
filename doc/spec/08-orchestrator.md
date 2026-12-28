@@ -50,7 +50,7 @@ All inference is local. No cloud endpoint, no external server, no Python in the 
   that does not fit is refused before decoding, in plain words ("The prompt is too long for the
   model: N tokens, plus M reserved for the answer, exceed the 4096-token window."). Until v0.0.11
   a prompt over 2048 tokens failed with a llama error, long chat histories included. Checked with
-  a real model on a GPU (PANDA2, 2026-10-25).
+  a real model on a GPU (2026-10-25).
 - **Summarize a long document** (v0.0.12 item 13; Céline, 2026-10-24: "Découper, avec une
   limite"). A document that fits one call is summarized in one call. A longer one is cut at
   paragraph boundaries (then sentences, then words) into parts that each fit; each part is
@@ -312,7 +312,7 @@ user nor the model can lower it.
   before the tool runs, so it counts whatever follows, a no-change included: it is the person's
   decision on what was proposed.
 - **A split creates an empty thread and moves nothing** (v0.0.12 item 11, B3, 2026-10-24: the
-  laptop maille's choice, in the item Céline scoped that day). `split_thread` proposes "Create an
+  choice of an instance, in the item the project owner scoped that day). `split_thread` proposes "Create an
   empty thread '<new>' to split '<thread>' (documents can then be moved into it)" and, once done,
   says "Done: Created an empty thread '<new>' to split '<thread>'; documents can be moved into it".
   The new name is the one given after " to ", or else "<thread> (split)"; the person moves the
@@ -376,8 +376,8 @@ the answer is bound to the prompt on screen, and the modal closes at the carried
 
 **Principle.** Between a proposal and its execution, every object is referred to by its
 **identity**, never by a position in a list or by a name matched approximately. The confirmation
-the user gives is for one object, and that object is the one acted on. Proposed by the PANDA2
-maille from the 2026-10-16 review; decided with Céline the same day.
+the user gives is for one object, and that object is the one acted on. Proposed by an
+instance from the 2026-10-16 review; decided with the project owner the same day.
 
 **Guarantees (C-HOST, each one a test):**
 

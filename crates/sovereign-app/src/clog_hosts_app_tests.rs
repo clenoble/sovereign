@@ -1,5 +1,6 @@
-//! Contract C-LOG, the host lot on the app (spec ch. 08, DG3, DG4 and DG6; the Fable maille, by
-//! delegation of Céline, 2026-11-18). Written before the code by its test author, against the
+//! Contract C-LOG, the host lot on the app (spec ch. 08, DG3, DG4 and DG6; Decision made by Claude
+//! Fable 5.2 (2026-11-18), based on principles set by the project owner (2026-11-14)). Written
+//! before the code by its test author, against the
 //! layers of `tauri_commands::quarantined_log`: whoever builds the lot makes these pass without
 //! editing this file; a test that looks wrong is reported, not worked around.
 //!
@@ -70,8 +71,8 @@ fn quarantined_log(profile: &Path, persona: PersonaKind, w: &Words) -> PathBuf {
 
 /// A launch with an open session. The session's persona is kept for the whole process
 /// (`AppState::set_session_persona`), so dropping this puts it back to « no session », on panic
-/// too: a test that runs after one of these never inherits its persona (WSL found a duress persona
-/// left behind, 2026-11-19).
+/// too: a test that runs after one of these never inherits its persona (a duress persona left
+/// behind was found in testing, 2026-11-19).
 struct Session(AppState);
 
 impl std::ops::Deref for Session {
